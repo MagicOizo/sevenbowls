@@ -13,6 +13,7 @@ const EXPECTED_TABLES = [
   'role_permissions',
   'roles',
   'schema_migrations',
+  'system_settings',
   'users',
 ];
 

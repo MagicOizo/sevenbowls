@@ -1,5 +1,6 @@
 import type { AppConfig } from '../config/env.js';
 import type { Pool } from '../db/pool.js';
+import type { MailTransport, MailTransportOptions } from '../mail/mailer.js';
 import type { SigningKeys } from './tokens.js';
 
 /** What every API router is built from. */
@@ -8,4 +9,6 @@ export interface ApiDeps {
   pool: Pool;
   config: AppConfig;
   keys: SigningKeys;
+  /** Replaces the SMTP transport; for tests, which must not open a socket. */
+  mailTransport?: (options: MailTransportOptions) => MailTransport;
 }

@@ -3,12 +3,16 @@ import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 
 import { i18n } from '../lib/i18n';
 import AdminAreaView from './views/AdminAreaView.vue';
+import SettingsView from './views/SettingsView.vue';
 
-/** The pages of the admin area; each names the slice that fills it. */
+/**
+ * The pages of the admin area. `slice` names the slice that fills a page
+ * still empty; `public` pages work without a session (the setup link).
+ */
 export const ADMIN_AREAS = {
-  families: { slice: 6 },
-  settings: { slice: 5 },
-  setup: { slice: 7 },
+  families: { slice: 6, public: false },
+  settings: { slice: null, public: false },
+  setup: { slice: 7, public: true },
 } as const;
 
 export type AdminArea = keyof typeof ADMIN_AREAS;
@@ -31,8 +35,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/settings',
     name: 'settings',
-    component: AdminAreaView,
-    props: { area: 'settings' },
+    component: SettingsView,
     meta: { adminArea: 'settings' },
   },
   // Where the setup link from `admin-create.sh` leads (apps/api/src/cli/admin-create.ts, SETUP_PATH).

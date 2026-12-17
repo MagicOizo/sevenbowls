@@ -10,6 +10,9 @@ import { type AppConfig, loadConfig } from '../config/env.js';
 import type { Pool } from '../db/pool.js';
 import { FAMILY_A } from './harness.js';
 
+/** The encryption key of {@link testConfig}: fixed, so a test can read what another wrote. */
+export const TEST_ENCRYPTION_KEY = Buffer.alloc(32, 7);
+
 /** A full config from a minimal environment plus `overrides` (env-variable names). */
 export function testConfig(overrides: Record<string, string> = {}): AppConfig {
   return loadConfig({
@@ -17,6 +20,7 @@ export function testConfig(overrides: Record<string, string> = {}): AppConfig {
     DB_USER: 'sevenbowls',
     DB_PASSWORD: 'unused',
     DB_NAME: 'sevenbowls_test',
+    CONFIG_ENCRYPTION_KEY: TEST_ENCRYPTION_KEY.toString('base64'),
     ...overrides,
   });
 }

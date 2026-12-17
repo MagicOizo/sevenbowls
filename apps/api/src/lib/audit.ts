@@ -1,4 +1,4 @@
-import type { Permission } from '@sevenbowls/shared';
+import type { MailPurpose, Permission, SettingKey } from '@sevenbowls/shared';
 
 import { logEvent } from './log.js';
 
@@ -30,6 +30,11 @@ export const AUDIT_EVENTS = [
   'AUTH_REFRESH_REUSE',
   'ADMIN_SETUP_LINK_CREATED',
   'ADMIN_ACCESS_BLOCKED',
+  'ADMIN_SETTINGS_CHANGED',
+  'SETTINGS_SECRET_UNREADABLE',
+  'MAIL_SENT',
+  'MAIL_SEND_FAILED',
+  'MAIL_NOT_CONFIGURED',
 ] as const;
 
 export type AuditEvent = (typeof AUDIT_EVENTS)[number];
@@ -138,5 +143,79 @@ export function auditAdminAccessBlocked(fields: {
     method: fields.method,
     path: fields.path,
     ip: fields.ip,
+  });
+}
+
+/**
+ * A server admin changed system settings. Keys only, never a value: the one
+ * place the mail password is in reach in plain text is the handler that
+ * writes this line (rule 2).
+ */
+export function auditSettingsChanged(fields: {
+  user: string;
+  set: SettingKey[];
+  cleared: SettingKey[];
+  ip: SourceIp;
+}): void {
+  logEvent('warn', 'ADMIN_SETTINGS_CHANGED', {
+    user: fields.user,
+    set: fields.set.join(',') || undefined,
+    cleared: fields.cleared.join(',') || undefined,
+    ip: fields.ip,
+  });
+}
+
+/** A stored secret does not decrypt: CONFIG_ENCRYPTION_KEY is not the one it was written with. */
+export function auditSecretUnreadable(fields: { key: SettingKey }): void {
+  logEvent('error', 'SETTINGS_SECRET_UNREADABLE', { key: fields.key });
+}
+
+/**
+ * The mail server took a mail. `user` is the recipient's user ID when there
+ * is one — never the address (rule 1).
+ */
+export function auditMailSent(fields: {
+  purpose: MailPurpose;
+  user: string | undefined;
+  server: string;
+}): void {
+  logEvent('info', 'MAIL_SENT', {
+    purpose: fields.purpose,
+    user: fields.user,
+    server: fields.server,
+  });
+}
+
+/**
+ * The mail server refused the mail or could not be reached. The codes only:
+ * a server's message often quotes the recipient's address. Its full words
+ * are on the settings page.
+ */
+export function auditMailSendFailed(fields: {
+  purpose: MailPurpose;
+  user: string | undefined;
+  server: string;
+  code: string | undefined;
+  responseCode: number | undefined;
+}): void {
+  logEvent('error', 'MAIL_SEND_FAILED', {
+    purpose: fields.purpose,
+    user: fields.user,
+    server: fields.server,
+    code: fields.code,
+    responseCode: fields.responseCode,
+  });
+}
+
+/** A mail was due, but mail is switched off or incomplete; nothing was attempted. */
+export function auditMailNotConfigured(fields: {
+  purpose: MailPurpose;
+  user: string | undefined;
+  reason: string;
+}): void {
+  logEvent('warn', 'MAIL_NOT_CONFIGURED', {
+    purpose: fields.purpose,
+    user: fields.user,
+    reason: fields.reason,
   });
 }

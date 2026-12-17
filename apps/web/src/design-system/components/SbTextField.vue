@@ -12,8 +12,19 @@ const props = withDefaults(
     /** Off by default: the browser's suggestions get in the way. The login form turns it on. */
     autocomplete?: string;
     required?: boolean;
+    /** A sample or the value that applies when the field stays empty — never instead of the label. */
+    placeholder?: string;
+    inputmode?: 'text' | 'numeric' | 'email' | 'url';
   }>(),
-  { error: undefined, hint: undefined, type: 'text', autocomplete: 'off', required: false },
+  {
+    error: undefined,
+    hint: undefined,
+    type: 'text',
+    autocomplete: 'off',
+    required: false,
+    placeholder: undefined,
+    inputmode: undefined,
+  },
 );
 
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>();
@@ -42,6 +53,8 @@ function onInput(event: Event): void {
       :type="type"
       :autocomplete="autocomplete"
       :required="required"
+      :placeholder="placeholder"
+      :inputmode="inputmode"
       :value="modelValue"
       :aria-invalid="hasError || undefined"
       :aria-describedby="describedBy"
@@ -74,6 +87,12 @@ function onInput(event: Event): void {
   /* 16px at least: a smaller field makes iOS zoom the page on focus. */
   font: inherit;
   font-size: max(1rem, 16px);
+}
+
+.sb-text-field__input::placeholder {
+  /* The muted text colour holds AA on the surface; the browser's grey does not. */
+  color: var(--sb-color-text-muted);
+  opacity: 1;
 }
 
 .sb-text-field__input[aria-invalid='true'] {

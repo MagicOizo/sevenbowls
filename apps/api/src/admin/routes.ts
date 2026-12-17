@@ -4,6 +4,7 @@ import { Router } from 'express';
 import type { ApiDeps } from '../auth/deps.js';
 import { createRequireAuth, createRequirePermission } from '../auth/middleware.js';
 import { addSessionRoutes } from '../auth/session-routes.js';
+import { addSettingsRoutes } from '../settings/routes.js';
 
 /**
  * The server-admin API under /admin/api/v1 (Notes/sevenbowls-plan.md §2.5.1):
@@ -20,5 +21,6 @@ export function createAdminRouter(deps: ApiDeps): Router {
     requireAuth,
     createRequirePermission(deps.pool, PERMISSIONS.ADMIN_USERS),
   ]);
+  addSettingsRoutes(router, deps);
   return router;
 }

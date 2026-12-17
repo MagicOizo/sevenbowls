@@ -1,11 +1,14 @@
 <script setup lang="ts">
-import { nextTick, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 
 import LanguageSelect from '../components/LanguageSelect.vue';
 import VersionInfo from '../components/VersionInfo.vue';
 import SbLogo from '../design-system/components/SbLogo.vue';
+import { refreshSession, sessionState } from './api';
+import { ADMIN_AREAS } from './router';
+import SignedOutView from './views/SignedOutView.vue';
 
 /**
  * The admin area's frame (Notes/sevenbowls-plan.md §2.5.1): its own bundle with
@@ -15,6 +18,15 @@ import SbLogo from '../design-system/components/SbLogo.vue';
 const { t } = useI18n();
 const route = useRoute();
 const main = ref<HTMLElement | null>(null);
+
+// One refresh at the start: the cookie decides whether there is a session.
+onMounted(refreshSession);
+
+/** A page that needs no session (the setup link), or a session to show the page. */
+const showPage = computed(() => {
+  const area = route.meta.adminArea;
+  return (area !== undefined && ADMIN_AREAS[area].public) || sessionState.value === 'signedIn';
+});
 
 // As in the family layout: after a navigation, focus goes to the new heading.
 watch(
@@ -47,7 +59,9 @@ watch(
       </nav>
     </header>
     <main id="main" ref="main" class="sb-admin__main" tabindex="-1">
-      <RouterView />
+      <RouterView v-if="showPage" />
+      <p v-else-if="sessionState === 'loading'" role="status">{{ t('admin.session.loading') }}</p>
+      <SignedOutView v-else />
     </main>
     <footer class="sb-admin__footer">
       <LanguageSelect />

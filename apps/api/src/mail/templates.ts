@@ -1,0 +1,145 @@
+import { ERROR_CODES, type Locale } from '@sevenbowls/shared';
+
+import { ApiError } from '../lib/api-error.js';
+
+/**
+ * Mail templates (Notes/sevenbowls-plan.md §2.5, Slice 5). A mail is written
+ * once as a list of blocks and rendered twice: as plain text and as simple
+ * HTML. Every mail goes out as `multipart/alternative` with both parts
+ * (operating note 8, §2.14) — the text part is what spam filters, screen
+ * readers and plain-text clients see, so it is never an afterthought.
+ *
+ * Every piece of text is escaped when the HTML is built; a template cannot
+ * hand over markup, only blocks.
+ */
+
+/** One part of a mail body. */
+export type MailBlock =
+  | { kind: 'paragraph'; text: string }
+  /** A link shown as a button; in the text part the URL on a line of its own. */
+  | { kind: 'link'; label: string; href: string }
+  /** Something to type in, such as a sign-in code. */
+  | { kind: 'code'; text: string };
+
+/** A mail ready to be rendered. */
+export interface MailContent {
+  subject: string;
+  blocks: MailBlock[];
+}
+
+/** What the transport gets. */
+export interface RenderedMail {
+  subject: string;
+  text: string;
+  html: string;
+}
+
+/**
+ * The link to a page of the instance, built from PUBLIC_URL and nothing else
+ * — never from the request's Host header, which a client chooses (operating
+ * note 3, §2.14). Without PUBLIC_URL a mail that needs a link is refused
+ * rather than sent with a guessed one.
+ */
+export function mailLink(publicUrl: string | undefined, path: string): string {
+  if (publicUrl === undefined) {
+    throw new ApiError(
+      409,
+      ERROR_CODES.MAIL_PUBLIC_URL_MISSING,
+      'This mail needs a link, and PUBLIC_URL is not set',
+    );
+  }
+  if (!path.startsWith('/')) throw new Error(`A mail link path must start with /: ${path}`);
+  return `${publicUrl}${path}`;
+}
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/** The plain-text part: blocks separated by a blank line. */
+function renderText(content: MailContent): string {
+  return `${content.blocks
+    .map((block) => {
+      switch (block.kind) {
+        case 'paragraph':
+          return block.text;
+        case 'link':
+          return `${block.label}:\n${block.href}`;
+        case 'code':
+          return `    ${block.text}`;
+      }
+    })
+    .join('\n\n')}\n`;
+}
+
+/**
+ * The HTML part: inline styles only, since mail clients drop style sheets;
+ * the colours are the paprika theme's (apps/web tokens.css), light only.
+ */
+function renderHtml(content: MailContent, locale: Locale): string {
+  const body = content.blocks
+    .map((block) => {
+      switch (block.kind) {
+        case 'paragraph':
+          return `<p style="margin:0 0 16px">${escapeHtml(block.text)}</p>`;
+        case 'link':
+          return `<p style="margin:24px 0"><a href="${escapeHtml(block.href)}" style="display:inline-block;padding:12px 20px;background:#9c2b1d;color:#ffffff;border-radius:8px;text-decoration:none;font-weight:bold">${escapeHtml(block.label)}</a></p>`;
+        case 'code':
+          return `<p style="margin:16px 0;font-size:28px;letter-spacing:6px;font-family:monospace">${escapeHtml(block.text)}</p>`;
+      }
+    })
+    .join('\n');
+  return `<!DOCTYPE html>
+<html lang="${locale}">
+<head><meta charset="utf-8"><title>${escapeHtml(content.subject)}</title></head>
+<body style="margin:0;padding:24px;background:#f4e9da;color:#2a1a15;font-family:sans-serif;font-size:16px;line-height:1.5">
+<div style="max-width:560px;margin:0 auto">
+${body}
+</div>
+</body>
+</html>
+`;
+}
+
+/** Both parts of a mail. */
+export function renderMail(content: MailContent, locale: Locale): RenderedMail {
+  return { subject: content.subject, text: renderText(content), html: renderHtml(content, locale) };
+}
+
+/** The test mail from the settings page. */
+export function testMail(
+  locale: Locale,
+  fields: { name: string; publicUrl: string | undefined },
+): MailContent {
+  const { name, publicUrl } = fields;
+  const de = locale === 'de';
+  const blocks: MailBlock[] = [
+    { kind: 'paragraph', text: de ? `Hallo ${name},` : `Hello ${name},` },
+    {
+      kind: 'paragraph',
+      text: de
+        ? 'diese Testmail kommt von deiner Sevenbowls-Instanz: Der Mail-Versand funktioniert.'
+        : 'this test mail comes from your Sevenbowls instance: sending mail works.',
+    },
+  ];
+  if (publicUrl === undefined) {
+    blocks.push({
+      kind: 'paragraph',
+      text: de
+        ? 'PUBLIC_URL ist nicht gesetzt. Mails mit einem Link, etwa Einladungen, verschickt Sevenbowls erst, wenn es gesetzt ist.'
+        : 'PUBLIC_URL is not set. Sevenbowls sends mails with a link, such as invitations, only once it is.',
+    });
+  } else {
+    blocks.push({
+      kind: 'link',
+      label: de ? 'Sevenbowls öffnen' : 'Open Sevenbowls',
+      href: mailLink(publicUrl, '/'),
+    });
+  }
+  return { subject: de ? 'Sevenbowls: Testmail' : 'Sevenbowls: test mail', blocks };
+}

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
 import { describe, test } from 'node:test';
 
 import { DEFAULT_MAINTENANCE_FILE, loadConfig, loadDatabaseConfig } from './env.js';
@@ -8,6 +9,7 @@ const BASE = {
   DB_USER: 'sevenbowls',
   DB_PASSWORD: 'secret',
   DB_NAME: 'sevenbowls',
+  CONFIG_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
 };
 
 describe('loadConfig', () => {
@@ -115,5 +117,33 @@ describe('loadConfig: proxy, admin area and limits', () => {
       assert.throws(() => loadConfig({ ...BASE, TRUST_PROXY: value }), /TRUST_PROXY/, value);
     }
     assert.throws(() => loadConfig({ ...BASE, TRUST_PROXY: '1' }), /no longer takes a number/);
+  });
+});
+
+describe('loadConfig: CONFIG_ENCRYPTION_KEY', () => {
+  test('is decoded to 32 bytes', () => {
+    const key = randomBytes(32);
+    assert.deepEqual(
+      loadConfig({ ...BASE, CONFIG_ENCRYPTION_KEY: key.toString('base64') }).configEncryptionKey,
+      key,
+    );
+  });
+
+  test('missing stops the start and says how to make one', () => {
+    assert.throws(
+      () => loadConfig({ ...BASE, CONFIG_ENCRYPTION_KEY: undefined }),
+      /CONFIG_ENCRYPTION_KEY.*openssl rand -base64 32/,
+    );
+    assert.throws(
+      () => loadConfig({ ...BASE, CONFIG_ENCRYPTION_KEY: ' ' }),
+      /CONFIG_ENCRYPTION_KEY/,
+    );
+  });
+
+  test('a key of the wrong length stops the start', () => {
+    assert.throws(
+      () => loadConfig({ ...BASE, CONFIG_ENCRYPTION_KEY: randomBytes(16).toString('base64') }),
+      /CONFIG_ENCRYPTION_KEY is invalid/,
+    );
   });
 });

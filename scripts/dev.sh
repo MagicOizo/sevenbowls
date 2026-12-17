@@ -13,8 +13,27 @@ COMPOSE=(docker compose -f docker-compose.dev.yml)
 export NODE_ENV=development
 export DB_HOST=127.0.0.1 DB_PORT=5432 DB_USER=sevenbowls DB_PASSWORD=sevenbowls DB_NAME=sevenbowls
 export PORT=3000
+# A fixed key, for development only: dev data survives a restart readable.
+# Never use it for an instance of your own (README, CONFIG_ENCRYPTION_KEY).
+export CONFIG_ENCRYPTION_KEY=c2V2ZW5ib3dscy1kZXYtb25seS1ub3QtYS1zZWNyZXQ=
+# The address mails link to; Vite serves the app there.
+export PUBLIC_URL="${PUBLIC_URL:-http://localhost:5173}"
 
-echo "▶ Datenbank starten…"
+# Mailpit's certificate (docker-compose.dev.yml), made once. Node trusts it
+# through NODE_EXTRA_CA_CERTS — the API checks it like any other.
+MAIL_CERTS=.dev/mailpit
+if [ ! -f "$MAIL_CERTS/cert.pem" ]; then
+  echo "▶ Zertifikat für Mailpit erzeugen…"
+  mkdir -p "$MAIL_CERTS"
+  openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj '/CN=localhost' \
+    -addext 'subjectAltName=DNS:localhost,IP:127.0.0.1' \
+    -keyout "$MAIL_CERTS/key.pem" -out "$MAIL_CERTS/cert.pem" 2>/dev/null
+  # Read by the container's own user; a throwaway key for a dev mail catcher.
+  chmod 644 "$MAIL_CERTS/key.pem"
+fi
+export NODE_EXTRA_CA_CERTS="$PWD/$MAIL_CERTS/cert.pem"
+
+echo "▶ Datenbank und Mailpit starten…"
 "${COMPOSE[@]}" up -d
 
 printf "▶ Warte auf die Datenbank"
@@ -49,6 +68,7 @@ for host in "${dev_hosts[@]}"; do
   if [ -n "$host" ]; then echo "            http://${host}:5173"; fi
 done
 echo "  API:      http://localhost:3000/api/v1/version"
+echo "  Mailpit:  http://localhost:8025  (SMTP localhost:1025, STARTTLS)"
 echo "  (Strg-C beendet API + Web; DB läuft weiter)"
 echo "───────────────────────────────────────────────"
 echo ""

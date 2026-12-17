@@ -17,6 +17,18 @@ export const ERROR_CODES = {
    */
   MAINTENANCE: 'maintenance',
   INTERNAL: 'internal',
+  /** A settings write names a key there is no setting for. */
+  SETTING_UNKNOWN: 'setting_unknown',
+  /** A settings write names a value the application writes itself (the mail status). */
+  SETTING_READONLY: 'setting_readonly',
+  /** A settings value of the wrong shape; `details.key` names the field. */
+  SETTING_INVALID: 'setting_invalid',
+  /** Mail is switched off or incomplete; `details.reason` says what is missing. */
+  MAIL_NOT_CONFIGURED: 'mail_not_configured',
+  /** The mail server refused or did not answer; `details.response` has its words. */
+  MAIL_SEND_FAILED: 'mail_send_failed',
+  /** A mail with a link needs PUBLIC_URL, and it is not set. */
+  MAIL_PUBLIC_URL_MISSING: 'mail_public_url_missing',
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];

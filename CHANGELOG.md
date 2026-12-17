@@ -6,6 +6,29 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.2.0-slice.2 — 2026-12-17
+
+The instance can send mail: the server admin sets up an SMTP account on the new settings page and
+checks it with a test mail.
+
+- **Settings page** at `/admin/settings` with a mail section: server, TLS (465) or STARTTLS (587),
+  user, password, sender. The page says what is still missing, and warns when the sender differs
+  from the SMTP account.
+- **Encrypted connections only.** STARTTLS requires TLS: a server that does not offer it gets no
+  mail rather than one in plain text.
+- **Every mail goes to one recipient** and carries a plain-text part next to the HTML. Links in
+  mails come from `PUBLIC_URL` only, never from the request.
+- **Test mail to your own address**, with the mail server's answer on the page — also when it
+  refuses. The last mail's outcome stays visible.
+- **Secrets are stored encrypted** with `CONFIG_ENCRYPTION_KEY` and never shown again; a password
+  that no longer decrypts (key changed) is reported, not used.
+- **Log events** `ADMIN_SETTINGS_CHANGED` (keys, never values), `MAIL_SENT`, `MAIL_SEND_FAILED`
+  and `MAIL_NOT_CONFIGURED` (user IDs, never addresses).
+- Signing in to the admin area arrives with passkeys in a later preview; until then the page shows
+  that you are not signed in.
+- **Upgrading:** set `CONFIG_ENCRYPTION_KEY` in `.env` **before** pulling this version
+  (`openssl rand -base64 32`), or the app will not start. Keep it with your backups.
+
 ## 0.2.0-slice.1 — 2026-12-17
 
 The app now believes a forwarded client address only from your own reverse proxy, and the

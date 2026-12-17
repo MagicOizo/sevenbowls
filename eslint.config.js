@@ -86,6 +86,9 @@ export default tseslint.config(
             '/^areas\\./',
             '/^locales\\./',
             '/^admin\\.(nav|areas)\\./',
+            // The page's sentences for an error code, a missing mail setting
+            // and a mail's purpose (admin/settings): typed against the codes.
+            '/^admin\\.settings\\.(errors|mail\\.problem|mail\\.purpose)\\./',
             '/^components\\.dishCard\\.kids\\d$/',
           ],
         },

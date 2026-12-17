@@ -22,5 +22,8 @@ backups/
 # Screenshots in the notes may show real family data — never commit them
 Notes/*.png
 
+# Development-only certificates (scripts/dev.sh)
+.dev/
+
 # Python bytecode of the Claude Code hooks
 __pycache__/

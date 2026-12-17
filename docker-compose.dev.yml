@@ -1,6 +1,7 @@
-# Local development database only. The API and web dev servers run on the host
-# (via scripts/dev.sh) for fast hot reload; this file just provides a
-# PostgreSQL with a published port and a named volume so data survives restarts.
+# Local development services only. The API and web dev servers run on the host
+# (via scripts/dev.sh) for fast hot reload; this file provides a PostgreSQL with
+# a published port and a named volume so data survives restarts, and Mailpit,
+# which catches every mail the dev instance sends.
 #
 # Managed entirely by `npm run dev:up` / `npm run dev:down`. Teardown only ever
 # removes what this file created (container, network, and — with `--wipe` —
@@ -26,6 +27,28 @@ services:
       timeout: 5s
       retries: 20
       start_period: 10s
+
+  # A mail server that delivers nothing: every mail lands in its web UI at
+  # http://localhost:8025. Speaks STARTTLS with a self-signed certificate that
+  # scripts/dev.sh makes once in .dev/mailpit/ and hands to Node through
+  # NODE_EXTRA_CA_CERTS — so the API checks the certificate as it does in
+  # production; there is no switch that turns the check off. Settings page:
+  # server localhost, STARTTLS, port 1025, any user name and password.
+  mail:
+    image: axllent/mailpit:v1.35
+    container_name: sevenbowls-dev-mail
+    restart: unless-stopped
+    environment:
+      MP_SMTP_TLS_CERT: /certs/cert.pem
+      MP_SMTP_TLS_KEY: /certs/key.pem
+      MP_SMTP_REQUIRE_STARTTLS: 'true'
+      MP_SMTP_AUTH_ACCEPT_ANY: 'true'
+      MP_MAX_MESSAGES: '500'
+    ports:
+      - '127.0.0.1:1025:1025'
+      - '127.0.0.1:8025:8025'
+    volumes:
+      - ./.dev/mailpit:/certs:ro
 
 volumes:
   sevenbowls-dev-db:

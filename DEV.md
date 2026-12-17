@@ -24,7 +24,7 @@ npm install   # installs all workspace dependencies and the git hooks
 ## Run the whole app locally (one command)
 
 ```bash
-npm run dev:up               # PostgreSQL container + API + web, with hot reload
+npm run dev:up               # PostgreSQL + Mailpit containers, API + web with hot reload
 ```
 
 Open **http://localhost:5173** for the family app and **http://localhost:5173/admin/** for the
@@ -32,9 +32,15 @@ admin area; the footer of both shows the version the API reports. In WSL2, `loca
 from Windows automatically. `?lang=en` on the first page you load shows English without touching
 the language stored by the footer switch (dev builds only).
 
-Only the database runs in Docker; the API and the web dev server run on the host. The Vite dev
+Only the database and Mailpit run in Docker; the API and the web dev server run on the host. The Vite dev
 server proxies `/api` and `/admin/api` to the API on `:3000`, so the browser stays on one origin as
 it does in production.
+
+**Mail** lands in Mailpit at **http://localhost:8025** and goes nowhere else. On the settings page
+enter server `localhost`, STARTTLS, port `1025`, any user name and password. Mailpit speaks STARTTLS
+with a self-signed certificate that `dev:up` creates once in `.dev/mailpit/` and hands to Node via
+`NODE_EXTRA_CA_CERTS`: the API checks it like a real one, and there is no switch to turn the check
+off. `dev:up` also sets a fixed, public development `CONFIG_ENCRYPTION_KEY` and `PUBLIC_URL=http://localhost:5173`.
 
 **A proper host name:** map it to the loopback address in the hosts file of the machine the browser
 runs on, and tell Vite about it — it answers only `localhost` and IP addresses otherwise:
@@ -138,18 +144,34 @@ npm run admin:create -- you@example.test "Your Name"   # prints a one-time setup
 Production runs the same through `scripts/admin-create.sh` inside the container (README, "Admin
 area").
 
+**Signing in as that admin before Slice 7** (no passkey yet) — development only:
+
+```bash
+npm run admin:session -- you@example.test   # activates the admin, prints a refresh cookie
+```
+
+Set the printed cookie for `localhost:5173` in the browser's DevTools (Application → Cookies, path
+`/admin/api/v1/auth`), then open `/admin/settings`; the page's own refresh turns it into a session
+of up to 8 hours. The tool refuses unless `NODE_ENV=development` and the database is on this
+machine, and the Dockerfile deletes it from the image.
+
 **Audit trail** (`lib/audit.ts`): security events are one greppable line each on stdout/stderr,
 `sevenbowls event=<NAME> level=… key=value …`, carrying IDs and never content or secrets. Filter with
 `docker compose logs app | grep AUTH_`. The catalogue:
 
-| Event                      | Level | When                                                                 |
-| -------------------------- | ----- | -------------------------------------------------------------------- |
-| `AUTH_LOGOUT`              | info  | a session was ended by its owner                                     |
-| `AUTH_UNAUTHENTICATED`     | warn  | a request without a valid access token (an expired one stays silent) |
-| `AUTH_FORBIDDEN`           | warn  | a signed-in user lacked the permission                               |
-| `AUTH_REFRESH_REUSE`       | warn  | a rotated refresh token came back; every session of the user ended   |
-| `ADMIN_SETUP_LINK_CREATED` | warn  | `admin-create` issued a setup link                                   |
-| `ADMIN_ACCESS_BLOCKED`     | warn  | a request to `/admin/` from outside `ADMIN_ALLOWED_NETWORKS`         |
+| Event                        | Level | When                                                                 |
+| ---------------------------- | ----- | -------------------------------------------------------------------- |
+| `AUTH_LOGOUT`                | info  | a session was ended by its owner                                     |
+| `AUTH_UNAUTHENTICATED`       | warn  | a request without a valid access token (an expired one stays silent) |
+| `AUTH_FORBIDDEN`             | warn  | a signed-in user lacked the permission                               |
+| `AUTH_REFRESH_REUSE`         | warn  | a rotated refresh token came back; every session of the user ended   |
+| `ADMIN_SETUP_LINK_CREATED`   | warn  | `admin-create` issued a setup link                                   |
+| `ADMIN_ACCESS_BLOCKED`       | warn  | a request to `/admin/` from outside `ADMIN_ALLOWED_NETWORKS`         |
+| `ADMIN_SETTINGS_CHANGED`     | warn  | a server admin changed system settings (keys only, never values)     |
+| `SETTINGS_SECRET_UNREADABLE` | error | a stored secret does not decrypt: `CONFIG_ENCRYPTION_KEY` changed    |
+| `MAIL_SENT`                  | info  | the mail server took a mail (purpose, user ID, server)               |
+| `MAIL_SEND_FAILED`           | error | the mail server refused or did not answer (codes, no address)        |
+| `MAIL_NOT_CONFIGURED`        | warn  | a mail was due, but mail is off or incomplete; nothing was attempted |
 
 `lib/log.test.ts` fails when an event is missing from this table.
 

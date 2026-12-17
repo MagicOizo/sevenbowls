@@ -11,6 +11,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 export NODE_ENV=development
 export DB_HOST=127.0.0.1 DB_PORT=5432 DB_USER=sevenbowls DB_PASSWORD=sevenbowls DB_NAME=sevenbowls
+export CONFIG_ENCRYPTION_KEY=c2V2ZW5ib3dscy1kZXYtb25seS1ub3QtYS1zZWNyZXQ=
 export PUBLIC_URL="${PUBLIC_URL:-http://localhost:5173}"
 
 if [ "$(docker inspect -f '{{.State.Running}}' sevenbowls-dev-db 2>/dev/null || echo false)" != "true" ]; then

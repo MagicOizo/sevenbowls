@@ -13,6 +13,76 @@
       "setup": "Mit dem Einrichtungslink legst du hier deinen Passkey an.",
       "comingWith": "Noch leer – kommt mit Slice {slice}."
     },
-    "setupTitle": "Einrichtung"
+    "setupTitle": "Einrichtung",
+    "session": {
+      "loading": "Sitzung wird geprüft …",
+      "signedOutTitle": "Nicht angemeldet",
+      "signedOut": "Für die Server-Verwaltung brauchst du eine Anmeldung als Server-Admin.",
+      "signedOutHow": "Die Anmeldung per Passkey kommt mit Slice 7. Bis dahin richtest du einen neuen Server-Admin mit dem Einrichtungslink von admin-create.sh ein."
+    },
+    "settings": {
+      "intro": "Was hier steht, gilt für die ganze Instanz.",
+      "loadFailed": "Die Einstellungen ließen sich nicht laden.",
+      "retry": "Erneut versuchen",
+      "save": "Speichern",
+      "saving": "Wird gespeichert …",
+      "saved": "Gespeichert.",
+      "mail": {
+        "title": "Mail-Versand",
+        "intro": "Sevenbowls verschickt Einladungen und Anmelde-Codes über dein SMTP-Konto. Ohne Mail funktionieren Passkeys weiter.",
+        "enabled": "Mails verschicken",
+        "host": "SMTP-Server",
+        "hostHint": "Nur der Name, z. B. smtp.example.com",
+        "security": "Verbindung",
+        "securityTls": "TLS (Port 465)",
+        "securityStarttls": "STARTTLS (Port 587)",
+        "securityHint": "Beide verschlüsseln. Bei STARTTLS bricht der Versand ab, wenn der Server keine Verschlüsselung anbietet.",
+        "port": "Port",
+        "user": "Benutzername",
+        "password": "Passwort",
+        "passwordSet": "Gespeichert",
+        "passwordUnreadable": "Nicht lesbar",
+        "passwordUnreadableHint": "Das gespeicherte Passwort passt nicht zum CONFIG_ENCRYPTION_KEY. Gib es neu ein.",
+        "passwordChange": "Passwort ändern",
+        "passwordRemove": "Passwort entfernen",
+        "passwordRemoving": "Wird beim Speichern entfernt",
+        "passwordKeep": "Nicht ändern",
+        "passwordHint": "Wird verschlüsselt gespeichert und nie wieder angezeigt.",
+        "fromAddress": "Absender-Adresse",
+        "fromAddressHint": "Leer lassen, dann ist es der Benutzername – das nehmen die meisten Server an.",
+        "fromDiffers": "Die Absender-Adresse weicht vom Benutzernamen ab. Viele Server lehnen solche Mails ab oder sie landen im Spam.",
+        "fromName": "Absender-Name",
+        "publicUrlMissing": "PUBLIC_URL ist nicht gesetzt. Mails mit Link, etwa Einladungen, gehen erst raus, wenn es gesetzt ist.",
+        "problem": {
+          "disabled": "Der Mail-Versand ist ausgeschaltet.",
+          "host": "Es fehlt der SMTP-Server.",
+          "sender": "Es fehlt ein Absender: Benutzername oder Absender-Adresse.",
+          "password": "Zum Benutzernamen fehlt ein lesbares Passwort."
+        },
+        "test": "Testmail an mich senden",
+        "testing": "Wird gesendet …",
+        "testIntro": "Die Testmail geht an deine eigene Adresse {email}.",
+        "lastSend": "Letzte Mail",
+        "lastSendNone": "Bisher wurde keine Mail verschickt.",
+        "resultOk": "Angenommen",
+        "resultError": "Fehlgeschlagen",
+        "purpose": {
+          "test": "Testmail"
+        },
+        "serverAnswer": "Antwort des Servers",
+        "lastSendSummary": "{purpose} am {at}"
+      },
+      "errors": {
+        "setting_invalid": "Dieser Wert passt nicht: {expected}.",
+        "setting_unknown": "Diese Einstellung gibt es nicht.",
+        "setting_readonly": "Diese Einstellung setzt Sevenbowls selbst.",
+        "mail_not_configured": "Die Mail-Einstellungen sind noch nicht vollständig gespeichert.",
+        "mail_send_failed": "Der Mail-Server hat die Mail nicht angenommen.",
+        "mail_public_url_missing": "Für diese Mail muss PUBLIC_URL gesetzt sein.",
+        "unauthenticated": "Deine Sitzung ist abgelaufen.",
+        "rate_limited": "Zu viele Anfragen – versuch es gleich noch einmal.",
+        "other": "Das hat nicht geklappt. Versuch es noch einmal."
+      }
+    }
   }
 }

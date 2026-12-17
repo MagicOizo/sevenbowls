@@ -12,7 +12,7 @@ const { t } = useI18n();
   <section class="sb-admin-area">
     <h1 tabindex="-1">{{ adminPageName(area) }}</h1>
     <p>{{ t(`admin.areas.${area}`) }}</p>
-    <p class="sb-admin-area__empty">
+    <p v-if="ADMIN_AREAS[area].slice !== null" class="sb-admin-area__empty">
       {{ t('admin.areas.comingWith', { slice: ADMIN_AREAS[area].slice }) }}
     </p>
   </section>

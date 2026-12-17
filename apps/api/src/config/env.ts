@@ -1,4 +1,5 @@
 import { type NetworkList, parseNetworkList } from '../lib/networks.js';
+import { parseEncryptionKey } from '../lib/secret-box.js';
 
 /**
  * Central, fail-fast reader for the environment the API needs. Everything that
@@ -67,6 +68,12 @@ export interface AppConfig {
    * `admin-create.sh` uses it.
    */
   publicUrl: string | undefined;
+  /**
+   * `CONFIG_ENCRYPTION_KEY`, decoded: the key for the secrets in the system
+   * settings (lib/secret-box.ts, invariant I-3). Required (decided
+   * 2026-12-17): an instance without it could not keep a mail password.
+   */
+  configEncryptionKey: Buffer;
 }
 
 const DEFAULT_PORT = 3000;
@@ -139,6 +146,27 @@ function optionalPublicUrl(env: Env): string | undefined {
     throw new Error(`PUBLIC_URL must start with https:// or http://, got: ${value}`);
   }
   return url.href.replace(/\/+$/, '');
+}
+
+/**
+ * Reads CONFIG_ENCRYPTION_KEY: 32 bytes in base64. Missing or malformed stops
+ * the start — better there than when the admin first saves a mail password.
+ */
+function encryptionKey(env: Env): Buffer {
+  const value = optionalString(env, 'CONFIG_ENCRYPTION_KEY');
+  if (value === undefined) {
+    throw new Error(
+      'Missing required environment variable: CONFIG_ENCRYPTION_KEY — generate one with `openssl rand -base64 32` and keep it with your backups: the secrets in the settings cannot be read without it.',
+    );
+  }
+  try {
+    return parseEncryptionKey(value.trim());
+  } catch (error) {
+    throw new Error(
+      `CONFIG_ENCRYPTION_KEY is invalid: ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error },
+    );
+  }
 }
 
 /** What `loopback` in TRUST_PROXY stands for. */
@@ -251,5 +279,6 @@ export function loadConfig(env: Env = process.env): AppConfig {
       },
     },
     publicUrl: optionalPublicUrl(env),
+    configEncryptionKey: encryptionKey(env),
   };
 }

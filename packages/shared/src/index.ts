@@ -27,3 +27,4 @@ export function isFamilyTheme(value: unknown): value is FamilyTheme {
 export * from './errors.js';
 export * from './locales.js';
 export * from './permissions.js';
+export * from './settings.js';

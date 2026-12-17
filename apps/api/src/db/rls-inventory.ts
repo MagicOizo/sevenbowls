@@ -23,6 +23,7 @@ export const INSTANCE_TABLES: Readonly<Record<string, string>> = {
   role_permissions: 'the fixed rights matrix, the same for every family',
   refresh_tokens: 'session tokens (hashed), presented before any family is known',
   admin_setup_tokens: 'one-time setup links of server admins, who have no family',
+  system_settings: 'the configuration of the whole instance (mail, later sign-in), no family data',
 };
 
 /** One family table and what it lacks. */

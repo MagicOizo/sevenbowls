@@ -31,7 +31,7 @@ Sevenbowls ships as a Docker image (`ghcr.io/magicoizo/sevenbowls`) with a Postg
 A host needs only `docker-compose.yml` and a `.env`:
 
 ```bash
-cp .env.example .env    # then set DB_PASSWORD
+cp .env.example .env    # then set DB_PASSWORD and CONFIG_ENCRYPTION_KEY
 docker compose up -d
 curl http://127.0.0.1:3000/api/v1/version
 ```
@@ -43,6 +43,11 @@ The database lives in the Docker volume `db_data`, which usually ends up on the 
 keep it on a disk of your choice (an encrypted data volume, a ZFS dataset), set `DB_DATA` in `.env`
 to an absolute path before the first start. Whichever it is, the backup below is what you keep, not
 a copy of that folder: files copied from a running database are not a consistent snapshot.
+
+`CONFIG_ENCRYPTION_KEY` (32 random bytes, `openssl rand -base64 32`) encrypts the secrets of the
+system settings, such as the mail password; the app does not start without it. Keep it with your
+backups: a backup restored without the same key has lost its secrets, and they have to be entered
+again on the settings page. **Updating from 0.2.0-slice.1 or older: set it before the update.**
 
 ### Behind a reverse proxy
 
@@ -135,6 +140,23 @@ docker compose exec app /app/scripts/admin-create.sh admin@example.com "Your Nam
 It prints a one-time link, valid for 60 minutes, that leads to registering the passkey. Run it again
 before the admin has finished, and the old link stops working. Set `PUBLIC_URL` to get the link with
 your address in front.
+
+### Mail
+
+The server admin sets up mail at `/admin/settings`: one SMTP account that sends invitations and,
+later, sign-in codes. Passkeys work without mail. The rules:
+
+- **Encrypted connections only:** TLS from the first byte (port 465) or STARTTLS (port 587), where
+  sending stops if the server offers no encryption. There is no unencrypted mode.
+- **The sender is the SMTP account** unless you set another address; the page warns when they
+  differ, because most servers refuse or spam-file such mail.
+- **One mail per recipient**, each with a plain-text part next to the HTML.
+- **Links come from `PUBLIC_URL` only**, never from the request; without it, mails that need a link
+  are not sent. The test mail on the settings page goes to your own address and shows the server's
+  answer.
+
+The log carries `MAIL_SENT` / `MAIL_SEND_FAILED` with user IDs and error codes, never addresses;
+the settings page shows the server's full answer to the last mail.
 
 ## Development
 

@@ -567,6 +567,17 @@ im Dev-Stack und im Produktions-Image gegen eine frische Datenbank, Veröffentli
   **Impressum und Datenschutz** (§2.5.2): Texte oder Links je Sprache in den Einstellungen,
   öffentliche Seiten `/impressum` und `/datenschutz` mit Links in der Fußzeile, Vorlage für die
   Datenschutzerklärung, Hinweis im Admin-Bereich, solange sie fehlen.
+  **Aufgeteilt (2026-12-17):** Einstellungen und Mail als `0.2.0-slice.2`, Impressum und
+  Datenschutz als `0.2.0-slice.3`. Entscheidungen des Autors: `CONFIG_ENCRYPTION_KEY` ist
+  **Pflicht** (ohne ihn kein Start); nur **TLS (465) und STARTTLS (587, TLS erzwungen)**, kein
+  unverschlüsselter Modus; bis Slice 7 gibt es für die Sichtprüfung nur die Entwickler-Sitzung
+  `npm run admin:session` (nicht im Image).
+  **Umgesetzt (0.2.0-slice.2, 2026-12-17):** `system_settings` als Schlüssel-Wert-Tabelle
+  (Migration 003, instanzweit), Katalog in `settings/registry.ts` nach eunomias Vorbild, Secrets
+  mit AES-256-GCM (`lib/secret-box.ts`). Die Testmail geht nur an die eigene Adresse des Admins;
+  die Seite zeigt die Antwort des Servers zur letzten Mail. Absender leer = SMTP-Benutzer, sonst
+  Hinweis. Mails einzeln, `multipart/alternative`, Links nur über `mailLink()` aus `PUBLIC_URL`.
+  Dev-Stack mit Mailpit (STARTTLS, eigenes Zertifikat über `NODE_EXTRA_CA_CERTS`).
 - **Slice 6 — Familien verwalten:** Server-Admin legt Familien an, sperrt und löscht sie;
   Standard-Familie; Einladung des ersten Familien-Admins.
 - **Slice 7 — Passkeys:** registrieren, anmelden, verwalten; zuerst für Server-Admins (Einrichtungs-

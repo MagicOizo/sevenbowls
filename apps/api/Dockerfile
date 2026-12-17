@@ -21,10 +21,12 @@ COPY apps/api ./apps/api
 COPY apps/web ./apps/web
 COPY packages/shared ./packages/shared
 # The shared package first: both apps compile against its declarations, and the
-# API imports its compiled output at runtime.
+# API imports its compiled output at runtime. The development-only admin
+# session (cli/dev-admin-session.ts) is deleted: it stays out of the image.
 RUN npm run build --workspace packages/shared \
   && npm run build --workspace apps/api \
-  && npm run build --workspace apps/web
+  && npm run build --workspace apps/web \
+  && rm apps/api/dist/cli/dev-admin-session.*
 
 # ---------- Production-only dependencies (API runtime) ----------
 FROM base AS prod-deps

@@ -1,0 +1,74 @@
+import type { SettingsSnapshot } from '@sevenbowls/shared';
+import { vi } from 'vitest';
+
+/**
+ * A stand-in for the API in the admin tests: answers by path, records every
+ * call. Not imported by the app; the admin build only bundles what main.ts
+ * reaches.
+ */
+
+export const TEST_ADMIN = {
+  id: 'uSSSSSSSSSSS',
+  email: 'admin@example.test',
+  displayName: 'Admin',
+  locale: null,
+};
+
+export function snapshot(overrides: Partial<SettingsSnapshot> = {}): SettingsSnapshot {
+  return {
+    values: {
+      'mail.enabled': false,
+      'mail.host': null,
+      'mail.port': 587,
+      'mail.security': 'starttls',
+      'mail.user': null,
+      'mail.fromAddress': null,
+      'mail.fromName': 'Sevenbowls',
+    },
+    secrets: { 'mail.password': 'unset' },
+    mailStatus: { at: null, purpose: null, result: null, response: null },
+    mailProblem: 'disabled',
+    hints: { mailFromDiffersFromUser: false, publicUrlMissing: false },
+    ...overrides,
+  };
+}
+
+export interface Call {
+  method: string;
+  path: string;
+  body: unknown;
+}
+
+type Handler = (call: Call) => Response | undefined;
+
+/**
+ * Stubs `fetch`. `signedIn` decides the refresh; `handler` answers the rest
+ * (undefined → the version answer).
+ */
+export function stubApi(options: { signedIn: boolean; handler?: Handler }): Call[] {
+  const calls: Call[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: string, init: RequestInit = {}) => {
+      const call: Call = {
+        method: init.method ?? 'GET',
+        path: input,
+        body: typeof init.body === 'string' ? JSON.parse(init.body) : undefined,
+      };
+      calls.push(call);
+      if (input === '/admin/api/v1/auth/refresh') {
+        return options.signedIn
+          ? Response.json({ accessToken: 'token', user: TEST_ADMIN, family: null, permissions: [] })
+          : Response.json(
+              { error: { code: 'invalid_refresh_token', message: 'x' } },
+              { status: 401 },
+            );
+      }
+      return (
+        options.handler?.(call) ??
+        Response.json({ name: 'Sevenbowls', version: '1', environment: 'test' })
+      );
+    }),
+  );
+  return calls;
+}
