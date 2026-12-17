@@ -6,6 +6,39 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.1.0 — 2026-12-17
+
+The foundation, released as the six previews below: everything later features stand on, but
+nothing to use yet. There is no way to sign in until 0.2.0, so this release is for trying the
+setup, not for a family's data.
+
+- **One image, one database:** `docker compose up -d` starts the app
+  (`ghcr.io/magicoizo/sevenbowls`) and PostgreSQL 18. The app is bound to `127.0.0.1` behind a
+  reverse proxy, runs with a read-only file system, without capabilities and with memory and CPU
+  limits; the database is not reachable from outside. Pin a version with `SEVENBOWLS_VERSION`.
+- **Families are kept apart by the database itself** with PostgreSQL row-level security; the app
+  serves requests with a role of its own that sees only the family a request belongs to. The
+  schema updates itself on start.
+- **Backup and restore while the app runs** (`backup.sh`, `restore.sh`), and a maintenance mode
+  (`maintenance.sh`) — see "Backup & restore" in the README.
+- **Roles and sessions:** family admin, member, child and server admin; sessions on a phone last
+  90 days of not being used, admin sessions 8 hours. A reused stolen session token ends every
+  session of that person. An audit trail logs IDs, never content; rate limits on the whole API.
+- **The admin area is fenced off** under `/admin/`: its own app, sign-in, tokens and cookies.
+  `ADMIN_ALLOWED_NETWORKS` limits it to your networks, `ADMIN_ENABLED=false` switches it off, and
+  paths such as `/administrator` answer `404`. The first server admin is created from the host:
+  `docker compose exec app /app/scripts/admin-create.sh <e-mail>`.
+- **A warm, kitchen-like look** with the bowl logo, three colour themes in light and dark, every
+  colour measured against WCAG AA on each build, visible focus everywhere.
+- **The app's frame:** week plan, dishes, shopping list, fridge and family as still-empty areas,
+  with a bottom bar on phones and a sidebar on wide screens, in German and English, installable as
+  an app (PWA).
+- **Security headers** with a strict Content-Security-Policy on every answer;
+  `GET /api/v1/version` doubles as the health check.
+- **Not yet:** `TRUST_PROXY` counts proxy hops only. Keep the app behind your reverse proxy, as
+  the compose file does, and do not publish its port directly; 0.2.0 accepts a list of trusted
+  proxy networks instead.
+
 ## 0.1.0-slice.6 — 2026-12-17
 
 The app gets its frame: the five areas are there, still empty, in German and English, and

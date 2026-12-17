@@ -517,6 +517,9 @@ Admin-Bundles und die Zeichenfolge `/admin`; deshalb beantwortet der Service Wor
 lateinische Schriftschnitte). Die API liefert `/admin/…` die Admin-Seite (hinter dem Gate) und
 beantwortet `/administrator` u. ä. mit `404` (Betriebshinweis 7, §2.14).
 
+**Release 0.1.0** — die sechs Vorschauen als volles Release; Release-Commit 2026-12-17 nach Prüfung
+im Dev-Stack und im Produktions-Image gegen eine frische Datenbank, Veröffentlichung durch den Autor.
+
 ## Paket Familien & Anmeldung (→ 0.2.0)
 
 - **Slice 4a — Proxy-Vertrauen & Datenort** (vor dem ersten öffentlichen Betrieb, §2.14 Punkte 2
