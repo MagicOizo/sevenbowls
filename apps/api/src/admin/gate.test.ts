@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
-import { describe, test } from 'node:test';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, before, describe, test } from 'node:test';
 
 import { ERROR_CODES } from '@sevenbowls/shared';
 import request from 'supertest';
@@ -11,8 +14,11 @@ import { ADMIN_CSP } from './gate.js';
 
 const keys = createSigningKeys();
 
-function appWith(env: Record<string, string>) {
-  return createApp({ api: { pool: UNREACHABLE_POOL, keys, config: testConfig(env) } });
+function appWith(env: Record<string, string>, webRoot?: string) {
+  return createApp({
+    api: { pool: UNREACHABLE_POOL, keys, config: testConfig(env) },
+    ...(webRoot ? { webRoot } : {}),
+  });
 }
 
 /**
@@ -69,5 +75,46 @@ describe('admin gate', () => {
 
     const family = await request(appWith({})).get('/api/v1/me');
     assert.equal(family.headers['x-robots-tag'], undefined);
+  });
+
+  describe('the admin pages', () => {
+    let webRoot = '';
+
+    before(() => {
+      webRoot = mkdtempSync(join(tmpdir(), 'sevenbowls-web-'));
+      mkdirSync(join(webRoot, 'admin', 'assets'), { recursive: true });
+      writeFileSync(join(webRoot, 'index.html'), '<!doctype html><title>spa</title>');
+      writeFileSync(join(webRoot, 'admin', 'index.html'), '<!doctype html><title>admin</title>');
+      writeFileSync(join(webRoot, 'admin', 'assets', 'index.js'), 'console.log(1)');
+    });
+
+    after(() => {
+      rmSync(webRoot, { recursive: true, force: true });
+    });
+
+    test('are behind the gate: switched off, page and assets are a 404', async () => {
+      const app = appWith({ ADMIN_ENABLED: 'false' }, webRoot);
+      for (const path of ['/admin/', '/admin/families', '/admin/assets/index.js', '/admin']) {
+        const response = await request(app).get(path);
+        assert.equal(response.status, 404, path);
+        assert.doesNotMatch(response.text, /<title>|console/, path);
+      }
+    });
+
+    test('are behind the gate: a blocked address gets a 404', async () => {
+      const app = appWith({ ADMIN_ALLOWED_NETWORKS: '192.168.0.0/16', TRUST_PROXY: '1' }, webRoot);
+      const response = await request(app)
+        .get('/admin/families')
+        .set('X-Forwarded-For', '203.0.113.7');
+      assert.equal(response.status, 404);
+    });
+
+    test('come with the admin CSP and noindex when the gate lets them through', async () => {
+      const response = await request(appWith({}, webRoot)).get('/admin/families');
+      assert.equal(response.status, 200);
+      assert.match(response.text, /<title>admin<\/title>/);
+      assert.equal(response.headers['content-security-policy'], ADMIN_CSP);
+      assert.equal(response.headers['x-robots-tag'], 'noindex, nofollow');
+    });
   });
 });

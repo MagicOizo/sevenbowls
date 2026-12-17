@@ -1,0 +1,77 @@
+import { watch } from 'vue';
+import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router';
+
+import { i18n } from '../lib/i18n';
+import AdminAreaView from './views/AdminAreaView.vue';
+
+/** The pages of the admin area; each names the slice that fills it. */
+export const ADMIN_AREAS = {
+  families: { slice: 6 },
+  settings: { slice: 5 },
+  setup: { slice: 7 },
+} as const;
+
+export type AdminArea = keyof typeof ADMIN_AREAS;
+
+declare module 'vue-router' {
+  interface RouteMeta {
+    adminArea?: AdminArea;
+  }
+}
+
+const routes: RouteRecordRaw[] = [
+  { path: '/', redirect: '/families' },
+  {
+    path: '/families',
+    name: 'families',
+    component: AdminAreaView,
+    props: { area: 'families' },
+    meta: { adminArea: 'families' },
+  },
+  {
+    path: '/settings',
+    name: 'settings',
+    component: AdminAreaView,
+    props: { area: 'settings' },
+    meta: { adminArea: 'settings' },
+  },
+  // Where the setup link from `admin-create.sh` leads (apps/api/src/cli/admin-create.ts, SETUP_PATH).
+  {
+    path: '/setup',
+    name: 'setup',
+    component: AdminAreaView,
+    props: { area: 'setup' },
+    meta: { adminArea: 'setup' },
+  },
+  { path: '/:pathMatch(.*)*', redirect: '/families' },
+];
+
+/**
+ * The admin area's own router (Notes/sevenbowls-plan.md §2.5.1): everything
+ * lives under `/admin/`, nothing of the family app's routes or navigation.
+ */
+export const adminRouter = createRouter({
+  history: createWebHistory('/admin/'),
+  routes,
+});
+
+/** The heading of an admin page. */
+export function adminPageName(area: AdminArea): string {
+  const { t } = i18n.global;
+  return area === 'setup' ? t('admin.setupTitle') : t(`admin.nav.${area}`);
+}
+
+/** The window title of an admin page. */
+function adminTitle(area: AdminArea | undefined): string {
+  return area
+    ? i18n.global.t('admin.pageTitle', { page: adminPageName(area) })
+    : i18n.global.t('admin.title');
+}
+
+// On every navigation, and when the language changes under the same page.
+adminRouter.afterEach((to) => {
+  document.title = adminTitle(to.meta.adminArea);
+});
+watch(i18n.global.locale, () => {
+  document.title = adminTitle(adminRouter.currentRoute.value.meta.adminArea);
+});

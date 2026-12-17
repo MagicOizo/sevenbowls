@@ -1,9 +1,11 @@
 // @ts-check
 import js from '@eslint/js';
+import vueI18n from '@intlify/eslint-plugin-vue-i18n';
 import prettierConfig from 'eslint-config-prettier';
 import jsdoc from 'eslint-plugin-jsdoc';
 import vue from 'eslint-plugin-vue';
 import globals from 'globals';
+import * as jsoncParser from 'jsonc-eslint-parser';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
@@ -47,8 +49,73 @@ export default tseslint.config(
     },
   },
 
-  // The UI text rules (no raw text in templates, catalogue checks) arrive with
-  // vue-i18n in Slice 4.
+  // UI texts live in the catalogues (Notes/sevenbowls-plan.md §2.10), from
+  // eunomia: keys are checked in both directions — a `t()` without its entry,
+  // an entry nothing reads — and the catalogues against each other. The admin
+  // area's catalogues are separate files (its own bundle, §2.5.1) and are read
+  // together with the family app's.
+  {
+    files: ['apps/web/src/**/*.{ts,vue}', 'apps/web/src/**/locales/*.json'],
+    plugins: { '@intlify/vue-i18n': vueI18n },
+    settings: {
+      'vue-i18n': {
+        localeDir: ['apps/web/src/locales/*.json', 'apps/web/src/admin/locales/*.json'],
+        messageSyntaxVersion: '^11.0.0',
+      },
+    },
+  },
+  {
+    files: ['apps/web/src/**/locales/*.json'],
+    languageOptions: { parser: jsoncParser },
+    rules: {
+      '@intlify/vue-i18n/no-duplicate-keys-in-locale': 'error',
+      '@intlify/vue-i18n/no-missing-keys-in-other-locales': 'error',
+      '@intlify/vue-i18n/no-html-messages': 'error',
+      '@intlify/vue-i18n/valid-message-syntax': 'error',
+      '@intlify/vue-i18n/no-unused-keys': [
+        'error',
+        {
+          src: 'apps/web/src',
+          extensions: ['.ts', '.vue'],
+          // Keys built from data (`nav.${area}`, `areas.${area}.intro`, a
+          // language's own name, a dish card's `kids${n}`) are invisible to this rule, which only sees
+          // literal keys; whatever builds them is typed against the catalogue.
+          ignores: [
+            '/^nav\\./',
+            '/^navShort\\./',
+            '/^areas\\./',
+            '/^locales\\./',
+            '/^admin\\.(nav|areas)\\./',
+            '/^components\\.dishCard\\.kids\\d$/',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['apps/web/src/**/*.{ts,vue}'],
+    ignores: ['apps/web/src/**/*.{test,spec}.ts', 'apps/web/src/test/**'],
+    rules: {
+      '@intlify/vue-i18n/no-missing-keys': 'error',
+      '@intlify/vue-i18n/no-v-html': 'error',
+    },
+  },
+  // No text outside the catalogues, anywhere in the app. The style guide stays
+  // out: its sample texts are the content of a developer page.
+  {
+    files: ['apps/web/src/**/*.vue'],
+    ignores: ['apps/web/src/design-system/StyleGuideView.vue'],
+    rules: {
+      '@intlify/vue-i18n/no-raw-text': [
+        'error',
+        {
+          // The brand reads the same in every language.
+          ignoreText: ['Sevenbowls', '–', '·'],
+          ignorePattern: '^[\\s\\d.,:;()/+*×-]+$',
+        },
+      ],
+    },
+  },
 
   prettierConfig,
 );

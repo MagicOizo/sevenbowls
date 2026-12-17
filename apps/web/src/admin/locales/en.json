@@ -1,0 +1,18 @@
+{
+  "admin": {
+    "title": "Server administration",
+    "pageTitle": "{page} · Server administration · Sevenbowls",
+    "navigation": "Administration",
+    "nav": {
+      "families": "Families",
+      "settings": "Settings"
+    },
+    "areas": {
+      "families": "This is where you create, lock and delete families and choose the default family.",
+      "settings": "This is where you set up mail, sign-in and self-registration for this instance.",
+      "setup": "This is where you create your passkey with the setup link.",
+      "comingWith": "Still empty – arrives with slice {slice}."
+    },
+    "setupTitle": "Setup"
+  }
+}

@@ -349,9 +349,14 @@ das Fehlende auf die Einkaufsliste setzen.
     den Treffern (Enter auf „Zwie“ nimmt „Zwiebeln“, legt nicht „Zwie“ an — Abweichung von eunomia).
 - **Mobile first:** eingekauft wird mit dem Handy. Auf dem Handy eine untere Navigationsleiste, auf
   breiten Bildschirmen eine Seitenleiste. Große Trefferflächen in der Einkaufsliste.
-- **Hauptnavigation** (wird in Slice 6 fixiert und wächst danach nur noch): Wochenplan (Start),
-  Gerichte, Einkaufsliste, Kühlschrank; dazu Familie (Mitglieder, Einstellungen, Papierkorb) für den
-  Familien-Admin. Der Server-Admin hat eine eigene, getrennte Oberfläche unter `/admin/` mit eigenem
+- **Hauptnavigation** (fixiert in Slice 4, 2026-12-17, wächst danach nur noch): Wochenplan `/plan`
+  (Start, `/` führt dorthin), Gerichte `/dishes`, Einkaufsliste `/shopping`, Kühlschrank `/fridge`;
+  dazu Familie `/family` (Mitglieder, Einstellungen, Papierkorb) für den Familien-Admin. Die Familie
+  steht **nicht** im Pfad, sie kommt aus der Sitzung wie in der API; nur die Anmeldeseite trägt die
+  Kennung (`/f/<kennung>/login`). Jeder Eintrag nennt sein Recht (`navigation.ts`); ohne Sitzung
+  (bis Slice 8) sind alle sichtbar.
+- **Sprache** (Slice 4): Wahl im Fußbereich (gespeichert in `localStorage`, `sevenbowls.locale`) →
+  Browser → Deutsch; ab Slice 9 geht die Profileinstellung vor. Im Dev-Build zusätzlich `?lang=en`. Der Server-Admin hat eine eigene, getrennte Oberfläche unter `/admin/` mit eigenem
   Bundle (2.5.1); sie nutzt dieselben Design-Komponenten, aber keine Navigation der Familien-App.
 
 ## 2.10 Dokumentations- und Namenskonventionen (von eunomia übernommen)
@@ -439,6 +444,26 @@ Vor 1.0.0 folgt ein vollständiger Sicherheits- und Code-Review wie in eunomia.
 - **Keine echten Daten im Repo:** keine Screenshots mit echten Inhalten, Commit-Adresse ist die
   GitHub-noreply-Adresse.
 
+## 2.14 Hinweise aus dem Betrieb (2026-12-17)
+
+Aus der ersten Einrichtung auf dem VPS des Autors (Traefik im Container, Admin-Bereich nur per
+VPN, Backup mit Borg) kamen zehn Hinweise. Der Autor hat entschieden (2026-12-17): Slice 4 bleibt
+wie geplant, nimmt nur die `/admin*`-Kleinigkeit mit; alles andere wird hier festgehalten und den
+Scheiben zugeordnet.
+
+| # | Hinweis | Entscheidung / Ort |
+|---|---|---|
+| 1 | `/admin/` per IP-Allowlist auf ein VPN: löst der Hostname öffentlich auf, kommt der Admin-PC mit seiner öffentlichen IP an und sperrt sich aus; Lösung Split-DNS | **Kein eigener Admin-Hostname** (RP-ID der Passkeys, Cookies und OIDC-Redirects hängen am Namen): fester Pfad `/admin/` auf derselben Origin bleibt (§2.5.1). README-Fallstrick → Betriebsreife |
+| 2 | `TRUST_PROXY` heute nur Hop-Anzahl; ohne Proxy davor kann ein Client per `X-Forwarded-For` Allowlist und Rate-Limits umgehen | CIDR-Liste oder Hop-Anzahl, Standard Loopback → **Slice 4a** |
+| 3 | eine kanonische `PUBLIC_URL` für Passkeys, OIDC und Mail-Links, nie aus dem `Host`-Header | Pflicht ab Slice 7, Mail-Links in Slice 5; Weiterleitung weiterer Domains → README (Betriebsreife) |
+| 4 | OIDC: Redirect-URIs dokumentieren, zwei getrennte Clients | Paket OIDC |
+| 5 | Datenbank-Speicherort wählbar (`DB_DATA`), ebenso das Datei-Volume | `DB_DATA` → Slice 4a, `FILES_DATA` → Slice 13 |
+| 6 | Proxy im Container erreicht `127.0.0.1:3000` des Hosts nicht | README „Proxy in Docker“ → Betriebsreife |
+| 7 | geprüfte Traefik-Regeln; `PathPrefix(/admin)` trifft auch `/administrator` | Regeln → Betriebsreife; `/admin*` außerhalb von `/admin/` antwortet `404` → **erledigt in Slice 4** |
+| 8 | Mail: Absender = SMTP-Konto, 465 und 587, immer Textteil, Mails einzeln | Slice 5 (Versand einzeln auch für Einladungen in Slice 6/9) |
+| 9 | ausgehende Verbindungen dokumentieren; SSRF auch für IPv6 und Weiterleitungen | Liste → Betriebsreife; SSRF → Slice 14 |
+| 10 | Version pinnen statt `latest`; Healthcheck, `read_only`, `cap_drop`, Limits so lassen | README → Betriebsreife; Härtung bleibt |
+
 ---
 
 # 3 Umsetzungsplanung (Slices)
@@ -485,15 +510,31 @@ Router, Layout (untere Leiste mobil, Seitenleiste breit), Navigation fixiert, Fu
 Zweiter Vite-Einstieg für die Admin-Oberfläche unter `/admin/`.
 **DoD:** leere Bereiche navigierbar in beiden Sprachen, installierbar als PWA; das Bundle der
 Familien-App enthält keinen Admin-Code (Build-Prüfung).
+**Umgesetzt (0.1.0-slice.6, 2026-12-17):** zwei getrennte Vite-Builds (`dist/` und `dist/admin/`,
+Admin-Texte in eigenen Katalogen), `check-bundles.ts` verbietet im Familien-Build den Marker des
+Admin-Bundles und die Zeichenfolge `/admin`; deshalb beantwortet der Service Worker Navigationen per
+**Allowlist** der Familienpfade statt per Denylist. Service Worker mit App-Shell-Precache (nur
+lateinische Schriftschnitte). Die API liefert `/admin/…` die Admin-Seite (hinter dem Gate) und
+beantwortet `/administrator` u. ä. mit `404` (Betriebshinweis 7, §2.14).
 
 ## Paket Familien & Anmeldung (→ 0.2.0)
 
+- **Slice 4a — Proxy-Vertrauen & Datenort** (vor dem ersten öffentlichen Betrieb, §2.14 Punkte 2
+  und 5): `TRUST_PROXY` nimmt eine CIDR-Liste oder eine Hop-Anzahl, Standard nur Loopback; Test,
+  dass `X-Forwarded-For` eines nicht vertrauten Absenders nichts bewirkt (weder Admin-Gate noch
+  Rate-Limit). `DB_DATA` in `docker-compose.yml`/`.env.example` (absoluter Pfad = Bind-Mount, sonst
+  das benannte Volume), README-Hinweis, dass `backup.sh` die Sicherung ist, nicht der DB-Ordner.
+
 - **Slice 5 — Systemeinstellungen & Mail:** Einstellungsseite des Server-Admins, verschlüsselte
-  Secrets, SMTP-Versand mit Testmail, Mail-Vorlagen in beiden Sprachen.
+  Secrets, SMTP-Versand mit Testmail, Mail-Vorlagen in beiden Sprachen. Aus dem Betrieb (§2.14
+  Punkt 8): Absender standardmäßig = SMTP-Benutzer, Hinweis bei Abweichung; Port 465 (TLS) und 587
+  (STARTTLS); jede Mail `multipart/alternative` mit Textteil; der Mail-Test zeigt die Antwort des
+  Servers. Links in Mails nur aus `PUBLIC_URL`, nie aus dem `Host`-Header (Punkt 3).
 - **Slice 6 — Familien verwalten:** Server-Admin legt Familien an, sperrt und löscht sie;
   Standard-Familie; Einladung des ersten Familien-Admins.
 - **Slice 7 — Passkeys:** registrieren, anmelden, verwalten; zuerst für Server-Admins (Einrichtungs-
   link aus Slice 3, Anmeldung unter `/admin/`, Wiederherstellung per `docker exec`), dann für Familien.
+  RP-ID und erwartete Origin aus `PUBLIC_URL`, das damit Pflicht wird (§2.14 Punkt 3).
 - **Slice 8 — Anmeldung per Mail-Code (nur Familien):** `/f/<kennung>/login`, Code + Link, Einladung
   annehmen, danach Angebot eines Passkeys.
 - **Slice 9 — Mitglieder verwalten:** Familien-Admin lädt ein, vergibt Rollen, deaktiviert, entfernt;
@@ -505,8 +546,10 @@ Familien-App enthält keinen Admin-Code (Build-Prüfung).
 - **Slice 11 — Zutaten & Abteilungen:** Katalog mit Abteilungen, Einheiten aus `@sevenbowls/shared`.
 - **Slice 12 — Gerichte:** Liste als Karten mit Suche und Filtern, Anzeige-/Bearbeiten-Maske,
   Zutatenliste, Bewertung, Kindertauglichkeit, Frequenz, Monate/Wochentage/Mahlzeiten.
-- **Slice 13 — Dateien:** Speicher-Schnittstelle, Bild- und PDF-Upload, Auslieferung.
-- **Slice 14 — Import von Rezeptseiten:** Titel und Bild per Link, SSRF-Schutz.
+- **Slice 13 — Dateien:** Speicher-Schnittstelle, Bild- und PDF-Upload, Auslieferung. Datei-Volume
+  mit `FILES_DATA` wählbar wie `DB_DATA` (§2.14 Punkt 5).
+- **Slice 14 — Import von Rezeptseiten:** Titel und Bild per Link, SSRF-Schutz — auch IPv6 (ULA
+  `fc00::/7`, Link-Local `fe80::/10`, `::1`) und jede Weiterleitung erneut prüfen (§2.14 Punkt 9).
 - **Slice 15 — Papierkorb:** weich löschen, wiederherstellen, endgültig löschen (Familien-Admin).
 
 ## Paket Wochenplan (→ 0.4.0)
@@ -531,7 +574,10 @@ Familien-App enthält keinen Admin-Code (Build-Prüfung).
 
 - **Slice 23 ff.:** OIDC für Server-Admins (eigene Konfiguration, Callback unter `/admin/`), zentral
   für Familien ohne eigene Methode und je Familie; Verbindungstest, Verknüpfen und Lösen von Konten —
-  nach eunomias `oidc-blueprint.md` und dessen Slices 85–91.
+  nach eunomias `oidc-blueprint.md` und dessen Slices 85–91. README nennt beide Redirect-URIs
+  (`<PUBLIC_URL>/api/v1/auth/oidc/callback`, `<PUBLIC_URL>/admin/api/v1/auth/oidc/callback`) und
+  empfiehlt zwei getrennte Clients im IdP, den Admin-Client nur für eine Admin-Gruppe; die
+  Admin-Anmeldung per OIDC geht damit nur aus dem freigegebenen Netz, das ist gewollt (§2.14 Punkt 4).
 
 ## Paket Betriebsreife (→ 0.8.0)
 
@@ -542,6 +588,13 @@ Familien-App enthält keinen Admin-Code (Build-Prüfung).
   `sevenbowls.app` (eine Domain kanonisch, die andere leitet um — `.app` erzwingt HTTPS ohnehin per
   HSTS-Preload), `/admin/` per Traefik-Middleware nur über den vorhandenen Admin-Zugang erreichbar,
   `trust proxy` passend zu Traefik. Die Beispiel-Regeln oben werden daran geprüft.
+- README aus den Betriebshinweisen (§2.14): Split-DNS-Fallstrick bei `/admin/` nur per VPN
+  (Punkt 1); weitere Domains per 301 auf die kanonische `PUBLIC_URL`, dort keine Auslieferung
+  (Punkt 3); „Proxy in Docker“ mit `compose.override.yaml` (`ports: !reset []`, externes
+  Proxy-Netz) und `TRUST_PROXY` auf dessen Netz (Punkt 6); geprüfte Traefik-Regeln mit
+  Hauptrouter, Admin-Router mit höherer Priorität und Weiterleitungs-Router, Admin-Regel
+  ``Path(`/admin`) || PathPrefix(`/admin/`)`` (Punkt 7); Liste der ausgehenden Verbindungen für
+  Hosts mit Egress-Firewall (Punkt 9); Version pinnen statt `latest` (Punkt 10).
 
 ## Weg zu 1.0.0
 

@@ -7,7 +7,11 @@ import { createApp } from 'vue';
 
 import App from './App.vue';
 import { i18n } from './lib/i18n';
-import { router } from './router';
+import { initLocale } from './lib/locale';
+import { followPageTitle, router } from './router';
+
+initLocale();
+followPageTitle(router);
 
 const app = createApp(App);
 app.use(createPinia());

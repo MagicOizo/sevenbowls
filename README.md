@@ -8,8 +8,8 @@ for a home lab.
 The name: seven bowls for the seven days of a week. Until `0.1.0-slice.2` the project was called
 Hestia; those images stay at `ghcr.io/magicoizo/hestia`.
 
-> **Status: early development.** This is the project skeleton (`0.1.0-slice.N` previews). It starts
-> and answers its version, but has no features yet. Do not run it for real use. The roadmap is in
+> **Status: early development.** This is the project skeleton (`0.1.0-slice.N` previews). It starts,
+> shows its empty areas in German and English and installs as an app, but has no features yet. Do not run it for real use. The roadmap is in
 > [Notes/sevenbowls-plan.md](Notes/sevenbowls-plan.md) (in German).
 
 ## Planned features
@@ -83,6 +83,10 @@ proxy can keep it to your own network or VPN, and that is the recommended setup 
 reachable from the internet. With Traefik, a router for ``PathPrefix(`/admin`)`` with an
 `ipAllowList` middleware; with nginx, a `location /admin/` with `allow`/`deny`. Complete examples
 follow with the operations documentation.
+
+The admin pages are at `/admin/` of your instance. Other paths that merely start with `/admin`
+(such as `/administrator`) answer `404`, so a ``PathPrefix(`/admin`)`` rule hides nothing the
+family app needs.
 
 Behind the proxy, the app has a fence of its own (in `.env`):
 

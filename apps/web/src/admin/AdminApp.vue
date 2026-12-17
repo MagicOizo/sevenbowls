@@ -1,0 +1,153 @@
+<script setup lang="ts">
+import { nextTick, ref, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { useRoute } from 'vue-router';
+
+import LanguageSelect from '../components/LanguageSelect.vue';
+import VersionInfo from '../components/VersionInfo.vue';
+import SbLogo from '../design-system/components/SbLogo.vue';
+
+/**
+ * The admin area's frame (Notes/sevenbowls-plan.md §2.5.1): its own bundle with
+ * the shared design system, but none of the family app's layout or
+ * navigation. Used at a desk, so one simple top bar for every width.
+ */
+const { t } = useI18n();
+const route = useRoute();
+const main = ref<HTMLElement | null>(null);
+
+// As in the family layout: after a navigation, focus goes to the new heading.
+watch(
+  () => route.path,
+  async (_path, previous) => {
+    if (previous === undefined) return;
+    await nextTick();
+    main.value?.querySelector<HTMLElement>('h1')?.focus();
+  },
+);
+</script>
+
+<template>
+  <div class="sb-admin">
+    <a class="sb-admin__skip" href="#main">{{ t('app.skipToContent') }}</a>
+    <header class="sb-admin__bar">
+      <span class="sb-admin__brand">
+        <SbLogo :size="32" wordmark />
+        <span class="sb-admin__title">{{ t('admin.title') }}</span>
+      </span>
+      <nav :aria-label="t('admin.navigation')">
+        <ul>
+          <li>
+            <RouterLink to="/families">{{ t('admin.nav.families') }}</RouterLink>
+          </li>
+          <li>
+            <RouterLink to="/settings">{{ t('admin.nav.settings') }}</RouterLink>
+          </li>
+        </ul>
+      </nav>
+    </header>
+    <main id="main" ref="main" class="sb-admin__main" tabindex="-1">
+      <RouterView />
+    </main>
+    <footer class="sb-admin__footer">
+      <LanguageSelect />
+      <VersionInfo />
+    </footer>
+  </div>
+</template>
+
+<style scoped>
+.sb-admin {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.sb-admin__skip {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 20;
+  padding: 0.5rem 1rem;
+  color: var(--sb-color-on-primary);
+  background-color: var(--sb-color-primary);
+  border-radius: var(--sb-radius-s);
+  transform: translateY(-200%);
+}
+
+.sb-admin__skip:focus {
+  transform: none;
+}
+
+.sb-admin__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  padding: 0.75rem 1.5rem;
+  background-color: var(--sb-color-surface);
+  border-bottom: 1px solid var(--sb-color-border);
+}
+
+.sb-admin__brand {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.sb-admin__title {
+  font-family: var(--sb-font-heading);
+  font-size: 1.1rem;
+  color: var(--sb-color-text-muted);
+}
+
+ul {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--sb-touch-target);
+  padding: 0 0.75rem;
+  color: var(--sb-color-text);
+  text-decoration: none;
+  border-radius: var(--sb-radius-s);
+}
+
+nav a[aria-current='page'] {
+  font-weight: 700;
+  color: var(--sb-color-primary-text);
+  background-color: var(--sb-color-primary-soft);
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+
+.sb-admin__main {
+  flex: 1;
+  width: 100%;
+  max-width: 64rem;
+  padding: 2rem 1.5rem;
+}
+
+.sb-admin__main:focus {
+  outline: none;
+}
+
+.sb-admin__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 1rem 1.5rem;
+  font-size: 0.875rem;
+  color: var(--sb-color-text-muted);
+  border-top: 1px solid var(--sb-color-border);
+}
+</style>

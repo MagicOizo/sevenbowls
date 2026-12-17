@@ -27,9 +27,10 @@ npm install   # installs all workspace dependencies and the git hooks
 npm run dev:up               # PostgreSQL container + API + web, with hot reload
 ```
 
-Open **http://localhost:5173**. The page shows the version the API reports, which proves the SPA,
-the shared package and the API reach each other. In WSL2, `localhost` forwards from Windows
-automatically.
+Open **http://localhost:5173** for the family app and **http://localhost:5173/admin/** for the
+admin area; the footer of both shows the version the API reports. In WSL2, `localhost` forwards
+from Windows automatically. `?lang=en` on the first page you load shows English without touching
+the language stored by the footer switch (dev builds only).
 
 Only the database runs in Docker; the API and the web dev server run on the host. The Vite dev
 server proxies `/api` and `/admin/api` to the API on `:3000`, so the browser stays on one origin as
@@ -152,6 +153,37 @@ area").
 
 `lib/log.test.ts` fails when an event is missing from this table.
 
+## The two front ends
+
+`apps/web` builds two separate apps, so the family app's files never contain admin code
+(`Notes/sevenbowls-plan.md` §2.5.1):
+
+|       | Family app                        | Admin area                                |
+| ----- | --------------------------------- | ----------------------------------------- |
+| Entry | `index.html` → `src/main.ts`      | `admin/index.html` → `src/admin/main.ts`  |
+| Build | `vite build` → `dist/` (with PWA) | `vite build --mode admin` → `dist/admin/` |
+| Texts | `src/locales/*.json`              | plus `src/admin/locales/*.json`           |
+
+`npm run build` runs both and then `scripts/check-bundles.ts`: no family file may contain the
+admin marker or the string `/admin`, and the admin build must contain the marker. The family build
+also fails at once if any module from `src/admin/` gets bundled. Nothing outside `src/admin/`
+imports from it; the admin area may use the design system, `lib/` and `components/`.
+
+**Layout and navigation:** the family app's areas are `/plan` (start), `/dishes`, `/shopping`,
+`/fridge` and `/family`, listed once in `src/router/paths.ts` and as navigation entries in
+`src/layouts/navigation.ts`. An entry carries the permission it needs; once there is a session
+(Slice 8) entries without it disappear.
+
+**Texts:** every visible text comes from the catalogues — ESLint refuses text in a template
+(`no-raw-text`), a key without an entry, an entry nothing reads, and a key missing in English.
+German is the source. The language comes from the footer switch (stored in `localStorage` as
+`sevenbowls.locale`), else the browser, else German.
+
+**PWA:** the family app has a web manifest and a service worker (`vite-plugin-pwa`) that caches
+the app shell; only the app's own paths are answered from the cache. The icons in `public/` are
+generated from `public/favicon.svg` by `npm run icons --workspace apps/web` and committed; run it
+again only when the logo changes. In dev there is no service worker.
+
 ## Design system
 
 The tokens, fonts and base components live in `apps/web/src/design-system/` (prefix `Sb`, CSS
@@ -167,8 +199,8 @@ follow the operating system.
   both.
 - **Status never by colour alone:** a ticked item, a rating or a badge also says what it means in
   words (on screen or for screen readers).
-- **Accessibility:** every UI slice runs `axe-core` (see `StyleGuideView.a11y.test.ts`); jsdom
-  cannot judge colours, which is what the contrast test is for.
+- **Accessibility:** every UI slice runs `axe-core` (`src/test/axe.ts`, used e.g. by
+  `AppLayout.test.ts`); jsdom cannot judge colours, which is what the contrast test is for.
 
 ## Quality checks
 

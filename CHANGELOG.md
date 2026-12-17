@@ -6,6 +6,24 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.1.0-slice.6 — 2026-12-17
+
+The app gets its frame: the five areas are there, still empty, in German and English, and
+Sevenbowls can be installed on a phone like an app.
+
+- **Navigation:** week plan (the start page), dishes, shopping list, fridge and family. On a phone
+  it is a bar at the bottom edge, on a wide screen a sidebar. Each area says which feature will
+  fill it.
+- **German and English:** the language follows the browser, and a switch in the footer keeps a
+  different choice on this device. The footer also shows the running version.
+- **Installable:** a web app manifest, icons and a service worker that keeps the app's frame
+  available, the groundwork for the offline shopping list.
+- **Admin area as its own app** under `/admin/`, with its own pages (families, settings, the
+  setup link — all still empty). The family app's files contain no admin code and do not even
+  mention the admin area; the build checks that.
+- Paths that only start with `/admin`, such as `/administrator`, now answer `404` instead of the
+  family app.
+
 ## 0.1.0-slice.5 — 2026-12-17
 
 Who may do what, and how a session works. There is still no way to sign in — passkeys and mail

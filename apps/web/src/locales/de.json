@@ -1,4 +1,57 @@
 {
+  "app": {
+    "skipToContent": "Zum Inhalt springen",
+    "home": "Sevenbowls, zum Wochenplan",
+    "mainNavigation": "Hauptnavigation",
+    "pageTitle": "{page} · Sevenbowls"
+  },
+  "nav": {
+    "plan": "Wochenplan",
+    "dishes": "Gerichte",
+    "shopping": "Einkaufsliste",
+    "fridge": "Kühlschrank",
+    "family": "Familie"
+  },
+  "navShort": {
+    "plan": "Plan",
+    "dishes": "Gerichte",
+    "shopping": "Einkauf",
+    "fridge": "Kühlschrank",
+    "family": "Familie"
+  },
+  "footer": {
+    "version": "Version {version}",
+    "versionUnknown": "Version unbekannt",
+    "language": "Sprache",
+    "styleguide": "Style-Guide"
+  },
+  "locales": {
+    "de": "Deutsch",
+    "en": "English"
+  },
+  "areas": {
+    "comingWith": "Noch leer – kommt mit dem Paket „{package}“.",
+    "plan": {
+      "intro": "Hier entsteht euer Wochenplan: Mahlzeiten von Hand belegen oder vorschlagen lassen.",
+      "package": "Wochenplan"
+    },
+    "dishes": {
+      "intro": "Hier sammelt ihr eure Gerichte mit Rezept, Zutaten und Bild.",
+      "package": "Gerichte"
+    },
+    "shopping": {
+      "intro": "Hier hakt ihr die Einkaufsliste gemeinsam ab, auch ohne Netz im Laden.",
+      "package": "Einkaufsliste"
+    },
+    "fridge": {
+      "intro": "Hier schlägt Sevenbowls vor, was sich aus dem Vorhandenen kochen lässt.",
+      "package": "Kühlschrank"
+    },
+    "family": {
+      "intro": "Hier verwaltet ihr Mitglieder, Einstellungen und den Papierkorb.",
+      "package": "Familien & Anmeldung"
+    }
+  },
   "common": {
     "close": "Schließen",
     "entry": "Eintrag"

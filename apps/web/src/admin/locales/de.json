@@ -1,0 +1,18 @@
+{
+  "admin": {
+    "title": "Server-Verwaltung",
+    "pageTitle": "{page} · Server-Verwaltung · Sevenbowls",
+    "navigation": "Verwaltung",
+    "nav": {
+      "families": "Familien",
+      "settings": "Einstellungen"
+    },
+    "areas": {
+      "families": "Hier legst du Familien an, sperrst und löschst sie und bestimmst die Standard-Familie.",
+      "settings": "Hier stellst du Mail-Versand, Anmeldung und Selbstregistrierung der Instanz ein.",
+      "setup": "Mit dem Einrichtungslink legst du hier deinen Passkey an.",
+      "comingWith": "Noch leer – kommt mit Slice {slice}."
+    },
+    "setupTitle": "Einrichtung"
+  }
+}

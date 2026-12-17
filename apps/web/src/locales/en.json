@@ -1,4 +1,57 @@
 {
+  "app": {
+    "skipToContent": "Skip to content",
+    "home": "Sevenbowls, to the week plan",
+    "mainNavigation": "Main navigation",
+    "pageTitle": "{page} · Sevenbowls"
+  },
+  "nav": {
+    "plan": "Week plan",
+    "dishes": "Dishes",
+    "shopping": "Shopping list",
+    "fridge": "Fridge",
+    "family": "Family"
+  },
+  "navShort": {
+    "plan": "Plan",
+    "dishes": "Dishes",
+    "shopping": "Shopping",
+    "fridge": "Fridge",
+    "family": "Family"
+  },
+  "footer": {
+    "version": "Version {version}",
+    "versionUnknown": "Version unknown",
+    "language": "Language",
+    "styleguide": "Style guide"
+  },
+  "locales": {
+    "de": "Deutsch",
+    "en": "English"
+  },
+  "areas": {
+    "comingWith": "Still empty – arrives with the “{package}” package.",
+    "plan": {
+      "intro": "This is where your week plan takes shape: fill meals by hand or let Sevenbowls suggest them.",
+      "package": "Week plan"
+    },
+    "dishes": {
+      "intro": "This is where you collect your dishes with recipe, ingredients and picture.",
+      "package": "Dishes"
+    },
+    "shopping": {
+      "intro": "This is where you tick off the shopping list together, even without a signal in the shop.",
+      "package": "Shopping list"
+    },
+    "fridge": {
+      "intro": "This is where Sevenbowls suggests what you can cook from what you have.",
+      "package": "Fridge"
+    },
+    "family": {
+      "intro": "This is where you manage members, settings and the trash.",
+      "package": "Families & sign-in"
+    }
+  },
   "common": {
     "close": "Close",
     "entry": "entry"

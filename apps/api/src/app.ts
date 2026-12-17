@@ -12,7 +12,7 @@ import type { ApiDeps } from './auth/deps.js';
 import { createFamilyRouter } from './auth/family-routes.js';
 import type { Audience } from './auth/tokens.js';
 import type { RateLimit } from './config/env.js';
-import { errorHandler, notFoundHandler } from './lib/error-handler.js';
+import { errorHandler, notFoundHandler, sendNotFound } from './lib/error-handler.js';
 import { maintenanceGate } from './lib/maintenance.js';
 import { versionRouter } from './routes/version.js';
 
@@ -40,10 +40,39 @@ const CSP_DIRECTIVES = {
 };
 
 /**
- * Path prefixes the SPA fallback never answers: the API, and the server-admin
- * area, which gets its own entry point and router (Notes/sevenbowls-plan.md §2.5.1).
+ * Path prefixes whose unknown paths end in the JSON 404: the APIs', and the
+ * admin area's while its page is not built.
  */
 const NOT_SPA_PREFIXES = ['/api/', '/admin/'];
+
+/** What the page fallback does with a GET path (spaAnswerFor). */
+export type SpaAnswer =
+  { page: 'index.html' | 'admin/index.html' } | { redirect: string } | 'not-found' | 'api';
+
+/** Whether an answer is the admin page. */
+function isAdminPage(answer: SpaAnswer): boolean {
+  return typeof answer === 'object' && 'page' in answer && answer.page === 'admin/index.html';
+}
+
+/**
+ * What a GET path gets once no route or file has answered (the web app has two
+ * builds, apps/web vite.config.ts):
+ *  - `/admin/…` outside its API → the admin page, `dist/admin/index.html`. It
+ *    sits behind the admin gate, mounted first, like everything under /admin
+ *    (Notes/sevenbowls-plan.md §2.5.1); `/admin` itself redirects there;
+ *  - anything else starting with `/admin` (`/administrator`) → 404: a proxy
+ *    rule `PathPrefix(/admin)` blocks such paths too, and the app does not
+ *    answer them with the family app either (operating notes, 2026-12-17);
+ *  - `/api/…` and `/admin/api/…` → on to the API's own 404;
+ *  - every other path → the family app.
+ */
+export function spaAnswerFor(path: string): SpaAnswer {
+  if (path === '/admin') return { redirect: '/admin/' };
+  if (path.startsWith('/admin/api/') || path.startsWith('/api/')) return 'api';
+  if (path.startsWith('/admin/')) return { page: 'admin/index.html' };
+  if (path.startsWith('/admin')) return 'not-found';
+  return { page: 'index.html' };
+}
 
 /**
  * Where each API router is mounted, and for which world. The one list app.ts
@@ -144,15 +173,27 @@ export function createApp(options: AppOptions = {}): Express {
   // serves it, and the directory does not exist here.
   const { webRoot } = options;
   if (webRoot && existsSync(webRoot)) {
-    app.use(express.static(webRoot, { index: false }));
+    // No directory redirects: `/admin` → `/admin/` is the fallback's one rule below.
+    app.use(express.static(webRoot, { index: false, redirect: false }));
+    // Without the admin build (a dev checkout that built only the family app)
+    // the admin pages are simply not there.
+    const hasAdminPage = existsSync(join(webRoot, 'admin', 'index.html'));
     app.use((req, res, next) => {
-      const isSpaRoute =
-        req.method === 'GET' && !NOT_SPA_PREFIXES.some((prefix) => req.path.startsWith(prefix));
-      if (!isSpaRoute) {
+      if (req.method !== 'GET') {
         next();
         return;
       }
-      res.sendFile(join(webRoot, 'index.html'));
+      const answer = spaAnswerFor(req.path);
+      if (answer === 'api') {
+        next();
+      } else if (answer === 'not-found' || (isAdminPage(answer) && !hasAdminPage)) {
+        sendNotFound(res);
+      } else if ('redirect' in answer) {
+        // The admin router's base is /admin/; without the slash it would not match.
+        res.redirect(308, answer.redirect);
+      } else {
+        res.sendFile(join(webRoot, answer.page));
+      }
     });
   }
 

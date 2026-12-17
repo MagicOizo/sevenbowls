@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
@@ -68,27 +68,58 @@ describe('SPA serving', () => {
   before(() => {
     webRoot = mkdtempSync(join(tmpdir(), 'sevenbowls-web-'));
     writeFileSync(join(webRoot, 'index.html'), '<!doctype html><title>spa</title>');
+    mkdirSync(join(webRoot, 'admin'));
+    writeFileSync(join(webRoot, 'admin', 'index.html'), '<!doctype html><title>admin</title>');
   });
 
   after(() => {
     rmSync(webRoot, { recursive: true, force: true });
   });
 
-  test('a client-side route gets the SPA', async () => {
-    const response = await request(createApp({ webRoot })).get('/f/example/plan');
+  test('a client-side route gets the family app', async () => {
+    const response = await request(createApp({ webRoot })).get('/plan');
 
     assert.equal(response.status, 200);
     assert.match(response.text, /<title>spa<\/title>/);
   });
 
-  test('unknown API and admin paths are not answered with the SPA', async () => {
+  test('a page under /admin/ gets the admin build, /admin is sent there', async () => {
     const app = createApp({ webRoot });
 
-    for (const path of ['/api/v1/nothing', '/admin/nothing']) {
+    const page = await request(app).get('/admin/families');
+    assert.equal(page.status, 200);
+    assert.match(page.text, /<title>admin<\/title>/);
+
+    const bare = await request(app).get('/admin');
+    assert.equal(bare.status, 308);
+    assert.equal(bare.headers.location, '/admin/');
+  });
+
+  test('unknown API paths, and /admin… outside the admin area, get a 404, not a page', async () => {
+    const app = createApp({ webRoot });
+
+    for (const path of [
+      '/api/v1/nothing',
+      '/admin/api/v1/nothing',
+      '/administrator',
+      '/adminx/y',
+    ]) {
       const response = await request(app).get(path);
       assert.equal(response.status, 404, path);
       assert.equal(response.body.error.code, ERROR_CODES.NOT_FOUND, path);
-      assert.doesNotMatch(response.text, /<title>spa<\/title>/, path);
+      assert.doesNotMatch(response.text, /<title>/, path);
+    }
+  });
+
+  test('without the admin build, its pages are a 404', async () => {
+    const familyOnly = mkdtempSync(join(tmpdir(), 'sevenbowls-web-'));
+    try {
+      writeFileSync(join(familyOnly, 'index.html'), '<!doctype html><title>spa</title>');
+      const response = await request(createApp({ webRoot: familyOnly })).get('/admin/families');
+      assert.equal(response.status, 404);
+      assert.equal(response.body.error.code, ERROR_CODES.NOT_FOUND);
+    } finally {
+      rmSync(familyOnly, { recursive: true, force: true });
     }
   });
 });
