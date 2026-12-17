@@ -51,6 +51,10 @@ WORKDIR /app
 
 RUN addgroup -g 1001 -S nodejs && adduser -S sevenbowls -u 1001 -G nodejs
 
+# pg_dump and psql for backup.sh/restore.sh, matching the server's major
+# version: pg_dump refuses a server newer than itself.
+RUN apk add --no-cache postgresql18-client
+
 COPY --from=prod-deps --chown=sevenbowls:nodejs /app/node_modules ./node_modules
 COPY --from=build --chown=sevenbowls:nodejs /app/apps/api/dist ./apps/api/dist
 COPY --from=build --chown=sevenbowls:nodejs /app/apps/web/dist ./apps/web/dist
@@ -60,6 +64,9 @@ COPY --from=build --chown=sevenbowls:nodejs /app/packages/shared/dist ./packages
 COPY --chown=sevenbowls:nodejs packages/shared/package.json ./packages/shared/package.json
 COPY --chown=sevenbowls:nodejs apps/api/package.json ./apps/api/package.json
 COPY --chown=sevenbowls:nodejs package.json ./package.json
+# Run from outside with `docker compose exec` (README, "Backup & restore").
+# Owned by root: the app user can run them, not change them.
+COPY scripts/backup.sh scripts/restore.sh scripts/maintenance.sh ./scripts/
 
 USER sevenbowls
 EXPOSE 3000

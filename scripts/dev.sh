@@ -24,6 +24,15 @@ until [ "$(docker inspect -f '{{.State.Health.Status}}' sevenbowls-dev-db 2>/dev
 done
 echo " ✓"
 
+# The API integration tests wipe their database, so they get one of their own
+# next to the dev database (DEV.md, "Database"). Created once; a volume made
+# before this line existed gets it here too.
+if [ -z "$("${COMPOSE[@]}" exec -T db psql -U sevenbowls -d sevenbowls -tAc \
+  "SELECT 1 FROM pg_database WHERE datname = 'sevenbowls_test'")" ]; then
+  echo "▶ Testdatenbank anlegen…"
+  "${COMPOSE[@]}" exec -T db psql -U sevenbowls -d sevenbowls -qc 'CREATE DATABASE sevenbowls_test'
+fi
+
 # The apps import @sevenbowls/shared as a compiled package; tsx and Vite resolve it
 # through its dist, and neither watches node_modules. So it is built once here —
 # whoever edits the package rebuilds it (see DEV.md).

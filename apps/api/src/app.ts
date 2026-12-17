@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
 
+import { maintenanceGate } from './lib/maintenance.js';
 import { versionRouter } from './routes/version.js';
 
 /**
@@ -38,6 +39,8 @@ const NOT_SPA_PREFIXES = ['/api/', '/admin/'];
 export interface AppOptions {
   /** Directory of the built SPA; served only when it exists (production image). */
   webRoot?: string;
+  /** While this file exists, the API answers 503 (lib/maintenance.ts); omitted, never. */
+  maintenanceFile?: string;
 }
 
 /**
@@ -60,6 +63,9 @@ export function createApp(options: AppOptions = {}): Express {
   // Written out rather than left to the default, so a major upgrade cannot move
   // the limit without anyone noticing.
   app.use(express.json({ limit: '100kb' }));
+
+  // Before every route, so nothing reaches the database while a restore runs.
+  if (options.maintenanceFile) app.use(maintenanceGate(options.maintenanceFile));
 
   // No database needed, so it doubles as the container health check.
   app.use('/api/v1', versionRouter);

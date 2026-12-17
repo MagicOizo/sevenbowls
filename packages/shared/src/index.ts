@@ -23,3 +23,10 @@ export const DEFAULT_FAMILY_THEME: FamilyTheme = 'paprika';
 export function isFamilyTheme(value: unknown): value is FamilyTheme {
   return typeof value === 'string' && (FAMILY_THEMES as readonly string[]).includes(value);
 }
+
+/**
+ * The `error` of a `503` while the instance is in maintenance — a restore is
+ * swapping the database (README, "Backup & restore"). The web app shows it as
+ * a notice and tries again later instead of reporting a failure.
+ */
+export const ERROR_CODE_MAINTENANCE = 'maintenance';

@@ -36,8 +36,44 @@ docker compose up -d
 curl http://127.0.0.1:3000/api/v1/version
 ```
 
-The app is bound to `127.0.0.1` and expects a reverse proxy on the same host for TLS. Operating
-details (proxy rules, backups, updates) follow as the features arrive.
+The app is bound to `127.0.0.1` and expects a reverse proxy on the same host for TLS. It updates
+its database schema on start. Operating details (proxy rules, updates) follow as the features arrive.
+
+### Backup & restore
+
+Both run inside the app container while the app keeps running. A backup is one consistent
+snapshot of the whole database as plain SQL on standard output:
+
+```bash
+docker compose exec -T app /app/scripts/backup.sh > sevenbowls.sql
+```
+
+It holds every family's data in the clear, so treat it as a secret. It comes uncompressed on
+purpose, so a deduplicating tool like borg stores only what changed since last night:
+
+```bash
+# nightly, e.g. from cron
+docker compose exec -T app /app/scripts/backup.sh \
+  | borg create --stdin-name sevenbowls.sql /path/to/repo::sevenbowls-{now} -
+
+# a single encrypted file instead
+docker compose exec -T app /app/scripts/backup.sh | gzip | age -r <recipient> > sevenbowls.sql.gz.age
+```
+
+A restore replaces the whole database with a backup read from standard input. It switches the app
+into **maintenance mode** for its duration (API answers `503`, usually for a few seconds), swaps the
+data in one transaction and brings an older backup up to the current schema. A truncated or
+still-compressed file is refused before anything changes.
+
+```bash
+borg extract --stdout /path/to/repo::sevenbowls-2026-12-17T03:00:00 sevenbowls.sql \
+  | docker compose exec -T app /app/scripts/restore.sh
+
+age -d -i key.txt sevenbowls.sql.gz.age | gunzip | docker compose exec -T app /app/scripts/restore.sh
+```
+
+Maintenance mode can also be switched by hand: `docker compose exec app /app/scripts/maintenance.sh
+on|off|status`.
 
 ## Development
 

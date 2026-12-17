@@ -13,6 +13,6 @@ Eintrag im Plan oder im Changelog. Was Bestand hat, steht in [issues.md](issues.
 - [x] Slice 1 — Design-Konzept & Design-System (`0.1.0-slice.2`)
   - [x] GitHub-Actions von Node 20 auf aktuelle Hauptversionen heben (checkout, setup-node, docker/*)
 - [x] Umbenennung Hestia → Sevenbowls (`0.1.0-slice.3`)
-- [ ] Slice 2 — Datenbank, RLS & Migrationen
+- [x] Slice 2 — Datenbank, RLS & Migrationen (`0.1.0-slice.4`)
 - [ ] Slice 3 — Rechte-Grundgerüst & Sitzungen
 - [ ] Slice 4 — SPA-Shell & Sprachen

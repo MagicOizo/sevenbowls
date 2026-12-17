@@ -67,8 +67,13 @@ Arbeitsweise, Struktur und Versionierung ist das Parallelprojekt eunomia
   schreibgeschütztem Dateisystem (außer Datei-Volume), ohne Capabilities, `no-new-privileges`,
   Speicher-/CPU-Grenzen.
 - Migration beim Start und nach dem Einspielen eines Backups einer Vorgängerversion.
-- **Backup/Restore** per `docker exec` von außen: `pg_dump` plus Archiv des Datei-Volumes in ein
-  gemountetes Backup-Volume. Verschlüsselt wird auf dem Host (`age`/`gpg`), nicht in der App.
+- **Backup/Restore** per `docker exec` von außen, im laufenden Betrieb (2026-12-17):
+  `backup.sh` schreibt einen konsistenten `pg_dump` (plain, unkomprimiert, damit Borg nächtlich
+  dedupliziert) auf stdout; das Archiv des Datei-Volumes kommt mit Slice 13 dazu. `restore.sh`
+  schaltet den **Wartungsmodus** ein (Flag-Datei in `/tmp`, API antwortet `503 maintenance`,
+  Healthcheck bleibt grün), prüft den Dump auf Anfangs- und Schlusszeile, ersetzt das Schema in
+  **einer** Transaktion und migriert danach. Verschlüsselt wird auf dem Host (`age`/`gpg`), nicht in
+  der App.
 - API versioniert (`/api/v1/…`).
 - **PWA:** Web-App-Manifest und Service Worker (`vite-plugin-pwa`). Offline nötig ist nur die
   Einkaufsliste; alles andere darf eine Verbindung voraussetzen.
@@ -98,7 +103,10 @@ Arbeitsweise, Struktur und Versionierung ist das Parallelprojekt eunomia
 
 ## 2.3 Datenmodell (Entwurf)
 
-Übernommen von eunomia: öffentliche IDs als NanoID mit Entitäts-Präfix, Soft-Delete über `status`
+Übernommen von eunomia: öffentliche IDs als NanoID mit Entitäts-Präfix — und zwar als **einziger
+Schlüssel** (`id text PRIMARY KEY`, 2026-12-17; eunomias zusätzlicher numerischer Schlüssel wurde
+dort nie für die Paginierung gebraucht). Jede Tabelle hat `created_at`; Listen paginieren per Keyset
+über `(Sortierspalte, id)`. Weiter von eunomia: Soft-Delete über `status`
 und `deletedAt` (eine Kaskade schreibt denselben Zeitstempel, das Wiederherstellen kehrt genau diesen
 Vorgang um), Datumsfelder als `DATE`, Zeitstempel als `timestamptz`.
 
@@ -139,6 +147,15 @@ als getrennte Zeilen.
 Transaktion mit `SET LOCAL sevenbowls.family_id`. Ohne gesetzte Familie sieht eine Abfrage **nichts**.
 Ein Test hält eine Inventarliste aller Tabellen gegen den Katalog: jede Tabelle mit `family_id` muss
 RLS aktiviert und erzwungen haben, sonst bricht die Suite (Vorbild: eunomias Export-Inventar).
+
+**Umsetzung (Slice 2, 2026-12-17):** Migrationen laufen als Eigentümer (`DB_USER`, Superuser des
+db-Containers). Die App-Rolle (`DB_APP_USER`, Standard `<DB_NAME>_app`) legt die App beim Start selbst
+an und gibt ihr ein **zufälliges Passwort je Start**, das nur im Prozess liegt; danach schließt sie den
+Eigentümer-Pool. Die Rechte der Rolle werden bei jedem Start und nach jedem Restore neu gesetzt
+(`app-role.ts`), nicht in einer Migration. Die Policy liest `current_family_id()` (`NULLIF` auf die
+Einstellung, weil nach `SET LOCAL` in derselben Session `''` statt NULL bleibt); neue Familientabellen
+kommen mit `SELECT enable_family_rls('<tabelle>')` unter RLS. Eine Tabelle ohne `family_id` muss in
+`INSTANCE_TABLES` mit Grund stehen.
 
 **Server-Admin.** Verwaltet Familien und Nutzer über die instanzweiten Tabellen. Eine Familie
 endgültig zu löschen läuft über eine Datenbankfunktion, die löscht, ohne Inhalte zurückzugeben. Die

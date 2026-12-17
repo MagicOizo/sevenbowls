@@ -55,9 +55,55 @@ npm run dev:down -- --wipe   # also delete the data volume (fresh start)
 Teardown removes only what `dev:up` created, and stops only dev servers running inside this
 repository.
 
+## Database
+
+PostgreSQL 18, raw SQL through `pg`, migrations with `umzug` (`apps/api/src/db/`). Two logins:
+
+- **The owner** (`DB_USER`, the superuser the db container was created with) runs the migrations
+  and owns every table. The API uses it only while it starts.
+- **The app role** (`DB_APP_USER`, default `<DB_NAME>_app`) serves every request. It owns nothing,
+  has no `BYPASSRLS` and cannot read `schema_migrations` or create tables. The API creates it and
+  sets a new random password on every start (`db/app-role.ts`), so it has no password anywhere but
+  in the running process. Roles belong to the whole server, which is why the default follows the
+  database name: dev and tests get a role each.
+
+**Family data** lives in tables with a `family_id` column under row-level security. Such a table is
+created in its migration and put under RLS right there:
+
+```sql
+CREATE TABLE dishes (id text PRIMARY KEY, family_id text NOT NULL REFERENCES families (id), …);
+SELECT enable_family_rls('dishes');
+```
+
+Code reaches it only through `withFamily(pool, familyId, work)` (`db/transaction.ts`), which sets
+the family for one transaction. Without it a query sees no rows and cannot write any. The inventory
+test (`db/rls-inventory.integration.test.ts`) fails for a family table without enforced RLS, and for
+any table without `family_id` that `INSTANCE_TABLES` does not explain.
+
+**Keys** are the public, prefixed NanoIDs (`lib/ids.ts`) and nothing else: `id text PRIMARY KEY`,
+foreign keys point at it. Every table has `created_at`; lists page by `(sort column, id)`.
+
+**Migrations** are TypeScript files in `db/migrations/`, numbered, one transaction each. The API runs
+them on start under an advisory lock; `npm run migrate --workspace apps/api` runs them by hand.
+
+**Seed:** demo families for clicking around, never real data.
+
+```bash
+npm run dev:seed             # add the seed rows (repeat runs change nothing)
+npm run dev:reset            # delete every row, then seed
+```
+
+**Tests:** the database suites wipe their database, so they run against `sevenbowls_test`, which
+`dev:up` creates next to the dev database, and refuse any database whose name does not end in
+`_test`. Without the `DB_*` variables they are skipped, not failed — check for `skipped 0`:
+
+```bash
+DB_HOST=127.0.0.1 DB_USER=sevenbowls DB_PASSWORD=sevenbowls DB_NAME=sevenbowls_test npm run test
+```
+
 ## Design system
 
-The tokens, fonts and base components live in `apps/web/src/design-system/` (prefix `Hs`, CSS
+The tokens, fonts and base components live in `apps/web/src/design-system/` (prefix `Sb`, CSS
 variables `--sb-…`). Their living reference is the style guide at
 **http://localhost:5173/styleguide** — development builds only; a production build leaves the
 page out. It switches between the three colour themes a family can choose from; light and dark

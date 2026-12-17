@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 
+import { ERROR_CODE_MAINTENANCE } from '@sevenbowls/shared';
 import request from 'supertest';
 
 import { createApp } from './app.js';
@@ -87,6 +88,42 @@ describe('SPA serving', () => {
       const response = await request(app).get(path);
       assert.equal(response.status, 404, path);
       assert.doesNotMatch(response.text, /<title>spa<\/title>/, path);
+    }
+  });
+});
+
+describe('maintenance mode', () => {
+  let dir = '';
+  let flag = '';
+
+  before(() => {
+    dir = mkdtempSync(join(tmpdir(), 'sevenbowls-maintenance-'));
+    flag = join(dir, 'maintenance');
+  });
+
+  after(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  test('without the flag file the API answers as usual', async () => {
+    const response = await request(createApp({ maintenanceFile: flag })).get('/api/v1/nothing');
+    assert.equal(response.status, 404);
+  });
+
+  test('with the flag file the API and admin area answer 503, the health check stays up', async () => {
+    writeFileSync(flag, '');
+    try {
+      const app = createApp({ maintenanceFile: flag });
+      for (const path of ['/api/v1/nothing', '/admin/api/v1/nothing']) {
+        const response = await request(app).get(path);
+        assert.equal(response.status, 503, path);
+        assert.deepEqual(response.body, { error: ERROR_CODE_MAINTENANCE }, path);
+        assert.equal(response.headers['retry-after'], '30', path);
+      }
+      const health = await request(app).get('/api/v1/version');
+      assert.equal(health.status, 200);
+    } finally {
+      rmSync(flag, { force: true });
     }
   });
 });

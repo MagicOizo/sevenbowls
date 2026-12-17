@@ -1,31 +1,69 @@
+import { randomBytes } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { PRODUCT_NAME } from '@sevenbowls/shared';
 
 import { createApp } from './app.js';
+import { loadConfig, type DatabaseConfig } from './config/env.js';
+import { provisionAppRole } from './db/app-role.js';
+import { runMigrations } from './db/migrate.js';
+import { createPool, ownerCredentials, waitForDatabase, type Pool } from './db/pool.js';
 
-const DEFAULT_PORT = 3000;
-
-/** The port to listen on: PORT if it is a valid port number, 3000 otherwise. */
-function readPort(): number {
-  const port = Number(process.env.PORT);
-  return Number.isInteger(port) && port > 0 && port < 65536 ? port : DEFAULT_PORT;
+/**
+ * Brings the database up to date as its owner, then hands the API a pool that
+ * signs in as the app role — the one row-level security applies to
+ * (Notes/sevenbowls-plan.md §2.4).
+ *
+ * The app role's password is new on every start and lives only in this
+ * process: nothing to put in .env, nothing to leak from it. The owner pool is
+ * closed before the first request, so no request path holds a connection that
+ * could step around the policies.
+ */
+async function openAppPool(config: DatabaseConfig): Promise<Pool> {
+  const ownerPool = createPool(config, ownerCredentials(config));
+  const appPassword = randomBytes(32).toString('base64url');
+  try {
+    await waitForDatabase(ownerPool);
+    await runMigrations(ownerPool);
+    await provisionAppRole(ownerPool, config.appUser, appPassword);
+  } finally {
+    await ownerPool.end();
+  }
+  const appPool = createPool(config, { user: config.appUser, password: appPassword });
+  await appPool.query('SELECT 1');
+  return appPool;
 }
 
-// The built SPA sits next to the compiled API in the production image
-// (/app/apps/web/dist). Absent in dev, where Vite serves it.
-const here = dirname(fileURLToPath(import.meta.url));
-const webRoot = process.env.WEB_ROOT ?? join(here, '..', '..', 'web', 'dist');
+async function main(): Promise<void> {
+  const config = loadConfig();
+  // Kept open for the routes that arrive with Slice 3; closed on shutdown.
+  const pool = await openAppPool(config.database);
 
-const port = readPort();
-const server = createApp({ webRoot }).listen(port, () => {
-  console.log(`${PRODUCT_NAME} API listening on port ${port}`);
+  // The built SPA sits next to the compiled API in the production image
+  // (/app/apps/web/dist). Absent in dev, where Vite serves it.
+  const here = dirname(fileURLToPath(import.meta.url));
+  const webRoot = process.env.WEB_ROOT ?? join(here, '..', '..', 'web', 'dist');
+
+  const server = createApp({ webRoot, maintenanceFile: config.maintenanceFile }).listen(
+    config.port,
+    () => {
+      console.log(`${PRODUCT_NAME} API listening on port ${String(config.port)}`);
+    },
+  );
+
+  // docker stop sends SIGTERM; close the listener so open requests can finish,
+  // then the pool.
+  for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+    process.once(signal, () => {
+      server.close(() => {
+        pool.end().finally(() => process.exit(0));
+      });
+    });
+  }
+}
+
+main().catch((error: unknown) => {
+  console.error('Start failed:', error);
+  process.exit(1);
 });
-
-// docker stop sends SIGTERM; close the listener so open requests can finish.
-for (const signal of ['SIGTERM', 'SIGINT'] as const) {
-  process.once(signal, () => {
-    server.close(() => process.exit(0));
-  });
-}

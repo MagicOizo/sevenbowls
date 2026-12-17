@@ -6,6 +6,26 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.1.0-slice.4 — 2026-12-17
+
+The app now works with its database. Nothing new to see on screen yet; this preview lays the ground
+every family's data will stand on.
+
+- **Families are kept apart by the database itself.** Each family's rows are fenced off with
+  PostgreSQL row-level security. The app serves requests with a role of its own that sees only the
+  family a request belongs to, and nothing at all without one. The app creates that role itself and
+  gives it a new random password on every start: there is still only one database password in
+  `.env`.
+- **The schema updates itself** on start. A second container starting at the same moment waits
+  instead of migrating twice.
+- **Backup and restore while the app runs:** `backup.sh` writes a consistent snapshot as plain SQL
+  to standard output, ready for borg or for gzip and age. `restore.sh` swaps the whole database in
+  one transaction, refuses a truncated or still-compressed file, and brings an older backup up to
+  date. See "Backup & restore" in the README.
+- **Maintenance mode:** while a restore runs, or when switched on with `maintenance.sh`, the API
+  answers `503` and the health check stays green.
+- The image now includes the PostgreSQL 18 client tools, which the backup scripts need.
+
 ## 0.1.0-slice.3 — 2026-12-17
 
 Hestia is now **Sevenbowls** — seven bowls for the seven days of a week. The old name's domain

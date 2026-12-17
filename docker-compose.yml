@@ -14,13 +14,16 @@ services:
     environment:
       NODE_ENV: ${NODE_ENV:-production}
       PORT: ${PORT:-3000}
-      # Read from Slice 2 on, when the app starts talking to the database;
-      # passed through already so .env needs no change then.
+      # The owner login: the app migrates with it on start, then serves
+      # requests as a role of its own without access past row-level security
+      # (DB_APP_USER, default <DB_NAME>_app), whose password it picks anew on
+      # every start. Backups run with the owner login too.
       DB_HOST: ${DB_HOST:-db}
       DB_PORT: ${DB_PORT:-5432}
       DB_USER: ${DB_USER}
       DB_PASSWORD: ${DB_PASSWORD}
       DB_NAME: ${DB_NAME}
+      DB_APP_USER: ${DB_APP_USER:-}
     # Bound to the loopback interface by default: with a reverse proxy on this
     # host in front (the documented setup), anything reachable on another
     # interface would be reachable past the proxy — and so past its TLS and its
@@ -32,6 +35,7 @@ services:
       db:
         condition: service_healthy
     # The container never writes to its filesystem: the app logs to stdout.
+    # /tmp holds the maintenance flag and the dump during a restore.
     # Uploaded files will get a volume of their own (Slice 13).
     read_only: true
     tmpfs:
@@ -56,8 +60,8 @@ services:
     restart: unless-stopped
     environment:
       # Bootstrapped from the same DB_* values the app connects with — defined
-      # once in .env. The separate, less privileged role the app will use for
-      # row-level security comes with the first migration (Slice 2).
+      # once in .env. This login is the owner (a superuser); the less privileged
+      # role the app serves requests with is created by the app itself.
       POSTGRES_DB: ${DB_NAME}
       POSTGRES_USER: ${DB_USER}
       POSTGRES_PASSWORD: ${DB_PASSWORD}
