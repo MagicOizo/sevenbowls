@@ -1,0 +1,506 @@
+# 1 Hestia Project Plan
+
+## 1.1 Projektbeschreibung
+
+Hestia ist eine WebApp, mit der eine Familie ihren Essensplan organisiert: Gerichte mit Rezept,
+Zutaten und Bild sammeln, daraus einen Wochenplan erstellen (auch per Vorschlag), spontan aus dem
+Vorhandenen etwas vorschlagen lassen und die Einkaufsliste gemeinsam im Laden abarbeiten.
+
+Die App ist **mandantenfähig**: eine Instanz kann online für viele Familien gehostet werden und
+läuft genauso im Home-Lab für eine einzige Familie. Ein Android-Client ist eine mögliche spätere
+Ausbaustufe; zuerst wird die WebApp als installierbare PWA gebaut (siehe 2.1).
+
+Quelle der Anforderungen: [vorgaben/Projektidee.txt](../vorgaben/Projektidee.txt). Vorbild für
+Arbeitsweise, Struktur und Versionierung ist das Parallelprojekt eunomia
+(`/home/magicoizo/projects/eunomia`, `Notes/eunomia-plan.md`).
+
+### 1.1.1 Der Loop
+
+1. Gerichte erfassen (Rezept als Link oder PDF, Zutaten, Bild, Bewertung, Zeitraum, Frequenz)
+1. Wochenplan erstellen: Slots von Hand belegen oder Vorschläge erzeugen lassen
+1. Einkaufsliste aus dem Wochenplan erzeugen, um freie Einträge ergänzen
+1. Gemeinsam einkaufen: live abhaken, auch ohne Netz im Laden
+1. Gekocht wird, was im Plan steht; der Plan wird zur Historie, aus der die nächsten Vorschläge lernen
+1. Zwischendurch: „Was haben wir im Kühlschrank?" → Ad-hoc-Vorschlag → ggf. Einkaufsliste für den Rest
+
+## 1.2 Geklärte Entscheidungen (mit dem Autor, 2026-12-17)
+
+| Thema | Entscheidung |
+|---|---|
+| Tech-Stack | wie eunomia, aber **PostgreSQL** statt MariaDB (wegen Row-Level-Security) |
+| Android | zuerst **PWA** (installierbar, Einkaufsliste offline); API so gebaut, dass ein nativer Client später andocken kann |
+| Design | **neu gestalten**: Regeln von eunomia (WCAG AA, Dark Mode per System, Tastatur, Dialog-Regeln) übernehmen, Look neu: **warm, küchennah** |
+| Repository | wie eunomia: öffentlich (`MagicOizo/hestia`), MIT, GHCR-Image, Releases aus `CHANGELOG.md` |
+| Sicht des Server-Admins | durch **Rechte + PostgreSQL-RLS** gesperrt; keine Verschlüsselung je Familie |
+| Familie bei der Anmeldung | **Kennung im Pfad** (`/f/<kennung>`) |
+| Familien je Konto | **genau eine** |
+| Neue Familien | Server-Admin legt an **und** Selbstregistrierung, vom Server-Admin ein-/ausschaltbar |
+| Mail-Anmeldung | Mail mit **Einmal-Code und Link** |
+| Zutaten | **strukturiert** (Menge, Einheit, Zutat aus Familien-Katalog) |
+| Mahlzeiten im Plan | **je Familie einstellbar** |
+| Bevorzugter Zeitraum | **Monate, Wochentage und Mahlzeit** (alle drei, jeweils optional) |
+| Bewertung | **eine je Familie** (plus Kindertauglichkeit) |
+| Import von Rezeptseiten | **nur Bild und Titel** |
+| Einkaufsliste | **Live-Abgleich, offline im Laden, nach Abteilungen sortiert, freie Einträge** |
+| Kühlschrank-Vorschlag | Zutaten **ad hoc eingeben**, kein gepflegter Vorrat |
+| Sprachen | **Deutsch und Englisch ab Start**, Deutsch ist Quelle und Schema |
+| Dateien | **Docker-Volume**, Speicher hinter einer Schnittstelle, S3 später möglich |
+| Löschen | **Papierkorb je Familie + Aufbewahrungsfrist** (Vorgabe aus), wie eunomia |
+| Home-Lab | Server-Admin kann eine **Standard-Familie** setzen; `/` führt zu ihr |
+| Server-Admin | **eigenes Konto ohne Familie**; wer auch Mitglied ist, hat ein zweites Konto |
+| Kinder | eigene **Rolle mit weniger Rechten** |
+| Server-Admin-Bereich | **ein eigener Pfad-Präfix** `/admin/` für Oberfläche, API und Anmeldung, damit ein Reverse Proxy ihn auf ein Netz beschränken kann (2.5.1) |
+| Anmeldung Server-Admin | **nur Passkey oder OIDC**, kein Mail-Code; erster Admin und Wiederherstellung per `docker exec` |
+
+# 2 Architektur
+
+## 2.1 App-Architektur & -Vorgaben
+
+- Betrieb hinter einem Reverse Proxy (z. B. Traefik), der TLS übernimmt; Rate-Limiting und
+  `trust proxy` berücksichtigen das (wie eunomia).
+- **Genau ein App-Container** (API liefert auch die gebaute SPA aus) und ein PostgreSQL-Container.
+  Keine horizontale Skalierung; Migrationen trotzdem per Advisory Lock serialisiert.
+- Prod-Start mit einem `docker compose up -d`, ohne `-f` und ohne `--env-file`.
+- Port standardmäßig an `127.0.0.1` gebunden, `BIND_ADDRESS` als Ausweg ohne Proxy. App-Container mit
+  schreibgeschütztem Dateisystem (außer Datei-Volume), ohne Capabilities, `no-new-privileges`,
+  Speicher-/CPU-Grenzen.
+- Migration beim Start und nach dem Einspielen eines Backups einer Vorgängerversion.
+- **Backup/Restore** per `docker exec` von außen: `pg_dump` plus Archiv des Datei-Volumes in ein
+  gemountetes Backup-Volume. Verschlüsselt wird auf dem Host (`age`/`gpg`), nicht in der App.
+- API versioniert (`/api/v1/…`).
+- **PWA:** Web-App-Manifest und Service Worker (`vite-plugin-pwa`). Offline nötig ist nur die
+  Einkaufsliste; alles andere darf eine Verbindung voraussetzen.
+- **Nativer Client offen halten:** Die API ist vollständig REST/JSON, jede Funktion der Oberfläche
+  ist über sie erreichbar, und die Token-Ausgabe ist so gekapselt, dass ein späterer Client den
+  Refresh-Token im Body statt im Cookie bekommen kann. Gebaut wird das erst mit dem Client.
+
+## 2.2 Technologie-Entscheidungen
+
+| Bereich | Entscheidung | Begründung |
+|---|---|---|
+| Repo-Struktur | Monorepo, npm workspaces: `apps/api`, `apps/web`, `packages/shared` (`@hestia/shared`) | wie eunomia; `shared` enthält, was beide Seiten gleich benennen oder entscheiden (Fehlercodes, Enums, Rechte, Settings-Schlüssel, Einheiten, Formate) und wird zuerst gebaut |
+| Backend | TypeScript auf Node.js 26, Express 5 | wie eunomia |
+| Frontend | Vue 3 (`<script setup>`) + TypeScript + Vite, `vue-router`, `pinia`, `vue-i18n`, `vite-plugin-pwa` | wie eunomia, plus PWA |
+| Datenbank | **PostgreSQL 18** | Row-Level-Security erzwingt die Mandantentrennung in der Datenbank selbst (2.4) |
+| DB-Zugriff | rohes SQL über `pg`, kein ORM | wie eunomia; Typen über eine Tabellenbeschreibung, nicht über `as` (eunomia 2.8) |
+| Migrationen | `umzug` mit handgeschriebenen SQL-Migrationen | wie eunomia |
+| Validierung | `zod`, Schemas in `@hestia/shared` | wie eunomia |
+| Anmeldung | `@simplewebauthn/server`/`browser` (Passkeys), eigener Mail-Code-Ablauf, `openid-client` (OIDC), `jose` (JWT) | OIDC-Ablauf nach eunomias `Notes/oidc-blueprint.md` |
+| Live-Abgleich | **Server-Sent Events** für Änderungen, Schreiben über REST | einfacher als WebSockets, läuft durch jeden Reverse Proxy |
+| Offline | Service Worker + IndexedDB-Warteschlange für Abhaken/freie Einträge | nur die Einkaufsliste |
+| Bilder | `sharp`: neu kodieren, verkleinern, EXIF entfernen | Uploads und abgerufene Bilder werden nie unverändert ausgeliefert |
+| Mail | `nodemailer`, SMTP-Konfiguration in der DB, Secret verschlüsselt (`CONFIG_ENCRYPTION_KEY`, AES-256-GCM) | wie eunomia 2.6 |
+| Tests | `node:test` (API), `vitest` (Web), `axe-core` für A11y, Playwright für Durchklick-Prüfungen | wie eunomia |
+| Qualität | ESLint (inkl. `eslint-plugin-jsdoc`, vue-i18n-Regeln) + Prettier, husky + lint-staged | wie eunomia |
+| CI | GitHub Actions: audit, version:check, format, lint, typecheck, test (gegen echtes PostgreSQL), build; Image- und Release-Workflow | wie eunomia |
+
+## 2.3 Datenmodell (Entwurf)
+
+Übernommen von eunomia: öffentliche IDs als NanoID mit Entitäts-Präfix, Soft-Delete über `status`
+und `deletedAt` (eine Kaskade schreibt denselben Zeitstempel, das Wiederherstellen kehrt genau diesen
+Vorgang um), Datumsfelder als `DATE`, Zeitstempel als `timestamptz`.
+
+**Instanzweite Tabellen** (ohne RLS, nur die Anmelde- und Verwaltungsschicht liest sie):
+
+- `families` — Kennung (Pfad-Slug, eindeutig), Name, Status, Anmeldemethode (zentral / lokal / OIDC),
+  OIDC-Konfiguration (Secret verschlüsselt), Aufbewahrungsfrist, `deletedAt`
+- `users` — `family_id` (NULL für Server-Admins), E-Mail (eindeutig **je Familie** bzw. unter den
+  Server-Admins), Anzeigename, Rolle, Sprache, Status
+- `passkeys`, `login_codes` (gehasht, kurzlebig, Versuchszähler), `refresh_tokens`, `invitations`,
+  `oidc_identities`
+- `system_settings` — SMTP, zentrale Anmeldemethode, Selbstregistrierung an/aus, Standard-Familie
+
+**Familientabellen** (jede mit `family_id`, alle unter RLS):
+
+- `departments` — Abteilungen im Laden, je Familie sortierbar (Vorgabe-Satz beim Anlegen)
+- `ingredients` — Zutaten-Katalog: Name, Abteilung, Standardeinheit
+- `dishes` — Name, Beschreibung, Rezept-Link oder Rezept-Datei, Bild, Bewertung (1–5),
+  Kindertauglichkeit (1–3), Frequenz (`often`, `normal`, `rare`, `special`), bevorzugte Monate,
+  Wochentage und Mahlzeiten (jeweils leer = egal), Portionen
+- `dish_ingredients` — Menge, Einheit, Zutat, Notiz
+- `meal_slots` — Mahlzeiten der Familie (Name, Reihenfolge, an welchen Wochentagen geplant)
+- `plan_entries` — Datum, Mahlzeit, Gericht **oder** Freitext („Reste", „Essen gehen"), Herkunft
+  (von Hand / Vorschlag); die vergangenen Einträge sind zugleich die Koch-Historie
+- `shopping_lists`, `shopping_items` — Zutat oder Freitext, Menge, Einheit, Abteilung, Herkunft
+  (Plan / Ad-hoc / frei), `checkedAt`, `checkedBy`, Änderungszähler für den Offline-Abgleich
+- `files` — Metadaten zu Bildern und PDFs; der Inhalt liegt im Datei-Speicher (2.6)
+
+Einheiten sind eine feste Liste in `@hestia/shared` mit Umrechnung innerhalb einer Dimension
+(g/kg, ml/l, TL/EL); die Einkaufsliste summiert nur, was sich umrechnen lässt, und zeigt den Rest
+als getrennte Zeilen.
+
+## 2.4 Mandanten und Rechte
+
+**Trennung in der Datenbank.** Jede Familientabelle hat eine RLS-Policy
+`family_id = current_setting('hestia.family_id')`. Die App verbindet sich als Rolle ohne
+`BYPASSRLS`, die nicht Eigentümerin der Tabellen ist; jede Anfrage einer Familie läuft in einer
+Transaktion mit `SET LOCAL hestia.family_id`. Ohne gesetzte Familie sieht eine Abfrage **nichts**.
+Ein Test hält eine Inventarliste aller Tabellen gegen den Katalog: jede Tabelle mit `family_id` muss
+RLS aktiviert und erzwungen haben, sonst bricht die Suite (Vorbild: eunomias Export-Inventar).
+
+**Server-Admin.** Verwaltet Familien und Nutzer über die instanzweiten Tabellen. Eine Familie
+endgültig zu löschen läuft über eine Datenbankfunktion, die löscht, ohne Inhalte zurückzugeben. Die
+Admin-Oberfläche zeigt von einer Familie nur Name, Kennung, Status, Anmeldemethode und Mitglieder,
+keine Zahlen über Inhalte.
+
+**Rechte** als Tabellenstruktur wie in eunomia (`permissions`, `roles`, `role_permissions`), aber
+ohne Konto-Scope: der Scope ist die Familie. Vier Systemrollen:
+
+| Rolle | Darf (Vorschlag, wird in Slice 3 festgezurrt) |
+|---|---|
+| Server-Admin | Familien anlegen, sperren, löschen; Nutzer jeder Familie verwalten; Systemeinstellungen. **Keine** Familiendaten. |
+| Familien-Admin | alles eines Mitglieds; Mitglieder einladen, Rollen vergeben, entfernen; Papierkorb (wiederherstellen, endgültig löschen); Familien-Einstellungen inkl. Anmeldemethode und OIDC |
+| Mitglied | Gerichte, Zutaten, Wochenplan, Einkaufslisten anlegen, ändern, weich löschen; Vorschläge erzeugen |
+| Kind | Gerichte und Wochenplan lesen, Einkaufsliste lesen, abhaken und freie Einträge ergänzen; nichts löschen |
+
+Die Oberfläche spiegelt die Rechte wie in eunomia (CR-26): Bereiche ohne Recht verschwinden,
+Aktionen bleiben sichtbar und deaktiviert, Masken öffnen nur lesend.
+
+## 2.5 Anmeldung und Mail
+
+- **Zugang über die Familienkennung:** `/f/<kennung>/login` zeigt die Anmeldemethode dieser
+  Familie. Ist eine Standard-Familie gesetzt, führt `/` dorthin. Server-Admins melden sich
+  ausschließlich im Admin-Bereich an (2.5.1).
+- **Zentrale Methode** (Systemeinstellung) gilt für jede Familie ohne eigene. **Je Familie**
+  wählbar: lokal oder eigenes OIDC. Für Server-Admins gelten eigene, strengere Regeln (2.5.1).
+- **Lokal = passwortlos:** Passkey (FIDO2/WebAuthn) oder Mail mit Einmal-Code (6 Ziffern, ca. 10
+  Minuten, begrenzte Versuche, gehasht gespeichert) und Link. Nach der ersten Mail-Anmeldung bietet
+  die App an, einen Passkey anzulegen.
+- **OIDC:** zentral und je Familie; Konten werden über eine Einladung oder die bestätigte E-Mail
+  verknüpft, nie stillschweigend angelegt (nach eunomias OIDC-Blueprint).
+- **Sitzung** wie in eunomia: Access-Token (JWT) im Speicher, als Bearer gesendet; Refresh-Token als
+  httpOnly-Cookie, pfadgebunden, mit Wiederverwendungs-Erkennung.
+- **Mail** nur zentral: der Server-Admin konfiguriert SMTP in der Oberfläche. Mails: Einladung,
+  Anmelde-Code, Bestätigung der Selbstregistrierung. Ohne Mail-Konfiguration funktionieren
+  Passkey und OIDC weiter; die Einstellungsseite sagt, was fehlt.
+- **Selbstregistrierung** (abschaltbar, Vorgabe aus): Familienname, Kennung, E-Mail → Bestätigung per
+  Code → erster Familien-Admin. Rate-Limits je IP und je Adresse. Sie gehört zum öffentlichen Teil,
+  nicht zum Admin-Bereich.
+
+### 2.5.1 Der Server-Admin-Bereich (festgelegt 2026-12-17)
+
+Ziel: Auf einer aus dem Internet erreichbaren Instanz soll die Admin-Schnittstelle so gut wie möglich
+geschützt sein, und der wichtigste Schutz ist, dass sie von außen gar nicht erreichbar ist. Dafür
+muss sie sich am Reverse Proxy mit **einer** Regel abgrenzen lassen.
+
+**Ein Präfix für alles.** Alles, was zum Server-Admin gehört, liegt unter `/admin/` und nirgends
+sonst:
+
+| Teil | Pfad |
+|---|---|
+| Oberfläche (eigener Einstieg, eigenes Bundle) | `/admin/`, Assets unter `/admin/assets/` |
+| API (Familien, Nutzer, Systemeinstellungen, Mail-Test, OIDC-Test) | `/admin/api/v1/…` |
+| Anmeldung, Passkey, OIDC-Callback, Refresh, Abmeldung | `/admin/api/v1/auth/…` |
+
+Daraus folgt:
+
+- **Keine Admin-Funktion unter `/api/v1/`.** Die öffentliche API kennt keine Admin-Route, auch keine,
+  die nur „mit Admin-Token" anders antwortet. Ein Test geht alle registrierten Routen durch: jede
+  Route, die ein Server-Admin-Recht prüft, muss unter `/admin/` liegen, und keine Route unter
+  `/admin/` darf ohne ein solches Recht auskommen (außer der Anmeldung selbst).
+- **Eigenes Bundle:** Die Admin-Oberfläche ist ein eigener Vite-Einstieg. Das Bundle der Familien-App
+  enthält keinen Admin-Code und verlinkt nicht auf `/admin/`; ist der Präfix am Proxy gesperrt,
+  verrät die öffentliche Seite nicht einmal, dass es ihn gibt.
+- **Getrennte Sitzungen:** eigene JWT-Audience (`hestia-admin` vs. `hestia-family`), eigener
+  Signierschlüssel, eigener Refresh-Cookie mit `Path=/admin/api/v1/auth`. Ein Familien-Token gilt
+  im Admin-Bereich nicht und umgekehrt. Kürzere Laufzeiten als für Familien (Vorschlag: Access 5
+  Minuten, Sitzung höchstens 8 Stunden, kein „angemeldet bleiben").
+- **Präfix fest, nicht geheim:** `/admin/` ist fest, damit die Proxy-Regel in der README stehen kann.
+  Ein frei wählbarer Präfix wäre Verschleierung und kein Schutz; die Absicherung kommt aus den Punkten
+  hier.
+
+**Schutz in der App selbst, falls der Proxy fehlt oder falsch steht:**
+
+- `ADMIN_ALLOWED_NETWORKS` (CIDR-Liste, Vorgabe leer = keine Einschränkung durch die App): Anfragen auf
+  `/admin/` von anderen Adressen beantwortet die App mit `404`, nicht `403`. Die Client-Adresse kommt
+  aus `trust proxy` und ist nur so verlässlich wie dessen Einstellung; das dokumentiert die README.
+- `ADMIN_ENABLED=false` schaltet den Bereich ganz ab (alle `/admin/`-Pfade `404`). Familien laufen
+  weiter; für einzelne Eingriffe kann man ihn kurz einschalten.
+- Eigene, strengere Rate-Limits für die Admin-Anmeldung; jede Admin-Anmeldung, jeder Fehlschlag und
+  jede Admin-Aktion landen im Audit-Trail (`ADMIN_*`-Ereignisse).
+- `X-Robots-Tag: noindex` und eine eigene, strenge CSP für `/admin/`.
+
+**Anmeldung der Server-Admins: nur Passkey oder OIDC.** Kein Mail-Code, auch nicht, wenn die
+zentrale Methode für Familien Mail-Codes erlaubt. Mail ist der schwächste Weg (abfangbar, anfällig
+für Phishing), und ein übernommenes Admin-Konto trifft jede Familie der Instanz.
+
+- **Erster Server-Admin:** `docker exec hestia npm run admin:create -- <mail>` (Name endgültig in
+  Slice 3) erzeugt einen einmaligen, kurzlebigen Einrichtungslink. Wer ihn öffnet, muss einen
+  Passkey anlegen. Es gibt keinen Einrichtungsschritt im Browser, den der Erste gewinnt, der die
+  Instanz im Internet findet.
+- **Wiederherstellung** (Passkey verloren) ebenfalls nur per `docker exec`: wer die Shell auf dem
+  Host hat, ist ohnehin Betreiber.
+- **OIDC für Admins** ist eine eigene Konfiguration, getrennt von der zentralen Methode für Familien,
+  mit eigenem Redirect unter `/admin/api/v1/auth/oidc/callback`. Mehrstufige Anmeldung ist dann
+  Sache des Identity Providers.
+- Weitere Admins lädt ein bestehender Admin ein; die Einladung führt ebenfalls direkt zum Anlegen
+  eines Passkeys.
+
+**Beispiel-Regel für die README:** Traefik-Router für `PathPrefix(`/admin`)` mit
+`ipAllowList`-Middleware auf das Heimnetz bzw. VPN, alles andere ohne. Dasselbe als nginx-`location`.
+
+## 2.6 Dateien und Rezept-Import
+
+- Speicher hinter einer Schnittstelle (`put`, `get`, `delete`); erste Umsetzung: Verzeichnis im
+  Volume, Pfade aus Familie und Datei-ID, nie aus dem Dateinamen.
+- Größenlimits je Art; Typ wird am Inhalt erkannt, nicht an der Endung. Bilder werden über `sharp`
+  neu kodiert. PDFs werden mit `Content-Disposition` und einer eigenen, strengen CSP ausgeliefert.
+- **Import von einer Rezeptseite:** Titel und Bild aus `og:`-Angaben bzw. schema.org-Daten. Der
+  Abruf ist ein SSRF-Risiko: nur http(s), Ziel-IP nach der Auflösung prüfen (private Netze
+  standardmäßig gesperrt, per Systemeinstellung für das Home-Lab freigebbar), Zeit- und
+  Größenlimit, keine Cookies.
+
+## 2.7 Vorschläge
+
+**Wochenplan-Vorschlag** füllt die leeren Slots eines Zeitraums. Für jedes Gericht ein Wert aus:
+
+- **Fälligkeit:** Tage seit dem letzten Plan-Eintrag im Verhältnis zum Zielabstand der Frequenz
+  (Startwerte: häufig ≈ 10 Tage, normal ≈ 30, selten ≈ 90). `special` wird **nie** automatisch
+  vorgeschlagen, nur von Hand eingeplant.
+- **Passung:** Monat, Wochentag und Mahlzeit des Slots gegen die Vorlieben des Gerichts (leer =
+  passt immer; nicht passend = ausgeschlossen).
+- **Bewertung und Kindertauglichkeit** als Gewicht.
+- Kein Gericht zweimal im selben Vorschlagszeitraum; etwas Zufall unter den besten Kandidaten.
+
+Der Vorschlag ist ein Entwurf: einzelne Slots lassen sich neu würfeln, sperren oder von Hand
+belegen, bevor er übernommen wird. Die Zielabstände werden zuerst fest gewählt und erst bei Bedarf je
+Familie einstellbar.
+
+**Ad-hoc-Vorschlag:** Zutaten aus dem Katalog eingeben (Typeahead). Gerichte werden nach dem Anteil
+der vorhandenen Zutaten gereiht (Grundzutaten wie Salz und Öl lassen sich als „immer da"
+markieren), mit den fehlenden Zutaten daneben. Aus dem Ergebnis lässt sich das Gericht einplanen und
+das Fehlende auf die Einkaufsliste setzen.
+
+## 2.8 Einkaufsliste
+
+- Erzeugt aus einem Plan-Zeitraum oder einem Ad-hoc-Vorschlag; gleiche Zutaten werden summiert,
+  soweit die Einheiten es zulassen. Freie Einträge jederzeit. Mehrere offene Listen sind möglich.
+- Gruppiert nach Abteilung, in der Reihenfolge der Familie; abgehakte Einträge rutschen ans Ende.
+- **Live:** Jede Änderung geht als Ereignis per SSE an alle offenen Geräte der Familie.
+- **Offline:** Die offene Liste liegt im Service Worker bzw. in IndexedDB. Abhaken und freie Einträge
+  landen offline in einer Warteschlange und werden beim nächsten Netz abgeglichen. Konflikte pro
+  Eintrag: „abgehakt" gewinnt gegen „offen", sonst der letzte Schreiber.
+
+## 2.9 Navigations-, Design- und Barrierefreiheits-Konzept
+
+**Übernommen von eunomia (2.7 und `Notes/dialog-design.md` dort):**
+
+- Farben als CSS Custom Properties, getrennte Light-/Dark-Sätze, Umschaltung **nur** über
+  `prefers-color-scheme`.
+- WCAG AA für Text und Bedienelemente, gemessen und dokumentiert (`CONTRAST.md`); Status nie nur
+  über Farbe; sichtbarer Fokus-Stil in beiden Modi, auch in Scroll-Containern (eunomias
+  Fokus-Ring-Lehre).
+- `axe-core`-Prüfung in der Definition of Done jeder UI-nahen Scheibe.
+- Dialoge: höchstens ca. 90 % der Höhe, Kopf und Fuß fest, nur der Körper scrollt; Anzeige-/Bearbeiten-
+  Maske getrennt vom Anlegen-Formular; Auswahlfelder als Typeahead mit Ad-hoc-Anlegen statt langer
+  Dropdowns; Aktions-Icons für Löschen/Zurücksetzen mit denselben Regeln.
+- Icons: Font Awesome Free, dekorative Icons `aria-hidden`, Icon-Knöpfe mit `aria-label`.
+- Eine Style-Guide-Seite als lebende Referenz aller Grundkomponenten.
+
+**Neu für hestia:**
+
+- **Look: warm, küchennah** — Erdtöne (Terrakotta, Olive, Creme), Bilder der Gerichte groß und als
+  Karten. Eigenes Logo und eigene, frei lizenzierte Schriften. Die Palette wird in Slice 1 in zwei
+  bis drei Varianten entworfen und vom Autor ausgewählt.
+- **Mobile first:** eingekauft wird mit dem Handy. Auf dem Handy eine untere Navigationsleiste, auf
+  breiten Bildschirmen eine Seitenleiste. Große Trefferflächen in der Einkaufsliste.
+- **Hauptnavigation** (wird in Slice 6 fixiert und wächst danach nur noch): Wochenplan (Start),
+  Gerichte, Einkaufsliste, Kühlschrank; dazu Familie (Mitglieder, Einstellungen, Papierkorb) für den
+  Familien-Admin. Der Server-Admin hat eine eigene, getrennte Oberfläche unter `/admin/` mit eigenem
+  Bundle (2.5.1); sie nutzt dieselben Design-Komponenten, aber keine Navigation der Familien-App.
+
+## 2.10 Dokumentations- und Namenskonventionen (von eunomia übernommen)
+
+- Alles, was mit dem Repo nach außen geht, ist **englisch**: Code, Kommentare, `README.md`,
+  `DEV.md`, `CHANGELOG.md`, Commit-Meldungen, Issue-Vorlagen.
+- **Deutsch** bleiben die Planungsnotizen in `Notes/` und die deutsche UI-Sprache. UI-Texte stehen
+  ausschließlich in `apps/web/src/locales/*.json` (`de.json` ist Quelle und Schema); Lint verbietet
+  Text im Template.
+- Ein Wort, eine Bedeutung: `family` ist der Mandant, `user` die Anmeldung, `member` die Rolle in der
+  Familie; `dish` das Gericht, `recipe` nur das Rezept-Dokument.
+- Sprechende Namen vor Kommentaren; Kommentare für Invarianten, unübliche Lösungen, Randfälle.
+  Ausführliche Doku vor allem für die Vorschlagsregeln (2.7), die RLS-Einrichtung (2.4) und den
+  Offline-Abgleich (2.8).
+- Typen statt Zusicherungen: Zeilentypen einmal in der Tabellenbeschreibung, `as` nur an der Grenze
+  zu einer Fremd-API und mit Begründung.
+- Code ist immer Prettier-formatiert; Formatierungs-Drift kommt in einen eigenen Commit, dessen Hash
+  in `.git-blame-ignore-revs` steht.
+
+## 2.11 Versionierung (`x.y.z`, übernommen von eunomia 2.9)
+
+An semver orientiert, mit derselben Belegung wie eunomia:
+
+- **Major `x`** — nur bei einem wirklich bedeutenden Stand: alle Grundfeatures vorhanden und in der
+  Nutzung mit echten Daten als gut genug befunden. Keine Regel, sondern eine Entscheidung des Autors.
+  Bis dahin `0.y.z`.
+- **Minor `y`** — jedes vollständig abgeschlossene Feature (in diesem Plan: ein Paket). Tag
+  `vX.Y.0`, volles GitHub-Release, Docker-`:latest`.
+- **Patch `z`** — nur für Hotfixes auf ein veröffentlichtes Minor, ebenfalls Tag, volles Release,
+  `:latest`. Nicht für die Arbeit an einem Feature.
+- **Slices während der Arbeit an einem Feature** — Prereleases auf die **kommende** Minor:
+  `0.1.0-slice.1`, `0.1.0-slice.2`, … Tag `v0.1.0-slice.N`, GitHub-Prerelease, Docker-Image unter
+  dieser Version, **ohne** `:latest`.
+  - Gezählt wird pro gepushtem Commit, der am Produkt etwas ändert. Reine Doku-, Formatierungs- und
+    Build-Commits bekommen keine Nummer.
+  - Der Versions-Bump gehört in den Slice-Commit selbst, zusammen mit seinem `CHANGELOG.md`-Abschnitt.
+- **Tags, Releases und Pushes legt der Autor an, nie der Assistent** — auch nicht auf eine beiläufige
+  Aufforderung hin; der Assistent gibt die fertigen Befehle aus.
+- Eine Minor-Nummer darf übersprungen werden; eine rückwirkend erfundene nicht.
+
+**Mechanik** von eunomia übernommen (Slice 0): `scripts/version.ts` mit `npm run version:next --
+slice|minor|patch`, `version:set`, `version:check` (Workspaces, Lockfile und `CHANGELOG.md` stimmen
+überein; läuft in der CI), der `pre-push`-Hook, der jedes `v*`-Tag gegen die Version **im getaggten
+Commit** prüft, und ein `version`-Job im Release-Workflow, der **vor** dem Image-Job läuft (eunomia
+`issues.md` 0.18.0-1: ein falsches Tag hatte `:latest` schon verschoben). Ein Update-Check gegen
+`releases/latest` kann später dazukommen.
+
+## 2.12 Sicherheit
+
+Wie in eunomia wird eine Sicherheitsakte geführt (`Notes/Sicherheits-Review.md`) mit
+Bedrohungsmodell und **Invarianten**, gegen die jede Scheibe geprüft wird. Maßstab ist die
+Internet-Exposition einer gehosteten Instanz. Erste Invarianten, die von Anfang an gelten:
+
+- **I-1 Mandantentrennung:** keine Familientabelle ohne erzwungene RLS-Policy (Test, 2.4); keine
+  Abfrage auf Familiendaten außerhalb einer Transaktion mit gesetzter Familie.
+- **I-2 Server-Admin ohne Einblick:** kein Endpunkt gibt einem Server-Admin Familieninhalte zurück
+  (Test über alle Routen).
+- **I-3 Kein Secret im Klartext:** SMTP- und OIDC-Secrets verschlüsselt, Anmelde-Codes und
+  Refresh-Tokens gehasht; Settings-Änderungen nennen im Log Schlüssel, nie Werte.
+- **I-4 Uploads und Abrufe:** Inhalt geprüft, Bilder neu kodiert, SSRF-Schutz beim Import (2.6).
+- **I-5 Admin nur unter `/admin/`:** jede Route mit Server-Admin-Recht liegt unter `/admin/`, keine
+  dort kommt ohne aus (Routen-Test); Admin- und Familien-Token sind gegenseitig ungültig;
+  Server-Admins melden sich nie per Mail-Code an (2.5.1).
+- Security-Header und CSP in der App (`helmet`), Audit-Trail als fester Ereigniskatalog (Zeilen
+  tragen IDs, keine Inhalte), `npm audit --omit=dev --audit-level=high` in der CI.
+
+Vor 1.0.0 folgt ein vollständiger Sicherheits- und Code-Review wie in eunomia.
+
+## 2.13 Arbeitsweise und Zusammenarbeit (von eunomia übernommen)
+
+- **Ein-Personen-Projekt:** nur der Autor committet ins Repo; Beiträge beginnen als Issue
+  (`CONTRIBUTING.md`, `SECURITY.md`, Issue-Vorlagen wie in eunomia).
+- **Pro Slice:** echter Plan-Modus → offene Fragen klären → Freigabe → der Assistent baut, prüft
+  (format, lint, typecheck, test, build; nach Exit-Code beurteilt) und **committet** selbstständig →
+  Übergabe mit Zusammenfassung **vor dem Push**. Der Dev-Stack bleibt danach für die Sichtprüfung
+  laufen.
+- **Schutz gegen Veröffentlichung durch den Assistenten:** `.claude/settings.json` mit Deny-Regeln
+  und dem PreToolUse-Hook `block-remote-writes.py` aus eunomia (samt Tests).
+- **Notizen:** `Notes/hestia-plan.md` (dieser Plan), `Notes/issues.md` (Befunde aus der Nutzung, mit
+  Vermerk `Umgesetzt mit vX.Y.Z-slice.N`), `Notes/Arbeitsstand.md` (Schreibtisch des laufenden Pakets,
+  wird danach geleert; nichts verweist darauf), `CHANGELOG.md` (Quelle der Release-Texte).
+- **Dev-Umgebung host-basiert:** nur PostgreSQL läuft in Docker, API und Web auf dem Host
+  (`npm run dev:up` / `dev:down` / `dev:seed` / `dev:reset`), Seed mit Demo-Familien. Die
+  Integrationstests löschen Daten und laufen nur gegen eine eigene Test-Datenbank.
+- **Keine echten Daten im Repo:** keine Screenshots mit echten Inhalten, Commit-Adresse ist die
+  GitHub-noreply-Adresse.
+
+---
+
+# 3 Umsetzungsplanung (Slices)
+
+Jede Scheibe ist für sich lauffähig und prüfbar. Die Reihenfolge ist eine Abhängigkeitskette, keine
+Zeitschätzung. Pakete enden mit einem Minor-Release; die Scheiben darin sind `-slice.N`-Vorschauen.
+Die genaue Zahl der Scheiben je Paket legt der Plan-Modus der jeweiligen Scheibe fest.
+
+## Paket Fundament (→ 0.1.0)
+
+### Slice 0 — Projekt-Grundgerüst
+Monorepo mit `apps/api`, `apps/web`, `packages/shared`; TypeScript strict, ESLint, Prettier, husky,
+lint-staged, `.editorconfig`, `.gitattributes`; `docker-compose.yml` (App + PostgreSQL),
+`docker-compose.dev.yml`, `.env.example`; CI- und Image-/Release-Workflows; Versions-Mechanik und
+`pre-push`-Hook aus eunomia; `.claude`-Schutz; `README.md`, `DEV.md`, `CHANGELOG.md`, `LICENSE`,
+`CONTRIBUTING.md`, `SECURITY.md`; `GET /api/v1/version`.
+**DoD:** `docker compose up -d` startet beide Container, `/api/v1/version` antwortet, CI grün,
+`version:check` grün.
+
+### Slice 1 — Design-Konzept & Design-System
+Zwei bis drei Paletten-Varianten „warm, küchennah" als Entwurf zur Auswahl; danach Tokens (Light/Dark),
+Schriften, Icons, Fokus-Stil, Grundkomponenten (Button, Textfeld, Toggle, Badge, Dialog, Typeahead mit
+Ad-hoc-Anlegen, Karte für Gerichte, Listeneintrag zum Abhaken), Style-Guide-Seite, `CONTRAST.md`.
+**DoD:** Style-Guide in Light und Dark, Kontraste dokumentiert, `axe-core` ohne kritische Befunde.
+
+### Slice 2 — Datenbank, RLS & Migrationen
+`umzug` + erste Migration, Rollen (Eigentümer vs. App-Rolle ohne `BYPASSRLS`), RLS-Grundgerüst,
+Transaktions-Helfer mit `SET LOCAL hestia.family_id`, RLS-Inventartest, Migration beim Start mit
+Advisory Lock, Seed, Backup-/Restore-Skripte.
+**DoD:** frische DB → Migration → Seed; zweiter Start ändert nichts; eine Abfrage ohne Familie sieht
+nichts; der Inventartest bricht bei einer Tabelle ohne Policy.
+
+### Slice 3 — Rechte-Grundgerüst & Sitzungen
+Rechte- und Rollentabellen mit den vier Systemrollen, `hasPermission()`, JWT/Refresh-Mechanik,
+Audit-Katalog, Security-Header, Rate-Limits. Getrennte Router für `/api/v1/` und `/admin/api/v1/`
+mit eigener JWT-Audience und eigenem Schlüssel, `ADMIN_ENABLED`, `ADMIN_ALLOWED_NETWORKS`, Routen-Test
+für I-5. Erster Server-Admin per `docker exec`-Befehl mit einmaligem Einrichtungslink.
+**DoD:** geschützte Testroute; Rollen-Matrix als Test; Familien-Token wird unter `/admin/`
+abgewiesen und umgekehrt; gesperrtes Netz bekommt `404`.
+
+### Slice 4 — SPA-Shell & Sprachen
+Router, Layout (untere Leiste mobil, Seitenleiste breit), Navigation fixiert, Fußzeile mit Version,
+`vue-i18n` mit `de.json`/`en.json`, Spracherkennung, Lint gegen Text im Template, PWA-Manifest.
+Zweiter Vite-Einstieg für die Admin-Oberfläche unter `/admin/`.
+**DoD:** leere Bereiche navigierbar in beiden Sprachen, installierbar als PWA; das Bundle der
+Familien-App enthält keinen Admin-Code (Build-Prüfung).
+
+## Paket Familien & Anmeldung (→ 0.2.0)
+
+- **Slice 5 — Systemeinstellungen & Mail:** Einstellungsseite des Server-Admins, verschlüsselte
+  Secrets, SMTP-Versand mit Testmail, Mail-Vorlagen in beiden Sprachen.
+- **Slice 6 — Familien verwalten:** Server-Admin legt Familien an, sperrt und löscht sie;
+  Standard-Familie; Einladung des ersten Familien-Admins.
+- **Slice 7 — Passkeys:** registrieren, anmelden, verwalten; zuerst für Server-Admins (Einrichtungs-
+  link aus Slice 3, Anmeldung unter `/admin/`, Wiederherstellung per `docker exec`), dann für Familien.
+- **Slice 8 — Anmeldung per Mail-Code (nur Familien):** `/f/<kennung>/login`, Code + Link, Einladung
+  annehmen, danach Angebot eines Passkeys.
+- **Slice 9 — Mitglieder verwalten:** Familien-Admin lädt ein, vergibt Rollen, deaktiviert, entfernt;
+  Profilseite (Name, Sprache).
+- **Slice 10 — Selbstregistrierung:** abschaltbar, Bestätigung per Code, Rate-Limits.
+
+## Paket Gerichte (→ 0.3.0)
+
+- **Slice 11 — Zutaten & Abteilungen:** Katalog mit Abteilungen, Einheiten aus `@hestia/shared`.
+- **Slice 12 — Gerichte:** Liste als Karten mit Suche und Filtern, Anzeige-/Bearbeiten-Maske,
+  Zutatenliste, Bewertung, Kindertauglichkeit, Frequenz, Monate/Wochentage/Mahlzeiten.
+- **Slice 13 — Dateien:** Speicher-Schnittstelle, Bild- und PDF-Upload, Auslieferung.
+- **Slice 14 — Import von Rezeptseiten:** Titel und Bild per Link, SSRF-Schutz.
+- **Slice 15 — Papierkorb:** weich löschen, wiederherstellen, endgültig löschen (Familien-Admin).
+
+## Paket Wochenplan (→ 0.4.0)
+
+- **Slice 16 — Mahlzeiten der Familie:** Slots und Wochentage einstellen.
+- **Slice 17 — Wochenplan:** Wochenansicht, Slots von Hand belegen, Freitext-Einträge, verschieben.
+- **Slice 18 — Vorschlag:** Vorschlagsregeln (2.7), Entwurf mit Neu-Würfeln/Sperren, Übernahme.
+
+## Paket Einkaufsliste (→ 0.5.0)
+
+- **Slice 19 — Liste erzeugen:** aus Plan-Zeitraum, Summen nach Einheiten, freie Einträge,
+  Gruppierung nach Abteilung.
+- **Slice 20 — Live-Abgleich:** SSE-Kanal je Familie, Abhaken in Echtzeit.
+- **Slice 21 — Offline:** Service Worker, IndexedDB-Warteschlange, Abgleich und Konfliktregel.
+
+## Paket Kühlschrank (→ 0.6.0)
+
+- **Slice 22 — Ad-hoc-Vorschlag:** Zutaten eingeben, „immer da"-Zutaten, Reihung, fehlende Zutaten;
+  einplanen und Fehlendes auf die Einkaufsliste.
+
+## Paket OIDC (→ 0.7.0)
+
+- **Slice 23 ff.:** OIDC für Server-Admins (eigene Konfiguration, Callback unter `/admin/`), zentral
+  für Familien ohne eigene Methode und je Familie; Verbindungstest, Verknüpfen und Lösen von Konten —
+  nach eunomias `oidc-blueprint.md` und dessen Slices 85–91.
+
+## Paket Betriebsreife (→ 0.8.0)
+
+- Aufbewahrungsfrist je Familie (Vorgabe aus, Probelauf), Datenexport einer Familie (Auskunft),
+  Backup/Restore mit Dateien dokumentiert und geprüft, Betriebsdoku im `README.md` inkl.
+  Beispiel-Regeln für Traefik und nginx, die `/admin/` auf ein Netz beschränken.
+
+## Weg zu 1.0.0
+
+Sicherheits-Review und Code-Review (eigene Akten wie in eunomia), Befunde in Scheiben abarbeiten,
+Betrieb mit echten Daten; dann entscheidet der Autor über 1.0.0.
+
+## Ausblick (nicht Teil dieser Slices)
+
+Nativer Android-Client (Refresh-Token im Body, ggf. Push), gepflegter Vorrat, Zutaten-Import von
+Rezeptseiten, S3-Speicher, je Familie einstellbare Vorschlagsgewichte, Update-Check gegen
+GitHub-Releases, Nährwerte/Portionen umrechnen.

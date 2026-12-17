@@ -1,0 +1,25 @@
+node_modules/
+dist/
+build/
+coverage/
+.vitest/
+
+.env
+.env.*
+!.env.example
+
+*.log
+npm-debug.log*
+
+.DS_Store
+
+# PostgreSQL bind-mount data, uploaded files and backups (production)
+db_data/
+files/
+backups/
+
+# Screenshots in the notes may show real family data — never commit them
+Notes/*.png
+
+# Python bytecode of the Claude Code hooks
+__pycache__/

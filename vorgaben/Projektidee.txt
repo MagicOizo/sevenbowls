@@ -1,0 +1,23 @@
+Dieses Projekt soll einer Familie dabei helfen, einen Essensplan zu organisieren. Es soll als Multi-Mandanten-Applikation angelegt und online gehostet werden wönnen aber auch in einem Home-Lab funktionieren.
+
+Key features:
+- Anlegen eines Mandanten/Familie
+- Anlegen von Nutzer innerhab der Familie
+- Verwalten von Gerichten mit Rezepten (pdf oder link zu "externer Rezeptseite"), Bewertung (inkl. wie geeignet für Kinder), Zutatenliste, Bild (hochladen oder abruf von Rezeptseite), Bevorzugter Zeitraum und Frequenz (häufig, normal, selten, besonderer Anlass)
+- Erstellen und Verwalten eines Wochenplans, wobei vorschläge aus den gespeicherten Gerichten erzeugt werden können (unter Berücksichtigung von Zeitraum und Frequenz)
+- Adhoc Vorschlag z.B. anhand der Zutatenliste (was haben wir im Kühlschrank)
+- Verwalten einer Einkaufsliste (basierend auf dem Wochenplan oder einem Adhoc Vorschlag, mit der möglichkeit diese beim Einkauf life abzuarbeiten)
+
+Nutzerverwaltung:
+- Server Admin darf alle mandanten verwalten (nutzer verwalten oder komplett löschen), bekommt aber keinen Einblick in Rezepte oder Wochenpläne
+- Familien-Admin darf Nutzer der Familie verwalten, einladen etc. und hard delets ausführen
+- Familienmitglied darf Wochenplan und Gerichte anlegen/verwalten/löschen (soft), Adhoc-Vorschlag erzeugen und Einkaufsliste anlegen bzw. abarbeiten
+
+Anmeldung:
+- Zentral: Lokale Nutzerdatenbank (Passwortless mit Mail oder FIDO2/Passkey) oder OIDC
+- Je Mandant konfigurierbar: Lokale Nutzerdatenbank (Passwortless mit Mail oder FIDO2/Passkey) oder OIDC
+
+Mail:
+- Zentral: Mailkonto wird durch Server Admin konfiguriert per SMTP an externen Server
+- Einladungsmails
+- TOTP-Mails (Passwordless)
