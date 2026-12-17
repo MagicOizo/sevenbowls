@@ -31,8 +31,8 @@ export const ADMIN_CSP = [
  *    blocked visitor does not learn that there is anything to block.
  *
  * The client address is `req.ip`, so this is only as reliable as `trust proxy`
- * (TRUST_PROXY): with too many trusted hops a client can choose its address
- * through X-Forwarded-For. README, "Admin area", says so.
+ * (TRUST_PROXY): trust a network beyond your own proxies, and a client can
+ * choose its address through X-Forwarded-For. README, "Admin area", says so.
  */
 export function createAdminGate(config: AdminConfig): RequestHandler {
   return (req, res, next) => {

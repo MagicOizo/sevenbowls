@@ -39,6 +39,32 @@ curl http://127.0.0.1:3000/api/v1/version
 The app is bound to `127.0.0.1` and expects a reverse proxy on the same host for TLS. It updates
 its database schema on start. Operating details (proxy rules, updates) follow as the features arrive.
 
+The database lives in the Docker volume `db_data`, which usually ends up on the system disk. To
+keep it on a disk of your choice (an encrypted data volume, a ZFS dataset), set `DB_DATA` in `.env`
+to an absolute path before the first start. Whichever it is, the backup below is what you keep, not
+a copy of that folder: files copied from a running database are not a consistent snapshot.
+
+### Behind a reverse proxy
+
+The app takes the client address — for rate limits, the audit trail and `ADMIN_ALLOWED_NETWORKS` —
+from the proxy's `X-Forwarded-For`, but only from a sender listed in `TRUST_PROXY`, by address or
+network. From anyone else the header is ignored, so a client cannot pick its own address. Of a
+longer header only the address the trusted proxy appended counts. Never list more than your
+proxies:
+
+- **Proxy on the same host** (the documented setup): nothing to set. In Docker the proxy reaches
+  the app from the gateway of the compose network, which has a fixed subnet (`172.30.247.0/24`),
+  and the default trusts exactly `loopback,172.30.247.1`. If that subnet collides with one of your
+  networks, set `NETWORK_SUBNET` and `NETWORK_GATEWAY`; the default follows the gateway.
+- **Proxy in a container** (e.g. Traefik on a shared Docker network): the address or network of
+  that proxy, e.g. `TRUST_PROXY=172.30.0.0/16`. Traefik replaces any `X-Forwarded-For` a client
+  sends with its own, as long as `forwardedHeaders.trustedIPs` is not set on the entrypoint. Never
+  set it to the internet.
+- **No proxy** (`BIND_ADDRESS=0.0.0.0`): `TRUST_PROXY=none`.
+
+A number of proxy hops, as 0.1.0 took it, is refused at start: a count trusts a position in the
+header, not the sender actually connected.
+
 ### Backup & restore
 
 Both run inside the app container while the app keeps running. A backup is one consistent
@@ -95,9 +121,8 @@ Behind the proxy, the app has a fence of its own (in `.env`):
 - `ADMIN_ENABLED=false` — switches the admin area off completely (`404`); families keep working.
   Switch it on for the moment you need it.
 
-The app learns the client address from the proxy's `X-Forwarded-For`, through exactly `TRUST_PROXY`
-hops (default `1`, one proxy on the same host). Set it to match your setup: too high, and a client
-can choose its own address.
+The client address comes from the proxy only if `TRUST_PROXY` fits your setup (see "Behind a
+reverse proxy"); trust a sender that is not your proxy, and a client can pass this fence.
 
 Server admins sign in with a passkey (or later through OIDC), never with a mail code. The first one
 is created from the host — there is no setup page that the first visitor of a fresh instance could

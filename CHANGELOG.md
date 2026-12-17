@@ -6,6 +6,28 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.2.0-slice.1 — 2026-12-17
+
+The app now believes a forwarded client address only from your own reverse proxy, and the
+database can live on a disk of your choice.
+
+- **`TRUST_PROXY` lists trusted proxies by address or network** (`loopback`, IPv4/IPv6 addresses
+  and CIDRs, or `none`). From any other sender, `X-Forwarded-For` is ignored, so it can neither
+  open the admin area's `ADMIN_ALLOWED_NETWORKS` nor slip past the rate limits. Of a longer header
+  only the address your proxy appended counts. The app logs the list on start.
+- **Works out of the box behind a proxy on the same host:** the compose network gets a fixed
+  subnet, `172.30.247.0/24`, and the default trusts its gateway, the address such a proxy reaches
+  the app from. `NETWORK_SUBNET` and `NETWORK_GATEWAY` move it if it collides with a network of
+  yours. A proxy in a container (e.g. Traefik) is set by its address or network — see "Behind a
+  reverse proxy" in the README.
+- **`DB_DATA`** puts the database on an absolute host path instead of the Docker volume `db_data`,
+  e.g. on an encrypted data disk. `backup.sh` stays the way to back it up.
+- **Upgrading from 0.1.0:**
+  - A hop count such as `TRUST_PROXY=1` now stops the start with a message. Remove the line, or
+    set the address or network of your proxy.
+  - The network changes to a fixed subnet, so recreate it once with `docker compose down` and
+    `docker compose up -d`. Your data stays in its volume.
+
 ## 0.1.0 — 2026-12-17
 
 The foundation, released as the six previews below: everything later features stand on, but

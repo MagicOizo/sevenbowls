@@ -147,8 +147,12 @@ export function createApp(options: AppOptions = {}): Express {
   const { api } = options;
   if (api) {
     // Behind the reverse proxy the client address comes in X-Forwarded-For;
-    // rate limits, the audit trail and the admin gate all depend on it.
-    app.set('trust proxy', api.config.trustProxy);
+    // rate limits, the audit trail and the admin gate all depend on it. Only
+    // a sender in TRUST_PROXY is believed: Express walks the header from the
+    // right and stops at the first address that is not a trusted proxy, so
+    // whatever a client wrote into it itself counts for nothing.
+    const { trustProxy } = api.config;
+    app.set('trust proxy', (address: string) => trustProxy.contains(address));
     // First under /admin/, even before maintenance: a blocked address learns
     // nothing, not even that a restore is running.
     app.use('/admin', createAdminGate(api.config.admin));

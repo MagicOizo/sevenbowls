@@ -44,10 +44,13 @@ describe('loadConfig', () => {
 });
 
 describe('loadConfig: proxy, admin area and limits', () => {
-  test('defaults: one proxy hop, admin area on and unrestricted, no public URL', () => {
+  test('defaults: loopback as the only proxy, admin area on and unrestricted, no public URL', () => {
     const config = loadConfig(BASE);
 
-    assert.equal(config.trustProxy, 1);
+    assert.deepEqual(config.trustProxy.entries, ['loopback']);
+    assert.ok(config.trustProxy.contains('127.0.0.1'));
+    assert.ok(config.trustProxy.contains('::1'));
+    assert.ok(!config.trustProxy.contains('172.30.247.1'));
     assert.equal(config.admin.enabled, true);
     assert.equal(config.admin.allowedNetworks, null);
     assert.equal(config.publicUrl, undefined);
@@ -80,8 +83,37 @@ describe('loadConfig: proxy, admin area and limits', () => {
     assert.throws(() => loadConfig({ ...BASE, PUBLIC_URL: 'sevenbowls.example' }), /PUBLIC_URL/);
   });
 
-  test('TRUST_PROXY must be a whole number', () => {
-    assert.equal(loadConfig({ ...BASE, TRUST_PROXY: '0' }).trustProxy, 0);
-    assert.throws(() => loadConfig({ ...BASE, TRUST_PROXY: 'true' }), /TRUST_PROXY/);
+  test('TRUST_PROXY takes loopback, addresses and networks, IPv4 and IPv6', () => {
+    const { trustProxy } = loadConfig({
+      ...BASE,
+      TRUST_PROXY: 'loopback, 172.30.247.1, 10.0.0.0/8, fd00::/8',
+    });
+
+    assert.deepEqual(trustProxy.entries, ['loopback', '172.30.247.1', '10.0.0.0/8', 'fd00::/8']);
+    for (const address of [
+      '127.0.0.1',
+      '::ffff:127.0.0.1',
+      '172.30.247.1',
+      '10.1.2.3',
+      'fd12::1',
+    ]) {
+      assert.ok(trustProxy.contains(address), address);
+    }
+    for (const address of ['172.30.247.2', '192.168.1.1', '2001:db8::1']) {
+      assert.ok(!trustProxy.contains(address), address);
+    }
+  });
+
+  test('TRUST_PROXY=none trusts no one, not even loopback', () => {
+    const { trustProxy } = loadConfig({ ...BASE, TRUST_PROXY: 'none' });
+    assert.deepEqual(trustProxy.entries, ['none']);
+    assert.ok(!trustProxy.contains('127.0.0.1'));
+  });
+
+  test('TRUST_PROXY refuses hop counts, booleans and typos', () => {
+    for (const value of ['1', '0', 'loopback,2', 'true', 'none,10.0.0.0/8', '10.0.0/8', 'proxy']) {
+      assert.throws(() => loadConfig({ ...BASE, TRUST_PROXY: value }), /TRUST_PROXY/, value);
+    }
+    assert.throws(() => loadConfig({ ...BASE, TRUST_PROXY: '1' }), /no longer takes a number/);
   });
 });

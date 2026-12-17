@@ -38,7 +38,7 @@ describe('admin gate', () => {
   });
 
   test('an address outside ADMIN_ALLOWED_NETWORKS gets 404; the family API is untouched', async () => {
-    const app = appWith({ ADMIN_ALLOWED_NETWORKS: '192.168.0.0/16', TRUST_PROXY: '1' });
+    const app = appWith({ ADMIN_ALLOWED_NETWORKS: '192.168.0.0/16', TRUST_PROXY: 'loopback' });
 
     const blocked = await request(app)
       .get('/admin/api/v1/me')
@@ -51,15 +51,16 @@ describe('admin gate', () => {
   });
 
   test('an address inside passes the gate (and meets the sign-in check)', async () => {
-    const app = appWith({ ADMIN_ALLOWED_NETWORKS: '192.168.0.0/16', TRUST_PROXY: '1' });
+    const app = appWith({ ADMIN_ALLOWED_NETWORKS: '192.168.0.0/16', TRUST_PROXY: 'loopback' });
     const response = await request(app)
       .get('/admin/api/v1/me')
       .set('X-Forwarded-For', '192.168.1.20');
     assert.equal(response.status, 401);
   });
 
-  test('without trust in the proxy, a forged X-Forwarded-For does not open the gate', async () => {
-    const app = appWith({ ADMIN_ALLOWED_NETWORKS: '192.168.0.0/16', TRUST_PROXY: '0' });
+  test('without trust in the sender, a forged X-Forwarded-For does not open the gate', async () => {
+    // supertest connects from loopback, which this list does not trust.
+    const app = appWith({ ADMIN_ALLOWED_NETWORKS: '192.168.0.0/16', TRUST_PROXY: '10.0.0.0/8' });
     const response = await request(app)
       .get('/admin/api/v1/me')
       .set('X-Forwarded-For', '192.168.1.20');
@@ -102,7 +103,10 @@ describe('admin gate', () => {
     });
 
     test('are behind the gate: a blocked address gets a 404', async () => {
-      const app = appWith({ ADMIN_ALLOWED_NETWORKS: '192.168.0.0/16', TRUST_PROXY: '1' }, webRoot);
+      const app = appWith(
+        { ADMIN_ALLOWED_NETWORKS: '192.168.0.0/16', TRUST_PROXY: 'loopback' },
+        webRoot,
+      );
       const response = await request(app)
         .get('/admin/families')
         .set('X-Forwarded-For', '203.0.113.7');

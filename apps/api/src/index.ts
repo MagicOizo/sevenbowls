@@ -54,6 +54,7 @@ async function main(): Promise<void> {
     api: { pool, config, keys },
   }).listen(config.port, () => {
     console.log(`${PRODUCT_NAME} API listening on port ${String(config.port)}`);
+    console.log(`Trusting X-Forwarded-For from: ${config.trustProxy.entries.join(', ')}`);
     const { enabled, allowedNetworks } = config.admin;
     console.log(
       !enabled

@@ -53,10 +53,12 @@ export interface AppConfig {
   /** NODE_ENV=production: cookies get `Secure`. */
   isProduction: boolean;
   /**
-   * Proxy hops to trust for the client address (`trust proxy`). Rate limits,
-   * the audit trail and ADMIN_ALLOWED_NETWORKS are only as reliable as this.
+   * `TRUST_PROXY`: the proxies whose X-Forwarded-For is believed, by address
+   * or network, never by hop count (plan §2.14 point 2). A request from any
+   * other sender is taken at its socket address. Rate limits, the audit trail
+   * and ADMIN_ALLOWED_NETWORKS are only as reliable as this.
    */
-  trustProxy: number;
+  trustProxy: NetworkList;
   admin: AdminConfig;
   rateLimit: RateLimitConfig;
   /**
@@ -139,6 +141,43 @@ function optionalPublicUrl(env: Env): string | undefined {
   return url.href.replace(/\/+$/, '');
 }
 
+/** What `loopback` in TRUST_PROXY stands for. */
+const LOOPBACK_NETWORKS = '127.0.0.0/8,::1';
+
+/**
+ * Reads TRUST_PROXY: a comma-separated list of `loopback`, addresses and
+ * CIDRs — or `none`, alone, to trust no one. Unset means `loopback`. A plain
+ * number, the hop count of 0.1.0, is refused: a count trusts a position in
+ * the header, not the sender that is actually connected.
+ */
+function trustProxyList(env: Env): NetworkList {
+  const value = optionalString(env, 'TRUST_PROXY') ?? 'loopback';
+  const entries = value
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter((entry) => entry !== '');
+
+  if (entries.some((entry) => /^\d+$/.test(entry))) {
+    throw new Error(
+      `TRUST_PROXY no longer takes a number of proxy hops, got: ${value}. Give the address or network of your reverse proxy (e.g. 172.30.247.1 or 172.30.0.0/16), loopback, or none.`,
+    );
+  }
+  if (entries.includes('none')) {
+    if (entries.length > 1) throw new Error(`TRUST_PROXY: none must stand alone, got: ${value}`);
+    return { ...parseNetworkList(''), entries: ['none'] };
+  }
+
+  const expanded = entries.map((entry) => (entry === 'loopback' ? LOOPBACK_NETWORKS : entry));
+  try {
+    return { ...parseNetworkList(expanded.join(',')), entries };
+  } catch (error) {
+    throw new Error(
+      `TRUST_PROXY: ${error instanceof Error ? error.message : String(error)} (expected loopback, none, addresses or CIDRs)`,
+      { cause: error },
+    );
+  }
+}
+
 /** Reads ADMIN_ALLOWED_NETWORKS; a malformed entry stops the start. */
 function optionalNetworks(env: Env): NetworkList | null {
   const value = optionalString(env, 'ADMIN_ALLOWED_NETWORKS');
@@ -192,7 +231,7 @@ export function loadConfig(env: Env = process.env): AppConfig {
     database: loadDatabaseConfig(env),
     maintenanceFile: optionalString(env, 'MAINTENANCE_FILE') ?? DEFAULT_MAINTENANCE_FILE,
     isProduction: env.NODE_ENV === 'production',
-    trustProxy: optionalCount(env, 'TRUST_PROXY', 1),
+    trustProxy: trustProxyList(env),
     admin: {
       enabled: optionalBoolean(env, 'ADMIN_ENABLED', true),
       allowedNetworks: optionalNetworks(env),

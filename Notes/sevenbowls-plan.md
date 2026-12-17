@@ -59,7 +59,8 @@ Arbeitsweise, Struktur und Versionierung ist das Parallelprojekt eunomia
 ## 2.1 App-Architektur & -Vorgaben
 
 - Betrieb hinter einem Reverse Proxy (z. B. Traefik), der TLS übernimmt; Rate-Limiting und
-  `trust proxy` berücksichtigen das (wie eunomia).
+  `trust proxy` berücksichtigen das; vertraut wird nur den Proxys in `TRUST_PROXY`, per Adresse oder
+  Netz, nie per Hop-Anzahl (§2.14 Punkt 2).
 - **Genau ein App-Container** (API liefert auch die gebaute SPA aus) und ein PostgreSQL-Container.
   Keine horizontale Skalierung; Migrationen trotzdem per Advisory Lock serialisiert.
 - Prod-Start mit einem `docker compose up -d`, ohne `-f` und ohne `--env-file`.
@@ -477,7 +478,7 @@ Scheiben zugeordnet.
 | # | Hinweis | Entscheidung / Ort |
 |---|---|---|
 | 1 | `/admin/` per IP-Allowlist auf ein VPN: löst der Hostname öffentlich auf, kommt der Admin-PC mit seiner öffentlichen IP an und sperrt sich aus; Lösung Split-DNS | **Kein eigener Admin-Hostname** (RP-ID der Passkeys, Cookies und OIDC-Redirects hängen am Namen): fester Pfad `/admin/` auf derselben Origin bleibt (§2.5.1). README-Fallstrick → Betriebsreife |
-| 2 | `TRUST_PROXY` heute nur Hop-Anzahl; ohne Proxy davor kann ein Client per `X-Forwarded-For` Allowlist und Rate-Limits umgehen | CIDR-Liste oder Hop-Anzahl, Standard Loopback → **Slice 4a** |
+| 2 | `TRUST_PROXY` heute nur Hop-Anzahl; ohne Proxy davor kann ein Client per `X-Forwarded-For` Allowlist und Rate-Limits umgehen | Nur Adressen/Netze (keine Hop-Anzahl: sie vertraut einer Position im Header, nicht dem Absender), App-Standard Loopback, im Compose zusätzlich das Gateway eines festen Subnetzes → **erledigt in Slice 4a** |
 | 3 | eine kanonische `PUBLIC_URL` für Passkeys, OIDC und Mail-Links, nie aus dem `Host`-Header | Pflicht ab Slice 7, Mail-Links in Slice 5; Weiterleitung weiterer Domains → README (Betriebsreife) |
 | 4 | OIDC: Redirect-URIs dokumentieren, zwei getrennte Clients | Paket OIDC |
 | 5 | Datenbank-Speicherort wählbar (`DB_DATA`), ebenso das Datei-Volume | `DB_DATA` → Slice 4a, `FILES_DATA` → Slice 13 |
@@ -550,6 +551,13 @@ im Dev-Stack und im Produktions-Image gegen eine frische Datenbank, Veröffentli
   dass `X-Forwarded-For` eines nicht vertrauten Absenders nichts bewirkt (weder Admin-Gate noch
   Rate-Limit). `DB_DATA` in `docker-compose.yml`/`.env.example` (absoluter Pfad = Bind-Mount, sonst
   das benannte Volume), README-Hinweis, dass `backup.sh` die Sicherung ist, nicht der DB-Ordner.
+  **Umgesetzt (0.2.0-slice.1, 2026-12-17):** `TRUST_PROXY` nimmt `loopback`, Adressen, CIDRs oder
+  `none` und **keine Hop-Anzahl mehr** (Entscheidung des Autors: eine Zahl vertraut der Position im
+  Header statt dem tatsächlichen Absender); eine Zahl bricht den Start mit Hinweis ab. Ein Proxy
+  auf dem Host erscheint im Container als Gateway des Compose-Netzes, deshalb hat das Netz ein
+  festes Subnetz `172.30.247.0/24` (`NETWORK_SUBNET`/`NETWORK_GATEWAY`), Compose-Standard
+  `TRUST_PROXY=loopback,<Gateway>`. Traefik verwirft vom Client mitgeschickte `X-Forwarded-*`,
+  solange am Entrypoint keine `forwardedHeaders.trustedIPs` gesetzt sind (README).
 
 - **Slice 5 — Systemeinstellungen & Mail:** Einstellungsseite des Server-Admins, verschlüsselte
   Secrets, SMTP-Versand mit Testmail, Mail-Vorlagen in beiden Sprachen. Aus dem Betrieb (§2.14

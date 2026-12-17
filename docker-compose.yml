@@ -24,9 +24,11 @@ services:
       DB_PASSWORD: ${DB_PASSWORD}
       DB_NAME: ${DB_NAME}
       DB_APP_USER: ${DB_APP_USER:-}
-      # Proxy hops in front of the app; the client address for rate limits,
-      # the audit trail and ADMIN_ALLOWED_NETWORKS comes from X-Forwarded-For.
-      TRUST_PROXY: ${TRUST_PROXY:-1}
+      # The proxies whose X-Forwarded-For the app believes, by address or
+      # network: the client address for rate limits, the audit trail and
+      # ADMIN_ALLOWED_NETWORKS comes from it. A proxy on this host reaches the
+      # app from the gateway of the network below, so that is the default.
+      TRUST_PROXY: ${TRUST_PROXY:-loopback,${NETWORK_GATEWAY:-172.30.247.1}}
       # The server-admin area /admin/ (README, "Admin area").
       ADMIN_ENABLED: ${ADMIN_ENABLED:-true}
       ADMIN_ALLOWED_NETWORKS: ${ADMIN_ALLOWED_NETWORKS:-}
@@ -77,7 +79,9 @@ services:
     volumes:
       # PostgreSQL 18 images keep their data in a version-specific directory
       # below /var/lib/postgresql, so the volume goes on the parent.
-      - db_data:/var/lib/postgresql
+      # DB_DATA in .env: an absolute host path makes this a bind mount on a
+      # disk of your choice; unset, it is the named volume db_data.
+      - ${DB_DATA:-db_data}:/var/lib/postgresql
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
       interval: 10s
@@ -93,6 +97,16 @@ services:
         limits:
           memory: 1G
           cpus: '1.0'
+
+# A fixed subnet, so the gateway — the address a reverse proxy on this host
+# reaches the app from — is known in advance and can be trusted by default.
+# Change both in .env only if the subnet collides with a network of yours.
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${NETWORK_SUBNET:-172.30.247.0/24}
+          gateway: ${NETWORK_GATEWAY:-172.30.247.1}
 
 volumes:
   db_data:
