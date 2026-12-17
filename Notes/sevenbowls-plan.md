@@ -50,6 +50,7 @@ Arbeitsweise, Struktur und Versionierung ist das Parallelprojekt eunomia
 | Home-Lab | Server-Admin kann eine **Standard-Familie** setzen; `/` führt zu ihr |
 | Server-Admin | **eigenes Konto ohne Familie**; wer auch Mitglied ist, hat ein zweites Konto |
 | Kinder | eigene **Rolle mit weniger Rechten** |
+| Erster Betrieb | **eigener VPS des Autors** mit vorhandenem Traefik und abgesichertem Admin-Zugang (2026-12-17); kein Cloudflare-Tunnel — TLS endet beim eigenen Proxy, keine Familiendaten bei Dritten. Wächst die Nutzung, wird neu entschieden. |
 | Server-Admin-Bereich | **ein eigener Pfad-Präfix** `/admin/` für Oberfläche, API und Anmeldung, damit ein Reverse Proxy ihn auf ein Netz beschränken kann (2.5.1) |
 | Anmeldung Server-Admin | **nur Passkey oder OIDC**, kein Mail-Code; erster Admin und Wiederherstellung per `docker exec` |
 
@@ -504,6 +505,10 @@ Familien-App enthält keinen Admin-Code (Build-Prüfung).
 - Aufbewahrungsfrist je Familie (Vorgabe aus, Probelauf), Datenexport einer Familie (Auskunft),
   Backup/Restore mit Dateien dokumentiert und geprüft, Betriebsdoku im `README.md` inkl.
   Beispiel-Regeln für Traefik und nginx, die `/admin/` auf ein Netz beschränken.
+- Erste Zielumgebung ist der VPS des Autors (1.2): Traefik-Labels für `sevenbowls.de` und
+  `sevenbowls.app` (eine Domain kanonisch, die andere leitet um — `.app` erzwingt HTTPS ohnehin per
+  HSTS-Preload), `/admin/` per Traefik-Middleware nur über den vorhandenen Admin-Zugang erreichbar,
+  `trust proxy` passend zu Traefik. Die Beispiel-Regeln oben werden daran geprüft.
 
 ## Weg zu 1.0.0
 
