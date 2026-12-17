@@ -1,0 +1,13 @@
+**/node_modules
+**/dist
+**/coverage
+.git
+.github
+.vscode
+.claude
+Notes
+README.md
+*.md
+.env
+.env.*
+!.env.example

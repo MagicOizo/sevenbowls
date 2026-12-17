@@ -1,0 +1,92 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, before, describe, test } from 'node:test';
+
+import request from 'supertest';
+
+import { createApp } from './app.js';
+import { readAppVersion } from './lib/app-version.js';
+
+/** Parses a CSP header into directive -> value list. */
+function directives(header: string): Record<string, string[]> {
+  const parsed: Record<string, string[]> = {};
+  for (const part of header.split(';')) {
+    const [name, ...values] = part.trim().split(/\s+/);
+    if (name) parsed[name] = values;
+  }
+  return parsed;
+}
+
+describe('version endpoint', () => {
+  test('answers with name, version and environment', async () => {
+    const response = await request(createApp()).get('/api/v1/version');
+
+    assert.equal(response.status, 200);
+    assert.equal(response.body.name, 'Hestia');
+    assert.equal(response.body.version, readAppVersion());
+    assert.equal(typeof response.body.environment, 'string');
+  });
+});
+
+/**
+ * The headers protect the browser rather than the data, and nothing in the app
+ * notices when they go missing: the API answers the same without them. So they
+ * get tests of their own.
+ */
+describe('security headers', () => {
+  test('every answer carries a strict Content-Security-Policy', async () => {
+    const response = await request(createApp()).get('/api/v1/version');
+
+    const csp = response.headers['content-security-policy'];
+    assert.ok(csp, 'no Content-Security-Policy header');
+    const policy = directives(csp);
+    assert.deepEqual(policy['default-src'], ["'self'"]);
+    assert.deepEqual(policy['script-src'], ["'self'"]);
+    assert.deepEqual(policy['object-src'], ["'none'"]);
+    assert.deepEqual(policy['frame-ancestors'], ["'none'"]);
+    assert.ok(!csp.includes("'unsafe-eval'"), `CSP allows eval: ${csp}`);
+    // An http instance behind a proxy would break its own assets with it.
+    assert.ok(!csp.includes('upgrade-insecure-requests'), csp);
+  });
+
+  test('a 404 carries the headers too, and no framework banner', async () => {
+    const response = await request(createApp()).get('/api/v1/does-not-exist');
+
+    assert.equal(response.status, 404);
+    assert.ok(response.headers['content-security-policy']);
+    assert.equal(response.headers['x-frame-options'], 'DENY');
+    assert.equal(response.headers['x-powered-by'], undefined);
+  });
+});
+
+describe('SPA serving', () => {
+  let webRoot = '';
+
+  before(() => {
+    webRoot = mkdtempSync(join(tmpdir(), 'hestia-web-'));
+    writeFileSync(join(webRoot, 'index.html'), '<!doctype html><title>spa</title>');
+  });
+
+  after(() => {
+    rmSync(webRoot, { recursive: true, force: true });
+  });
+
+  test('a client-side route gets the SPA', async () => {
+    const response = await request(createApp({ webRoot })).get('/f/example/plan');
+
+    assert.equal(response.status, 200);
+    assert.match(response.text, /<title>spa<\/title>/);
+  });
+
+  test('unknown API and admin paths are not answered with the SPA', async () => {
+    const app = createApp({ webRoot });
+
+    for (const path of ['/api/v1/nothing', '/admin/nothing']) {
+      const response = await request(app).get(path);
+      assert.equal(response.status, 404, path);
+      assert.doesNotMatch(response.text, /<title>spa<\/title>/, path);
+    }
+  });
+});

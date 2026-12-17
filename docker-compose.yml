@@ -1,0 +1,83 @@
+services:
+  app:
+    # Pre-built, versioned image from GitHub Container Registry — a production
+    # host only needs this file + .env (no source checkout, no build). Pin a
+    # release with HESTIA_VERSION in .env; defaults to the latest release.
+    # To build locally instead, add docker-compose.build.yml (see DEV.md).
+    image: ghcr.io/magicoizo/hestia:${HESTIA_VERSION:-latest}
+    container_name: hestia
+    restart: unless-stopped
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      PORT: ${PORT:-3000}
+      # Read from Slice 2 on, when the app starts talking to the database;
+      # passed through already so .env needs no change then.
+      DB_HOST: ${DB_HOST:-db}
+      DB_PORT: ${DB_PORT:-5432}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_NAME: ${DB_NAME}
+    # Bound to the loopback interface by default: with a reverse proxy on this
+    # host in front (the documented setup), anything reachable on another
+    # interface would be reachable past the proxy — and so past its TLS and its
+    # access rules, including the one that keeps /admin/ to your own network.
+    # Set BIND_ADDRESS=0.0.0.0 in .env to publish the app without a proxy.
+    ports:
+      - '${BIND_ADDRESS:-127.0.0.1}:${PORT:-3000}:${PORT:-3000}'
+    depends_on:
+      db:
+        condition: service_healthy
+    # The container never writes to its filesystem: the app logs to stdout.
+    # Uploaded files will get a volume of their own (Slice 13).
+    read_only: true
+    tmpfs:
+      - /tmp
+    # Node listens on an unprivileged port and runs as hestia:nodejs, so it
+    # needs no capability at all.
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    # So a runaway in here cannot take the host with it. Raise these if your
+    # host is larger.
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '1.0'
+
+  db:
+    image: postgres:18-alpine
+    container_name: hestia-db
+    restart: unless-stopped
+    environment:
+      # Bootstrapped from the same DB_* values the app connects with — defined
+      # once in .env. The separate, less privileged role the app will use for
+      # row-level security comes with the first migration (Slice 2).
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    # No 'ports:' mapping on purpose — the database must not be reachable from
+    # outside the compose network, only from the app container.
+    volumes:
+      # PostgreSQL 18 images keep their data in a version-specific directory
+      # below /var/lib/postgresql, so the volume goes on the parent.
+      - db_data:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    security_opt:
+      - no-new-privileges:true
+    # Deliberately without `read_only` and `cap_drop`: the postgres entrypoint
+    # chowns its data directory and drops to the postgres user on first start.
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+          cpus: '1.0'
+
+volumes:
+  db_data:

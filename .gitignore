@@ -2,6 +2,7 @@ node_modules/
 dist/
 build/
 coverage/
+# Vitest writes reporter output and attachments here.
 .vitest/
 
 .env

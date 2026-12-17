@@ -1,0 +1,13 @@
+* text=auto eol=lf
+*.sh    text eol=lf
+*.otf   binary
+*.ttf   binary
+*.woff2 binary
+*.ico   binary
+*.png   binary
+*.jpg   binary
+*.webp  binary
+*.pdf   binary
+
+# Vendored third-party fonts — exclude from GitHub's language statistics.
+apps/web/src/assets/fonts/** linguist-vendored

@@ -1,0 +1,16 @@
+# Arbeitsstand
+
+Der Schreibtisch: was gerade offen ist, sonst nichts. Ist das Paket durchgearbeitet, wird der Inhalt
+dieser Datei gelöscht — leerer Tisch heißt, es läuft nichts.
+
+Deshalb zeigt **nichts** auf diese Datei: keine Code-Kommentare, keine Commit-Nachrichten, kein
+Eintrag im Plan oder im Changelog. Was Bestand hat, steht in [issues.md](issues.md), besser im
+[CHANGELOG](../CHANGELOG.md) oder in der [Projektbeschreibung](hestia-plan.md).
+
+## Paket Fundament (→ 0.1.0)
+
+- [x] Slice 0 — Projekt-Grundgerüst (`0.1.0-slice.1`)
+- [ ] Slice 1 — Design-Konzept & Design-System
+- [ ] Slice 2 — Datenbank, RLS & Migrationen
+- [ ] Slice 3 — Rechte-Grundgerüst & Sitzungen
+- [ ] Slice 4 — SPA-Shell & Sprachen

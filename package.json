@@ -1,0 +1,56 @@
+{
+  "name": "hestia",
+  "version": "0.1.0-slice.1",
+  "private": true,
+  "description": "Self-hosted web app for planning family meals, weekly plans and shopping lists.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "npm run build --workspace packages/shared && npm run typecheck --workspace apps/api && npm run typecheck --workspace apps/web",
+    "test": "npm run test --workspace packages/shared && npm run test --workspace apps/api && npm run test --workspace apps/web && npm run test:scripts",
+    "test:coverage": "npm run test:coverage --workspace packages/shared && npm run test:coverage --workspace apps/api && npm run test:coverage --workspace apps/web && npm run test:scripts",
+    "test:scripts": "tsx --test --test-concurrency=1 \"scripts/**/*.test.ts\"",
+    "build": "npm run build --workspace packages/shared && npm run build --workspace apps/api && npm run build --workspace apps/web",
+    "version:set": "node scripts/version.ts set",
+    "version:next": "node scripts/version.ts next",
+    "version:check": "node scripts/version.ts check",
+    "dev:api": "npm run dev --workspace apps/api",
+    "dev:web": "npm run dev --workspace apps/web",
+    "dev:up": "bash scripts/dev.sh",
+    "dev:down": "bash scripts/dev-down.sh",
+    "prepare": "node -e \"import('husky').then((m) => console.log(m.default()), () => {})\""
+  },
+  "lint-staged": {
+    "*.{js,mjs,cjs,ts,vue}": [
+      "eslint --fix --no-warn-ignored",
+      "prettier --write"
+    ],
+    "*.{json,md,css,html,yml,yaml}": "prettier --write"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.12",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-jsdoc": "^65.8.5",
+    "eslint-plugin-vue": "^10.13.0",
+    "globals": "^17.15.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.7.0",
+    "prettier": "^3.10.3",
+    "tsx": "^4.23.16",
+    "typescript": "~6.0",
+    "typescript-eslint": "^8.76.0"
+  }
+}

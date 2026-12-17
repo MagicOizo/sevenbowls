@@ -1,0 +1,10 @@
+# Development/local override: build the app image from source instead of
+# pulling the published one. Production hosts do NOT use this file.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml build
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml up -d
+services:
+  app:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile

@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+
+    services:
+      # A real PostgreSQL, so the integration tests from Slice 2 on run in CI
+      # (they skip when these DB_* env vars are absent, e.g. on a dev machine).
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_DB: hestia_test
+          POSTGRES_USER: hestia
+          POSTGRES_PASSWORD: hestia
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U hestia -d hestia_test"
+          --health-interval=10s --health-timeout=5s --health-retries=10
+
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_USER: hestia
+      DB_PASSWORD: hestia
+      DB_NAME: hestia_test
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+
+      - run: npm ci
+
+      # The dependencies that reach a browser or the production image, checked
+      # on the push that introduced them. Dev tooling never ships, and only
+      # high/critical fails the build.
+      - run: npm audit --omit=dev --audit-level=high
+
+      # Catches version drift between the workspaces, the lockfile and
+      # CHANGELOG.md on the push that caused it, not at tagging time.
+      - run: npm run version:check
+
+      - run: npm run format:check
+
+      - run: npm run lint
+
+      - run: npm run typecheck
+
+      # With coverage: the number is printed, never gated. A threshold follows
+      # once the figure has stood for a while.
+      - run: npm run test:coverage
+
+      - run: npm run build

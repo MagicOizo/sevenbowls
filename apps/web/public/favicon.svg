@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Placeholder until the design system (Slice 1) brings the real logo. -->
+  <path
+    fill="#c4532d"
+    d="M16 2c1 5-5 8-5 15a5 5 0 0 0 10 0c0-3-2-5-2-8 4 2 7 6 7 11a10 10 0 0 1-20 0C6 11 14 8 16 2z"
+  />
+</svg>

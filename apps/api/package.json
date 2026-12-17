@@ -1,0 +1,29 @@
+{
+  "name": "@hestia/api",
+  "version": "0.1.0-slice.1",
+  "private": true,
+  "description": "Hestia backend API.",
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "main": "dist/index.js",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/index.js",
+    "test": "tsx --test --test-concurrency=1 'src/**/*.test.ts'",
+    "test:coverage": "tsx --test --test-concurrency=1 --experimental-test-coverage --test-coverage-exclude='src/**/*.test.ts' --test-coverage-exclude='../../packages/**' 'src/**/*.test.ts'",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@hestia/shared": "*",
+    "express": "^5.3.0",
+    "helmet": "^9.0.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/supertest": "^7.2.1",
+    "supertest": "^7.3.2"
+  }
+}
