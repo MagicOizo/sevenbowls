@@ -1,6 +1,6 @@
 {
   "name": "@hestia/web",
-  "version": "0.1.0-slice.1",
+  "version": "0.1.0-slice.2",
   "private": true,
   "description": "Hestia frontend SPA.",
   "type": "module",
@@ -13,17 +13,26 @@
     "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
+    "@floating-ui/vue": "^2.0.1",
+    "@fontsource-variable/lora": "^5.3.1",
+    "@fontsource-variable/nunito-sans": "^5.3.1",
+    "@fortawesome/fontawesome-svg-core": "^7.3.1",
+    "@fortawesome/free-solid-svg-icons": "^7.3.1",
+    "@fortawesome/vue-fontawesome": "^3.3.3",
     "@hestia/shared": "*",
     "pinia": "^4.1.1",
     "vue": "^3.5.47",
+    "vue-i18n": "^11.5.2",
     "vue-router": "^5.7.2"
   },
   "devDependencies": {
+    "@intlify/unplugin-vue-i18n": "^11.2.9",
     "@types/node": "^26.6.12",
     "@vitejs/plugin-vue": "^6.1.1",
     "@vitest/coverage-v8": "^5.1.2",
     "@vue/test-utils": "^2.6.0",
     "@vue/tsconfig": "^0.9.1",
+    "axe-core": "^4.14.1",
     "jsdom": "^31.3.0",
     "typescript": "~6.0",
     "vite": "^8.4.4",

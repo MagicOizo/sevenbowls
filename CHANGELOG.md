@@ -6,6 +6,24 @@ the repository. Version numbers follow the rules in `Notes/hestia-plan.md` §2.1
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.1.0-slice.2 — 2026-12-17
+
+The second preview on the way to 0.1.0: the look of Hestia and the design system every screen
+will be built from. The start page is the only screen so far; it now wears the new design.
+
+- **A warm, kitchen-like look** with its own logo — a bowl with two leaves — set in Lora for
+  headings and Nunito Sans for text. Both fonts are served by the app itself; no page asks a font
+  service for anything.
+- **Three colour themes** — Paprika & Salbei (the default), Terrakotta & Creme and Olivgarten — each
+  in a light and a dark version that follows the device's setting. Choosing a theme per family
+  follows with the family settings.
+- **Accessible by measurement:** every text and control colour reaches WCAG AA in every theme and
+  mode, checked by a test on every build; focus is visible everywhere; nothing is said by colour
+  alone.
+- **Base components** for the screens to come: buttons, text fields, switches, badges, dialogs, a
+  searchable choice that can create a missing entry on the spot, dish cards and shopping-list rows
+  with large touch targets.
+
 ## 0.1.0-slice.1 — 2026-12-17
 
 The first preview on the way to 0.1.0 (the foundation): the project skeleton. Nothing to use yet.

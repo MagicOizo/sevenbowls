@@ -1,0 +1,186 @@
+/*
+ * Design tokens (Notes/hestia-plan.md §2.9). A family picks one of three
+ * colour themes; the web app writes its name to `data-theme` on <html>
+ * (`FAMILY_THEMES` in @hestia/shared). Paprika is the default and sits on
+ * `:root` itself, so a page without the attribute — the admin area, the pages
+ * before sign-in — is themed too. The other two override it with
+ * `:root[data-theme=…]`, which outranks `:root` whatever the order.
+ *
+ * Light or dark follows `prefers-color-scheme` only; there is no switch in
+ * the app (a rule carried over from eunomia). Every theme sets every colour
+ * token in both modes, so no value leaks from one theme into another.
+ *
+ * Every text/background pair and every non-text mark is measured in
+ * CONTRAST.md, and contrast.test.ts recomputes them from this file.
+ *
+ * Roles:
+ * - primary      the theme's main colour: filled buttons, the active place
+ * - secondary    the second colour: ticked items, the leaves of the logo
+ * - accent       a highlight for marks that never carry text
+ * - *-text       the same colour dark enough (light) or light enough (dark)
+ *                to be read as text on bg and surface
+ * - *-soft       a tint behind *-text, e.g. a badge
+ * - border       decorative lines (cards, dividers) — no contrast promised
+ * - control-border  the outline of a field or check box, ≥3:1 (WCAG 1.4.11)
+ */
+
+:root {
+  color-scheme: light dark;
+
+  /* Theme "paprika" (Paprika & Salbei), light */
+  --hs-color-bg: #f4e9da;
+  --hs-color-surface: #fffaf3;
+  --hs-color-border: #e0ccb8;
+  --hs-color-control-border: #6c554c;
+  --hs-color-text: #2a1a15;
+  --hs-color-text-muted: #6c554c;
+  --hs-color-primary: #9c2b1d;
+  --hs-color-on-primary: #ffffff;
+  --hs-color-primary-text: #93281b;
+  --hs-color-primary-soft: #f5d6cf;
+  --hs-color-secondary: #4f6e58;
+  --hs-color-on-secondary: #ffffff;
+  --hs-color-secondary-text: #46634f;
+  --hs-color-secondary-soft: #d9e6dc;
+  --hs-color-accent: #e2a332;
+  --hs-color-focus-ring: #9c2b1d;
+
+  /* The logo keeps its own colours in every theme: a mark that changes with
+     the family's choice would stop being one. Light and dark still differ. */
+  --hs-logo-bowl: #9c2b1d;
+  --hs-logo-leaf: #4f6e58;
+
+  /* Feedback: the same in every theme, and never the only signal — an error
+     always comes with a sentence. */
+  --hs-color-error-fg: #a1261b;
+  --hs-color-error-bg: #fbe0dc;
+
+  /* Geometry of the focus ring (see global.css). The ring is painted outside
+     the element's border box, so a scroll container clips it off a child
+     flush with its edge; such a container reserves --hs-focus-ring-space. */
+  --hs-focus-ring-width: 3px;
+  --hs-focus-ring-offset: 2px;
+  --hs-focus-ring-space: calc(var(--hs-focus-ring-width) + var(--hs-focus-ring-offset));
+
+  /* Shape and depth */
+  --hs-radius-s: 0.5rem;
+  --hs-radius-m: 0.75rem;
+  --hs-radius-l: 1rem;
+  --hs-radius-pill: 999px;
+  --hs-shadow-card: 0 1px 2px rgb(40 20 10 / 8%);
+  --hs-shadow-raised: 0 1rem 2.5rem rgb(40 20 10 / 30%);
+
+  /* The smallest target a finger hits reliably — the shopping list is used
+     one-handed in a shop. */
+  --hs-touch-target: 2.75rem;
+
+  /* Typography (fonts.css) */
+  --hs-font-heading: 'Lora Variable', Georgia, 'Times New Roman', serif;
+  --hs-font-body: 'Nunito Sans Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+:root[data-theme='terrakotta'] {
+  --hs-color-bg: #f6efe3;
+  --hs-color-surface: #fffaf2;
+  --hs-color-border: #ded0ba;
+  --hs-color-control-border: #6b5646;
+  --hs-color-text: #2b1d14;
+  --hs-color-text-muted: #6b5646;
+  --hs-color-primary: #a3452a;
+  --hs-color-on-primary: #ffffff;
+  --hs-color-primary-text: #9a3f25;
+  --hs-color-primary-soft: #f6dccf;
+  --hs-color-secondary: #5a6a2c;
+  --hs-color-on-secondary: #ffffff;
+  --hs-color-secondary-text: #4f5d24;
+  --hs-color-secondary-soft: #e4e9cc;
+  --hs-color-accent: #d99a2b;
+  --hs-color-focus-ring: #a3452a;
+}
+
+:root[data-theme='olive'] {
+  --hs-color-bg: #f2f0e6;
+  --hs-color-surface: #fffdf6;
+  --hs-color-border: #d9d5c1;
+  --hs-color-control-border: #5b604d;
+  --hs-color-text: #22251a;
+  --hs-color-text-muted: #5b604d;
+  --hs-color-primary: #53692c;
+  --hs-color-on-primary: #ffffff;
+  --hs-color-primary-text: #4a5e26;
+  --hs-color-primary-soft: #e2e8cf;
+  --hs-color-secondary: #b0502c;
+  --hs-color-on-secondary: #ffffff;
+  --hs-color-secondary-text: #a14826;
+  --hs-color-secondary-soft: #f6dfd2;
+  --hs-color-accent: #d68f2a;
+  --hs-color-focus-ring: #53692c;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --hs-color-bg: #1b1312;
+    --hs-color-surface: #291d1b;
+    --hs-color-border: #4a3632;
+    --hs-color-control-border: #c9b0a6;
+    --hs-color-text: #f5e6de;
+    --hs-color-text-muted: #c9b0a6;
+    --hs-color-primary: #ef8a73;
+    --hs-color-on-primary: #1b1312;
+    --hs-color-primary-text: #f4a491;
+    --hs-color-primary-soft: #4d231d;
+    --hs-color-secondary: #9cc1a6;
+    --hs-color-on-secondary: #1b1312;
+    --hs-color-secondary-text: #b2d1ba;
+    --hs-color-secondary-soft: #26382c;
+    --hs-color-accent: #f2bf5e;
+    --hs-color-focus-ring: #f4a491;
+
+    --hs-logo-bowl: #ef8a73;
+    --hs-logo-leaf: #9cc1a6;
+
+    --hs-color-error-fg: #ffb4a8;
+    --hs-color-error-bg: #4a1f1a;
+
+    --hs-shadow-card: 0 1px 2px rgb(0 0 0 / 40%);
+    --hs-shadow-raised: 0 1rem 2.5rem rgb(0 0 0 / 55%);
+  }
+
+  :root[data-theme='terrakotta'] {
+    --hs-color-bg: #1c1511;
+    --hs-color-surface: #2a1f19;
+    --hs-color-border: #4a3a2e;
+    --hs-color-control-border: #c4af99;
+    --hs-color-text: #f3e8da;
+    --hs-color-text-muted: #c4af99;
+    --hs-color-primary: #e2825f;
+    --hs-color-on-primary: #1c1511;
+    --hs-color-primary-text: #f0a283;
+    --hs-color-primary-soft: #4a2a1e;
+    --hs-color-secondary: #a9b86b;
+    --hs-color-on-secondary: #1c1511;
+    --hs-color-secondary-text: #c0cd86;
+    --hs-color-secondary-soft: #353b1f;
+    --hs-color-accent: #f0b84a;
+    --hs-color-focus-ring: #f0a283;
+  }
+
+  :root[data-theme='olive'] {
+    --hs-color-bg: #151812;
+    --hs-color-surface: #21251b;
+    --hs-color-border: #3d4331;
+    --hs-color-control-border: #b3b79f;
+    --hs-color-text: #ecedde;
+    --hs-color-text-muted: #b3b79f;
+    --hs-color-primary: #a8bf6c;
+    --hs-color-on-primary: #151812;
+    --hs-color-primary-text: #bcd083;
+    --hs-color-primary-soft: #323b20;
+    --hs-color-secondary: #e89474;
+    --hs-color-on-secondary: #151812;
+    --hs-color-secondary-text: #f0a88b;
+    --hs-color-secondary-soft: #47291d;
+    --hs-color-accent: #e9b25a;
+    --hs-color-focus-ring: #bcd083;
+  }
+}

@@ -1,0 +1,13 @@
+/*
+ * The two typefaces (Notes/hestia-plan.md §2.9), self-hosted through
+ * Fontsource: the font files are bundled by Vite and served by the app, so no
+ * page asks a font CDN for anything. Both are under the SIL Open Font License
+ * 1.1 (the LICENSE file in each package).
+ *
+ * - Lora (variable weight 400–700): headings, the wordmark
+ * - Nunito Sans (variable weight 200–1000): all other text
+ *
+ * The families are named "… Variable"; tokens.css refers to them by that name.
+ */
+@import '@fontsource-variable/lora/wght.css';
+@import '@fontsource-variable/nunito-sans/wght.css';

@@ -1,0 +1,22 @@
+{
+  "common": {
+    "close": "Close",
+    "entry": "entry"
+  },
+  "components": {
+    "typeahead": {
+      "add": "Add {noun}",
+      "clear": "Clear selection",
+      "createFromQuery": "Add “{query}” as {noun}",
+      "noMatches": "No matches"
+    },
+    "dishCard": {
+      "noImage": "No picture yet",
+      "rating": "Rating: {n} of 5",
+      "kids1": "Children don't like it",
+      "kids2": "Children: so-so",
+      "kids3": "Children like it",
+      "ratingShort": "{n}/5"
+    }
+  }
+}

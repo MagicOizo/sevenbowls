@@ -55,6 +55,24 @@ npm run dev:down -- --wipe   # also delete the data volume (fresh start)
 Teardown removes only what `dev:up` created, and stops only dev servers running inside this
 repository.
 
+## Design system
+
+The tokens, fonts and base components live in `apps/web/src/design-system/` (prefix `Hs`, CSS
+variables `--hs-…`). Their living reference is the style guide at
+**http://localhost:5173/styleguide** — development builds only; a production build leaves the
+page out. It switches between the three colour themes a family can choose from; light and dark
+follow the operating system.
+
+- **Colours** come from `tokens.css` only, never as literal values in a component. A theme sets
+  every colour token in both modes.
+- **Contrast:** every text and control pair is listed in `contrast.ts` and checked against
+  `tokens.css` by `contrast.test.ts`; `CONTRAST.md` writes the numbers out. A new pair goes into
+  both.
+- **Status never by colour alone:** a ticked item, a rating or a badge also says what it means in
+  words (on screen or for screen readers).
+- **Accessibility:** every UI slice runs `axe-core` (see `StyleGuideView.a11y.test.ts`); jsdom
+  cannot judge colours, which is what the contrast test is for.
+
 ## Quality checks
 
 ```bash

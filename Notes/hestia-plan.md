@@ -299,9 +299,19 @@ das Fehlende auf die Einkaufsliste setzen.
 
 **Neu für hestia:**
 
-- **Look: warm, küchennah** — Erdtöne (Terrakotta, Olive, Creme), Bilder der Gerichte groß und als
-  Karten. Eigenes Logo und eigene, frei lizenzierte Schriften. Die Palette wird in Slice 1 in zwei
-  bis drei Varianten entworfen und vom Autor ausgewählt.
+- **Look: warm, küchennah** — Erdtöne, Bilder der Gerichte groß und als Karten. Festgelegt in
+  Slice 1 (2026-12-17) aus einer Vergleichsseite mit Varianten:
+  - **Themes je Familie:** drei Farb-Themes — `paprika` (Paprika & Salbei, **Standard**),
+    `terrakotta` (Terrakotta & Creme), `olive` (Olivgarten) —, jedes mit Hell- und Dunkel-Satz.
+    Namen in `@hestia/shared` (`FAMILY_THEMES`), Werte in `apps/web/src/design-system/tokens.css`,
+    gesetzt als `data-theme` auf `<html>`. Die Auswahl speichern die Familien-Einstellungen (Paket
+    Familien & Anmeldung, Slice 9); bis dahin, unter `/admin/` und vor der Anmeldung gilt der Standard.
+  - **Schriften:** Lora (Überschriften, Wortmarke) und Nunito Sans (Text), OFL, über Fontsource
+    selbst ausgeliefert.
+  - **Logo:** eine Schale mit zwei Blättern (Essen, gesund, abwechslungsreich — die Flamme der
+    Namensgeberin trat dahinter zurück). Eigene, feste Farben in jedem Theme; nur Hell/Dunkel wechselt.
+  - Komponenten mit Präfix `Hs`, Tokens `--hs-…`; die Anlegen-Zeile der Typeahead steht **hinter**
+    den Treffern (Enter auf „Zwie“ nimmt „Zwiebeln“, legt nicht „Zwie“ an — Abweichung von eunomia).
 - **Mobile first:** eingekauft wird mit dem Handy. Auf dem Handy eine untere Navigationsleiste, auf
   breiten Bildschirmen eine Seitenleiste. Große Trefferflächen in der Einkaufsliste.
 - **Hauptnavigation** (wird in Slice 6 fixiert und wächst danach nur noch): Wochenplan (Start),
@@ -452,7 +462,7 @@ Familien-App enthält keinen Admin-Code (Build-Prüfung).
 - **Slice 8 — Anmeldung per Mail-Code (nur Familien):** `/f/<kennung>/login`, Code + Link, Einladung
   annehmen, danach Angebot eines Passkeys.
 - **Slice 9 — Mitglieder verwalten:** Familien-Admin lädt ein, vergibt Rollen, deaktiviert, entfernt;
-  Profilseite (Name, Sprache).
+  Profilseite (Name, Sprache); Theme der Familie wählen (§2.9).
 - **Slice 10 — Selbstregistrierung:** abschaltbar, Bestätigung per Code, Rate-Limits.
 
 ## Paket Gerichte (→ 0.3.0)

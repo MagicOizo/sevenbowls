@@ -1,0 +1,94 @@
+*,
+::after,
+::before {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+}
+
+body {
+  min-height: 100vh;
+  font-family: var(--hs-font-body);
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--hs-color-text);
+  background-color: var(--hs-color-bg);
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--hs-font-heading);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+a {
+  color: var(--hs-color-primary-text);
+}
+
+/*
+ * Every interactive element gets a visible focus ring with ≥3:1 contrast in
+ * every theme and mode (tokens.css, CONTRAST.md). :focus-visible keeps it off
+ * mouse clicks.
+ */
+:focus-visible {
+  outline: var(--hs-focus-ring-width) solid var(--hs-color-focus-ring);
+  outline-offset: var(--hs-focus-ring-offset);
+}
+
+/*
+ * Scroll containers clip what their children paint outside the padding box,
+ * so a focused element flush with the edge loses part of its ring (eunomia's
+ * lesson). This keeps the content where it was and only widens the painted
+ * box — apply it to every element that scrolls.
+ */
+.hs-scroll-focus-safe {
+  padding: var(--hs-focus-ring-space);
+  margin: calc(-1 * var(--hs-focus-ring-space));
+}
+
+/*
+ * Text for screen readers only: where an icon or a colour carries a meaning,
+ * the same sentence has to be readable without it (WCAG 1.4.1). Not
+ * `display: none`, which would remove it from the accessibility tree.
+ */
+.hs-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+/* The form a dialog shows: fields in one column, the complaint under them. */
+.hs-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.hs-form__error {
+  margin: 0;
+  color: var(--hs-color-error-fg);
+  font-size: 0.9rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

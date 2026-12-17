@@ -1,4 +1,7 @@
 /// <reference types="vitest/config" />
+import { fileURLToPath } from 'node:url';
+
+import VueI18nPlugin from '@intlify/unplugin-vue-i18n/vite';
 import vue from '@vitejs/plugin-vue';
 import { defineConfig } from 'vite';
 
@@ -16,7 +19,14 @@ const API_TARGET = 'http://localhost:3000';
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [vue()],
+  plugins: [
+    vue(),
+    // Compiles the message catalogues at build time, so the bundle ships
+    // without vue-i18n's message compiler and the CSP needs no 'unsafe-eval'.
+    VueI18nPlugin({
+      include: [fileURLToPath(new URL('./src/locales/*.json', import.meta.url))],
+    }),
+  ],
   server: {
     // Vite answers only localhost and IP addresses by default. DEV_HOSTS
     // (comma-separated, e.g. a name in the hosts file) adds more — set by
@@ -33,6 +43,7 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    setupFiles: ['src/test/setup.ts'],
     // Measured, not gated: the number is printed so a fall is visible, and a
     // threshold follows once it has stood for a while (as in eunomia).
     coverage: {

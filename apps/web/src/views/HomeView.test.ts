@@ -16,7 +16,7 @@ describe('HomeView', () => {
       ),
     );
 
-    const wrapper = mount(HomeView);
+    const wrapper = mount(HomeView, { global: { stubs: { RouterLink: true } } });
     await flushPromises();
 
     expect(wrapper.find('h1').text()).toBe('Hestia');
@@ -31,7 +31,7 @@ describe('HomeView', () => {
       }),
     );
 
-    const wrapper = mount(HomeView);
+    const wrapper = mount(HomeView, { global: { stubs: { RouterLink: true } } });
     await flushPromises();
 
     expect(wrapper.get('[data-testid="version"]').text()).toContain('unbekannt');

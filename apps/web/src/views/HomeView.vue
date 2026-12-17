@@ -1,15 +1,16 @@
 <script setup lang="ts">
-import { PRODUCT_NAME } from '@hestia/shared';
 import { onMounted, ref } from 'vue';
 
+import HsLogo from '../design-system/components/HsLogo.vue';
 import { fetchAppInfo, type AppInfo } from '../lib/app-info';
 
 /*
- * Placeholder start page for the project skeleton (Slice 0): it proves that
- * the SPA, the shared package and the API reach each other. Design (Slice 1)
- * and the UI text catalogues (Slice 4) replace it.
+ * Placeholder start page: it proves that the SPA, the shared package and the
+ * API reach each other, now in the design of Slice 1. The SPA shell and the
+ * UI text catalogues (Slice 4) replace it.
  */
 const info = ref<AppInfo | null>(null);
+const isDev = import.meta.env.DEV;
 
 onMounted(async () => {
   info.value = await fetchAppInfo();
@@ -18,17 +19,31 @@ onMounted(async () => {
 
 <template>
   <main class="home">
-    <h1>{{ PRODUCT_NAME }}</h1>
+    <h1><HsLogo :size="72" wordmark /></h1>
     <p v-if="info" data-testid="version">Version {{ info.version }} ({{ info.environment }})</p>
     <p v-else data-testid="version">Version unbekannt – API nicht erreichbar</p>
+    <RouterLink v-if="isDev" to="/styleguide">Style-Guide</RouterLink>
   </main>
 </template>
 
 <style scoped>
 .home {
-  font-family: system-ui, sans-serif;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
   max-width: 40rem;
-  margin: 4rem auto;
-  padding: 0 1rem;
+  margin: 0 auto;
+  padding: 5rem 1rem;
+  text-align: center;
+}
+
+.home h1 {
+  margin: 0;
+}
+
+.home p {
+  margin: 0;
+  color: var(--hs-color-text-muted);
 }
 </style>

@@ -1,0 +1,22 @@
+{
+  "common": {
+    "close": "Schließen",
+    "entry": "Eintrag"
+  },
+  "components": {
+    "typeahead": {
+      "add": "{noun} anlegen",
+      "clear": "Auswahl leeren",
+      "createFromQuery": "„{query}“ als {noun} anlegen",
+      "noMatches": "Keine Treffer"
+    },
+    "dishCard": {
+      "noImage": "Noch kein Bild",
+      "rating": "Bewertung: {n} von 5",
+      "kids1": "Kinder mögen es nicht",
+      "kids2": "Kinder: geht so",
+      "kids3": "Kinder mögen es",
+      "ratingShort": "{n}/5"
+    }
+  }
+}

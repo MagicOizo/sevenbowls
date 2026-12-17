@@ -10,7 +10,7 @@ Eintrag im Plan oder im Changelog. Was Bestand hat, steht in [issues.md](issues.
 ## Paket Fundament (→ 0.1.0)
 
 - [x] Slice 0 — Projekt-Grundgerüst (`0.1.0-slice.1`)
-- [ ] Slice 1 — Design-Konzept & Design-System
+- [x] Slice 1 — Design-Konzept & Design-System (`0.1.0-slice.2`)
   - [x] GitHub-Actions von Node 20 auf aktuelle Hauptversionen heben (checkout, setup-node, docker/*)
 - [ ] Slice 2 — Datenbank, RLS & Migrationen
 - [ ] Slice 3 — Rechte-Grundgerüst & Sitzungen
