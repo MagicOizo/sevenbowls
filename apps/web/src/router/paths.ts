@@ -19,3 +19,10 @@ export function areaPath(area: Area): string {
 
 /** The first page after `/` — the week plan is the start (§2.9). */
 export const START_PATH = areaPath('plan');
+
+/**
+ * The public legal pages (Notes/sevenbowls-plan.md §2.5.2): fixed German paths,
+ * as German law asks for them, in either language of the app. Reachable
+ * without sign-in, and answered from the app shell by the service worker.
+ */
+export const LEGAL_PATHS = { imprint: '/impressum', privacy: '/datenschutz' } as const;

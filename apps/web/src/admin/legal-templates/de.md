@@ -1,0 +1,47 @@
+> **Vorlage von Sevenbowls – unverbindlich, keine Rechtsberatung.** Sie beschreibt, was Sevenbowls
+> selbst verarbeitet. Prüfe sie für deine Instanz, ergänze alles in [eckigen Klammern] und lösche
+> diesen Hinweis.
+
+## Verantwortlich
+
+[Name, Anschrift, E-Mail-Adresse der verantwortlichen Person oder Stelle]
+
+## Wo die Daten liegen
+
+Diese Instanz von Sevenbowls läuft auf [Server, Anbieter, Standort]. [Mit dem Anbieter besteht ein
+Vertrag zur Auftragsverarbeitung nach Art. 28 DSGVO.] Inhalte von Dritten (Schriften, Skripte,
+Statistik-Dienste) werden nicht geladen; alles kommt von diesem Server.
+
+## Welche Daten verarbeitet werden
+
+**Konto:** E-Mail-Adresse, Anzeigename, Rolle und Sprache der Mitglieder einer Familie – um die
+Anmeldung und die Zusammenarbeit in der Familie zu ermöglichen (Art. 6 Abs. 1 lit. b DSGVO).
+
+**Inhalte der Familie:** Gerichte, Wochenpläne und Einkaufslisten, die ihr selbst eingebt. Sie sind
+nur für die Mitglieder eurer Familie sichtbar; die Datenbank trennt die Familien voneinander, und
+die Server-Verwaltung der App zeigt keine Inhalte einer Familie.
+
+**Anmeldung:** Für Passkeys speichert der Server nur den öffentlichen Schlüssel. Anmelde-Codes per
+Mail werden nur als Hash gespeichert und verfallen nach wenigen Minuten.
+
+**Cookies und Speicher im Browser:** nur, was technisch nötig ist (§ 25 Abs. 2 Nr. 2 TDDDG): ein
+Cookie für die angemeldete Sitzung, die gewählte Sprache und – wenn du die App installierst – die
+Dateien der App für den Betrieb ohne Netz. Es gibt kein Tracking, keine Analyse und keine Werbung.
+
+**E-Mails:** Einladungen und Anmelde-Codes werden über den Mailserver von [Anbieter] verschickt.
+
+**Server-Protokolle:** Beim Aufruf werden IP-Adresse, Zeitpunkt und aufgerufene Adresse
+protokolliert, um Missbrauch zu erkennen und abzuwehren (Art. 6 Abs. 1 lit. f DSGVO). Die
+Protokolle werden nach [Anzahl] Tagen gelöscht.
+
+## Wie lange die Daten bleiben
+
+Konto und Inhalte bleiben, bis sie gelöscht werden: von euch selbst oder auf Anfrage an die oben
+genannte Stelle. [Datensicherungen werden nach [Anzahl] Tagen überschrieben.]
+
+## Deine Rechte
+
+Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung,
+Datenübertragbarkeit und Widerspruch (Art. 15–21 DSGVO). Wende dich dafür an die oben genannte
+Stelle. Du kannst dich außerdem bei einer Datenschutz-Aufsichtsbehörde beschweren, etwa bei
+[zuständige Behörde].

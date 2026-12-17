@@ -6,6 +6,21 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.2.0-slice.3 — 2026-12-17
+
+An instance can carry an imprint and a privacy policy, as German law asks of a public one.
+
+- **Kept on the settings page**, per language: Markdown, or a link to a page of your own. A
+  preview shows the text as visitors will see it.
+- **Public without sign-in** at `/impressum` and `/datenschutz`, linked from the footer of every
+  page — only when set, so a home-lab instance shows no empty links. A missing language falls back
+  to the other; a page kept elsewhere is linked there directly.
+- **Privacy policy template** (German and English) listing what Sevenbowls processes. It is not
+  binding and not legal advice; fill in the placeholders.
+- **The admin area points out** which of the two pages is still missing.
+- Markdown is shown without raw HTML and images, with links only to http(s), mail and this site;
+  the Content-Security-Policy is unchanged.
+
 ## 0.2.0-slice.2 — 2026-12-17
 
 The instance can send mail: the server admin sets up an SMTP account on the new settings page and

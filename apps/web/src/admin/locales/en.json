@@ -83,6 +83,26 @@
         "rate_limited": "Too many requests – try again in a moment.",
         "other": "That did not work. Please try again."
       }
+    },
+    "legal": {
+      "title": "Imprint and privacy policy",
+      "intro": "An instance reachable from the internet needs both. Per language, a link to a page of your own or a text in Markdown; a missing language falls back to the other. While a page is empty, its link does not appear.",
+      "language": "Language to edit",
+      "imprint": "Imprint",
+      "privacy": "Privacy policy",
+      "url": "Link to a page of your own",
+      "urlHint": "When set, the link leads there and the text below does not apply.",
+      "text": "Text (Markdown)",
+      "textHint": "Headings with #, lists with -, links as [text](https://…). HTML and images are not shown.",
+      "template": "Insert template",
+      "templateHint": "The template is not binding and not legal advice. It can only be inserted into an empty field.",
+      "preview": "Show preview",
+      "previewHide": "Hide preview",
+      "previewTitle": "Preview",
+      "save": "Save imprint and privacy policy",
+      "missing": "Missing: {pages}. An instance reachable from the internet must have it.",
+      "missingLink": "To the settings",
+      "footer": "Legal"
     }
   }
 }

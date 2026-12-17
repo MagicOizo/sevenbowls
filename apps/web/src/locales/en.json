@@ -23,7 +23,10 @@
     "version": "Version {version}",
     "versionUnknown": "Version unknown",
     "language": "Language",
-    "styleguide": "Style guide"
+    "styleguide": "Style guide",
+    "legal": "Legal",
+    "imprint": "Imprint",
+    "privacy": "Privacy"
   },
   "locales": {
     "de": "Deutsch",
@@ -71,5 +74,14 @@
       "kids3": "Children like it",
       "ratingShort": "{n}/5"
     }
+  },
+  "legal": {
+    "imprint": "Imprint",
+    "privacy": "Privacy policy",
+    "loading": "Loading …",
+    "missingImprint": "This instance has no imprint.",
+    "missingPrivacy": "This instance has no privacy policy.",
+    "external": "This page is kept by the operator of the instance:",
+    "back": "To Sevenbowls"
   }
 }

@@ -148,7 +148,7 @@ describe('MailSection', () => {
       props: {
         snapshot: snapshot({
           mailProblem: 'host',
-          hints: { mailFromDiffersFromUser: false, publicUrlMissing: true },
+          hints: { mailFromDiffersFromUser: false, publicUrlMissing: true, legalMissing: [] },
         }),
       },
     });

@@ -1,0 +1,45 @@
+> **Template from Sevenbowls – not binding, not legal advice.** It describes what Sevenbowls itself
+> processes. Check it for your instance, fill in everything in [square brackets] and delete this
+> note.
+
+## Controller
+
+[Name, address and e-mail address of the person or organisation responsible]
+
+## Where the data is kept
+
+This Sevenbowls instance runs on [server, provider, location]. [A data processing agreement under
+Art. 28 GDPR is in place with the provider.] No third-party content (fonts, scripts, analytics) is
+loaded; everything comes from this server.
+
+## What data is processed
+
+**Account:** e-mail address, display name, role and language of a family's members – to make
+signing in and working together as a family possible (Art. 6(1)(b) GDPR).
+
+**The family's content:** dishes, week plans and shopping lists you enter yourselves. Only the
+members of your family can see them; the database keeps families apart, and the app's server
+administration shows no family's content.
+
+**Signing in:** for passkeys the server stores only the public key. Sign-in codes sent by mail are
+stored only as a hash and expire after a few minutes.
+
+**Cookies and browser storage:** only what is technically necessary: a cookie for the signed-in
+session, the chosen language and – if you install the app – the app's files for working offline.
+There is no tracking, no analytics and no advertising.
+
+**E-mail:** invitations and sign-in codes are sent through the mail server of [provider].
+
+**Server logs:** each request logs the IP address, the time and the address requested, to detect
+and fend off abuse (Art. 6(1)(f) GDPR). The logs are deleted after [number] days.
+
+## How long data is kept
+
+Accounts and content stay until they are deleted: by you, or on request to the controller named
+above. [Backups are overwritten after [number] days.]
+
+## Your rights
+
+You have the right of access, rectification, erasure, restriction of processing, data portability
+and objection (Art. 15–21 GDPR). Contact the controller named above. You can also lodge a complaint
+with a data protection supervisory authority, e.g. [competent authority].

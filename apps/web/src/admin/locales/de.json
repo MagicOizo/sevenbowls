@@ -83,6 +83,26 @@
         "rate_limited": "Zu viele Anfragen – versuch es gleich noch einmal.",
         "other": "Das hat nicht geklappt. Versuch es noch einmal."
       }
+    },
+    "legal": {
+      "title": "Impressum und Datenschutz",
+      "intro": "Eine öffentlich erreichbare Instanz braucht beides. Je Sprache ein Link auf eine eigene Seite oder ein Text in Markdown; fehlt eine Sprache, gilt die andere. Solange eine Seite leer ist, erscheint ihr Link nicht.",
+      "language": "Sprache bearbeiten",
+      "imprint": "Impressum",
+      "privacy": "Datenschutzerklärung",
+      "url": "Link auf eine eigene Seite",
+      "urlHint": "Wenn gesetzt, führt der Link dorthin und der Text unten gilt nicht.",
+      "text": "Text (Markdown)",
+      "textHint": "Überschriften mit #, Listen mit -, Links als [Text](https://…). HTML und Bilder werden nicht angezeigt.",
+      "template": "Vorlage einfügen",
+      "templateHint": "Die Vorlage ist unverbindlich und keine Rechtsberatung. Sie lässt sich nur in ein leeres Feld einfügen.",
+      "preview": "Vorschau zeigen",
+      "previewHide": "Vorschau ausblenden",
+      "previewTitle": "Vorschau",
+      "save": "Impressum und Datenschutz speichern",
+      "missing": "Es fehlt: {pages}. Für eine Instanz, die aus dem Internet erreichbar ist, ist das Pflicht.",
+      "missingLink": "Zu den Einstellungen",
+      "footer": "Rechtliches"
     }
   }
 }

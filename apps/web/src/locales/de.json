@@ -23,7 +23,10 @@
     "version": "Version {version}",
     "versionUnknown": "Version unbekannt",
     "language": "Sprache",
-    "styleguide": "Style-Guide"
+    "styleguide": "Style-Guide",
+    "legal": "Rechtliches",
+    "imprint": "Impressum",
+    "privacy": "Datenschutz"
   },
   "locales": {
     "de": "Deutsch",
@@ -71,5 +74,14 @@
       "kids3": "Kinder mögen es",
       "ratingShort": "{n}/5"
     }
+  },
+  "legal": {
+    "imprint": "Impressum",
+    "privacy": "Datenschutzerklärung",
+    "loading": "Wird geladen …",
+    "missingImprint": "Für diese Instanz ist kein Impressum hinterlegt.",
+    "missingPrivacy": "Für diese Instanz ist keine Datenschutzerklärung hinterlegt.",
+    "external": "Diese Seite liegt beim Betreiber der Instanz:",
+    "back": "Zu Sevenbowls"
   }
 }

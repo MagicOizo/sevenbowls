@@ -30,6 +30,8 @@ const ADMIN_WITHOUT_PERMISSION: Record<string, string> = {
 
 /** Family routes reachable without signing in, each with why. */
 const FAMILY_ANONYMOUS: Record<string, string> = {
+  'GET /api/v1/legal':
+    'imprint and privacy policy must be reachable without sign-in (plan §2.5.2); reads only those rows',
   'POST /api/v1/auth/refresh': 'authenticated by the refresh cookie; there is no access token yet',
   'POST /api/v1/auth/logout':
     'must work with an expired access token; only revokes the presented cookie',

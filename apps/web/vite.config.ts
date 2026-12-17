@@ -6,7 +6,7 @@ import vue from '@vitejs/plugin-vue';
 import { defineConfig, type Plugin, type PluginOption, type UserConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
-import { AREAS } from './src/router/paths.ts';
+import { AREAS, LEGAL_PATHS } from './src/router/paths.ts';
 
 /** The extra host names from DEV_HOSTS, or undefined for Vite's default. */
 function devHosts(): string[] | undefined {
@@ -130,7 +130,11 @@ function pwa(): PluginOption[] {
         'assets/*-latin-ext-wght-*.woff2',
       ],
       navigateFallback: 'index.html',
-      navigateFallbackAllowlist: [/^\/$/, ...AREAS.map((area) => new RegExp(`^/${area}(/|$)`))],
+      navigateFallbackAllowlist: [
+        /^\/$/,
+        ...AREAS.map((area) => new RegExp(`^/${area}(/|$)`)),
+        ...Object.values(LEGAL_PATHS).map((path) => new RegExp(`^${path}$`)),
+      ],
       cleanupOutdatedCaches: true,
     },
   });

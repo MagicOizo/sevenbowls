@@ -158,6 +158,21 @@ later, sign-in codes. Passkeys work without mail. The rules:
 The log carries `MAIL_SENT` / `MAIL_SEND_FAILED` with user IDs and error codes, never addresses;
 the settings page shows the server's full answer to the last mail.
 
+### Imprint and privacy policy
+
+An instance reachable from the internet needs an imprint and a privacy policy. Keep both at
+`/admin/settings`, per language, either as Markdown or as a link to a page of your own (a link wins).
+Anyone can read them without signing in at `/impressum` and `/datenschutz`; the footer of every
+page links them, and a missing language falls back to the other. A page left empty has no link —
+right for a home-lab instance — and the admin area points out what is missing.
+
+The privacy policy can start from a template that lists what Sevenbowls itself processes (only
+technically necessary cookies, no tracking, fonts from your own server, mail through your SMTP
+server, server logs with IP addresses, passkeys, family data). It is not binding and not legal
+advice: fill in the controller, the hosting and the retention periods, and check it for your
+instance. Markdown is shown without raw HTML and without images; links go only to http(s), mail
+addresses and this site.
+
 ## Development
 
 See [DEV.md](DEV.md). Contributions start as an issue, see [CONTRIBUTING.md](CONTRIBUTING.md).

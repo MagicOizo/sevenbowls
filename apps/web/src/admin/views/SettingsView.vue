@@ -6,6 +6,7 @@ import { useI18n } from 'vue-i18n';
 import SbButton from '../../design-system/components/SbButton.vue';
 import { adminApi } from '../api';
 import { adminPageName } from '../router';
+import LegalSection from '../settings/LegalSection.vue';
 import MailSection from '../settings/MailSection.vue';
 import { errorText } from '../settings/error-text';
 
@@ -35,7 +36,10 @@ onMounted(load);
       <SbButton variant="secondary" @click="load">{{ t('admin.settings.retry') }}</SbButton>
     </div>
     <p v-else-if="snapshot === null" role="status">{{ t('admin.session.loading') }}</p>
-    <MailSection v-else :snapshot="snapshot" @saved="snapshot = $event" />
+    <template v-else>
+      <MailSection :snapshot="snapshot" @saved="snapshot = $event" />
+      <LegalSection :snapshot="snapshot" @saved="snapshot = $event" />
+    </template>
   </section>
 </template>
 
@@ -43,7 +47,7 @@ onMounted(load);
 .sb-settings {
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
+  gap: 2.5rem;
   max-width: 40rem;
 }
 

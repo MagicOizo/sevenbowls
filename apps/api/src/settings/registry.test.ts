@@ -127,3 +127,45 @@ describe('validateIncoming', () => {
     }
   });
 });
+
+describe('validateIncoming: legal pages', () => {
+  test('Markdown keeps its lines, normalises CRLF and drops trailing space', () => {
+    assert.deepEqual(validateIncoming('legal.imprintDeText', '# Impressum\r\n\n\tName  \n\n'), [
+      'legal.imprintDeText',
+      '# Impressum\n\n\tName',
+    ]);
+    assert.deepEqual(validateIncoming('legal.imprintDeText', ' \n '), [
+      'legal.imprintDeText',
+      null,
+    ]);
+  });
+
+  test('Markdown refuses other control characters and overlong text', () => {
+    assert.equal(
+      codeOf(() => validateIncoming('legal.privacyEnText', 'a\u0000b')),
+      ERROR_CODES.SETTING_INVALID,
+    );
+    assert.equal(
+      codeOf(() => validateIncoming('legal.privacyEnText', 'x'.repeat(40_001))),
+      ERROR_CODES.SETTING_INVALID,
+    );
+    assert.deepEqual(
+      validateIncoming('legal.privacyEnText', 'ü'.repeat(40_000))[0],
+      'legal.privacyEnText',
+    );
+  });
+
+  test('a link must be an absolute http(s) URL', () => {
+    assert.deepEqual(validateIncoming('legal.imprintEnUrl', 'https://example.com/imprint'), [
+      'legal.imprintEnUrl',
+      'https://example.com/imprint',
+    ]);
+    for (const bad of ['javascript:alert(1)', '/impressum', 'example.com', 'ftp://example.com']) {
+      assert.equal(
+        codeOf(() => validateIncoming('legal.imprintEnUrl', bad)),
+        ERROR_CODES.SETTING_INVALID,
+        bad,
+      );
+    }
+  });
+});

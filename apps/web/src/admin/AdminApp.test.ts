@@ -63,7 +63,7 @@ describe('AdminApp', () => {
                   result: 'error',
                   response: '535 5.7.8 Authentication failed',
                 },
-                hints: { mailFromDiffersFromUser: true, publicUrlMissing: true },
+                hints: { mailFromDiffersFromUser: true, publicUrlMissing: true, legalMissing: [] },
               }),
             )
           : undefined,

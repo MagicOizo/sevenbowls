@@ -45,11 +45,38 @@ type SettingDefinition = BaseDefinition &
     | { type: 'enum'; fallback: string; values: readonly string[] }
     /** Stored encrypted; never leaves the API. */
     | { type: 'secret'; fallback: null }
+    /** Several lines of Markdown (the legal pages); line breaks and tabs allowed. */
+    | { type: 'markdown'; fallback: null; maxLength: number }
   );
 
 /** Deliberately simple: one `@`, something on both sides, no spaces. */
 const EMAIL = /^[^@\s]+@[^@\s]+$/;
 const isEmail = (value: string): boolean => EMAIL.test(value) && value.length <= 254;
+
+/** An absolute http(s) URL — a link to a page of the operator's own. */
+function isHttpUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return (url.protocol === 'https:' || url.protocol === 'http:') && url.hostname !== '';
+  } catch {
+    return false;
+  }
+}
+
+/** A legal page as a link: an http(s) URL. */
+const LEGAL_URL = {
+  type: 'string',
+  fallback: null,
+  maxLength: 500,
+  check: { ok: isHttpUrl, expected: 'an absolute http(s) URL, e.g. https://example.com/imprint' },
+} as const;
+
+/**
+ * A legal page as Markdown. 40 000 characters hold a long privacy policy
+ * several times over; the settings route takes a larger body for it
+ * (app.ts, SETTINGS_BODY_LIMIT).
+ */
+const LEGAL_TEXT = { type: 'markdown', fallback: null, maxLength: 40_000 } as const;
 
 /** A host name or an IP address, no scheme, no port. */
 const HOST = /^[A-Za-z0-9.:[\]-]+$/;
@@ -86,6 +113,19 @@ export const SETTINGS = {
   'mail.lastSendResult': { type: 'string', fallback: null, maxLength: 10, readonly: true },
   /** The server's answer or error, untranslated. */
   'mail.lastSendResponse': { type: 'string', fallback: null, maxLength: 1000, readonly: true },
+  /*
+   * Imprint and privacy policy (§2.5.2), per page and language: a link, or
+   * Markdown shown at /impressum and /datenschutz. A link wins over a text.
+   * Shown to anyone without sign-in (GET /api/v1/legal, legal/routes.ts).
+   */
+  'legal.imprintDeUrl': LEGAL_URL,
+  'legal.imprintDeText': LEGAL_TEXT,
+  'legal.imprintEnUrl': LEGAL_URL,
+  'legal.imprintEnText': LEGAL_TEXT,
+  'legal.privacyDeUrl': LEGAL_URL,
+  'legal.privacyDeText': LEGAL_TEXT,
+  'legal.privacyEnUrl': LEGAL_URL,
+  'legal.privacyEnText': LEGAL_TEXT,
 } as const satisfies Record<SettingKey, SettingDefinition>;
 
 /** The value a `type` resolves to. */
@@ -155,6 +195,11 @@ function hasControlCharacter(value: string): boolean {
   return /\p{Cc}/u.test(value);
 }
 
+/** The same for Markdown, which needs line breaks and tabs and nothing else of the kind. */
+function hasControlCharacterBesidesLines(value: string): boolean {
+  return /[^\P{Cc}\n\t]/u.test(value);
+}
+
 function invalidValue(key: string, expected: string): ApiError {
   return new ApiError(400, ERROR_CODES.SETTING_INVALID, `Setting ${key} must be ${expected}`, {
     key,
@@ -210,6 +255,18 @@ export function validateIncoming(key: string, value: unknown): [SettingKey, Sett
       // Untrimmed: a password may begin or end with a space. Only an empty
       // one clears, so a form that sends every field cannot blank it.
       return [key, value === '' ? null : value];
+    case 'markdown': {
+      if (typeof value !== 'string') throw invalidValue(key, 'a string');
+      // One kind of line break, so the length counts what is stored.
+      const normalized = value.replace(/\r\n?/g, '\n');
+      if (hasControlCharacterBesidesLines(normalized)) {
+        throw invalidValue(key, 'free of control characters other than line breaks and tabs');
+      }
+      if (normalized.length > def.maxLength) {
+        throw invalidValue(key, `at most ${def.maxLength} characters long`);
+      }
+      return [key, normalized.trim() === '' ? null : normalized.trimEnd()];
+    }
     case 'string': {
       if (typeof value !== 'string') throw invalidValue(key, 'a string');
       if (hasControlCharacter(value)) throw invalidValue(key, 'free of control characters');

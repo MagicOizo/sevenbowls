@@ -39,6 +39,20 @@ const CSP_DIRECTIVES = {
   // send this origin's own assets to an https port where nothing answers.
 };
 
+/** The system settings route, which takes a larger body than the rest. */
+const SETTINGS_PATH = '/admin/api/v1/settings';
+
+/**
+ * Four legal texts of 40 000 characters each (settings/registry.ts), with
+ * room for multi-byte letters and JSON escapes.
+ */
+export const SETTINGS_BODY_LIMIT = '512kb';
+
+/** Whether a path is the settings route or below it; Express matches without case. */
+function isSettingsPath(path: string): boolean {
+  return path.toLowerCase().startsWith(SETTINGS_PATH);
+}
+
 /**
  * Path prefixes whose unknown paths end in the JSON 404: the APIs', and the
  * admin area's while its page is not built.
@@ -141,8 +155,14 @@ export function createApp(options: AppOptions = {}): Express {
     }),
   );
   // Written out rather than left to the default, so a major upgrade cannot move
-  // the limit without anyone noticing.
-  app.use(express.json({ limit: '100kb' }));
+  // the limit without anyone noticing. The settings route takes more (the
+  // legal pages' Markdown); its parser is mounted behind the admin gate below,
+  // so an address the gate turns away cannot send a large body at all.
+  const json = express.json({ limit: '100kb' });
+  app.use((req, res, next) => {
+    if (isSettingsPath(req.path)) next();
+    else json(req, res, next);
+  });
 
   const { api } = options;
   if (api) {
@@ -156,6 +176,7 @@ export function createApp(options: AppOptions = {}): Express {
     // First under /admin/, even before maintenance: a blocked address learns
     // nothing, not even that a restore is running.
     app.use('/admin', createAdminGate(api.config.admin));
+    app.use(SETTINGS_PATH, express.json({ limit: SETTINGS_BODY_LIMIT }));
   }
 
   // Before every route, so nothing reaches the database while a restore runs.

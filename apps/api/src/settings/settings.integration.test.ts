@@ -105,7 +105,11 @@ describe('system settings', () => {
     assert.equal(body.secrets['mail.password'], 'unset');
     assert.equal(body.mailProblem, 'disabled');
     assert.deepEqual(body.mailStatus, { at: null, purpose: null, result: null, response: null });
-    assert.deepEqual(body.hints, { mailFromDiffersFromUser: false, publicUrlMissing: false });
+    assert.deepEqual(body.hints, {
+      mailFromDiffersFromUser: false,
+      publicUrlMissing: false,
+      legalMissing: ['imprint', 'privacy'],
+    });
     assert.equal(response.headers['cache-control'], 'no-store');
   });
 

@@ -1,6 +1,6 @@
 {
   "name": "@sevenbowls/api",
-  "version": "0.2.0-slice.2",
+  "version": "0.2.0-slice.3",
   "private": true,
   "description": "Sevenbowls backend API.",
   "type": "module",

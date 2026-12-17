@@ -1,6 +1,6 @@
 {
   "name": "@sevenbowls/web",
-  "version": "0.2.0-slice.2",
+  "version": "0.2.0-slice.3",
   "private": true,
   "description": "Sevenbowls frontend SPA.",
   "type": "module",
@@ -21,6 +21,7 @@
     "@fortawesome/free-solid-svg-icons": "^7.3.1",
     "@fortawesome/vue-fontawesome": "^3.3.3",
     "@sevenbowls/shared": "*",
+    "markdown-it": "^15.1.0",
     "pinia": "^4.1.1",
     "vue": "^3.5.47",
     "vue-i18n": "^11.5.2",

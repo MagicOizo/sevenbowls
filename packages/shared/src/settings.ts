@@ -1,3 +1,5 @@
+import { LOCALES, type Locale } from './locales.js';
+
 /**
  * The system settings of an instance (Notes/sevenbowls-plan.md §2.5, Slice 5):
  * what the server admin sets on the settings page. The API owns what a setting
@@ -19,6 +21,14 @@ export const SETTING_KEYS = [
   'mail.lastSendPurpose',
   'mail.lastSendResult',
   'mail.lastSendResponse',
+  'legal.imprintDeUrl',
+  'legal.imprintDeText',
+  'legal.imprintEnUrl',
+  'legal.imprintEnText',
+  'legal.privacyDeUrl',
+  'legal.privacyDeText',
+  'legal.privacyEnUrl',
+  'legal.privacyEnText',
 ] as const;
 
 export type SettingKey = (typeof SETTING_KEYS)[number];
@@ -90,6 +100,8 @@ export interface SettingsSnapshot {
     mailFromDiffersFromUser: boolean;
     /** PUBLIC_URL is unset, so mails can carry no link. */
     publicUrlMissing: boolean;
+    /** The legal pages that have no content in any language (§2.5.2). */
+    legalMissing: LegalPage[];
   };
 }
 
@@ -98,4 +110,51 @@ export interface MailTestAnswer {
   /** The address the test went to: the signed-in admin's own. */
   recipient: string;
   status: MailSendStatus;
+}
+
+/**
+ * The two legal pages of a public instance (Notes/sevenbowls-plan.md §2.5.2):
+ * the imprint (§ 5 DDG) and the privacy policy (Art. 13 GDPR). The server
+ * admin keeps each per language, as Markdown or as a link to a page of their
+ * own; empty means the page and its link do not exist.
+ */
+export const LEGAL_PAGES = ['imprint', 'privacy'] as const;
+
+export type LegalPage = (typeof LEGAL_PAGES)[number];
+
+/** A legal page in one language: a link elsewhere, or Markdown shown here. */
+export type LegalContent = { kind: 'url'; url: string } | { kind: 'text'; text: string };
+
+/** The answer of `GET /api/v1/legal`: only what is set. */
+export type LegalAnswer = Record<LegalPage, Partial<Record<Locale, LegalContent>>>;
+
+/** The setting key of one page, language and field, e.g. `legal.privacyEnText`. */
+export function legalSettingKey(
+  page: LegalPage,
+  locale: Locale,
+  field: 'Url' | 'Text',
+): SettingKey {
+  const language = locale === 'de' ? 'De' : 'En';
+  // The eight combinations are exactly the eight legal keys above (settings.test.ts).
+  return `legal.${page}${language}${field}` as SettingKey;
+}
+
+/** What a legal page shows, with the language it is written in. */
+export type PickedLegal = LegalContent & { locale: Locale };
+
+/**
+ * The content to show for a language: its own, else the other one's — "if a
+ * language is missing, the other applies" (§2.5.2). Null when neither is set.
+ * Carries the language it found, so the page can mark a fallback text with
+ * its own `lang`.
+ */
+export function pickLegal(
+  page: Partial<Record<Locale, LegalContent>>,
+  locale: Locale,
+): PickedLegal | null {
+  for (const candidate of [locale, ...LOCALES.filter((other) => other !== locale)]) {
+    const content = page[candidate];
+    if (content !== undefined) return { ...content, locale: candidate };
+  }
+  return null;
 }

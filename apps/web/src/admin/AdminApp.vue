@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { LEGAL_PAGES } from '@sevenbowls/shared';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
@@ -6,6 +7,8 @@ import { useRoute } from 'vue-router';
 import LanguageSelect from '../components/LanguageSelect.vue';
 import VersionInfo from '../components/VersionInfo.vue';
 import SbLogo from '../design-system/components/SbLogo.vue';
+import { legal, loadLegal } from '../lib/legal';
+import { LEGAL_PATHS } from '../router/paths';
 import { refreshSession, sessionState } from './api';
 import { ADMIN_AREAS } from './router';
 import SignedOutView from './views/SignedOutView.vue';
@@ -21,6 +24,22 @@ const main = ref<HTMLElement | null>(null);
 
 // One refresh at the start: the cookie decides whether there is a session.
 onMounted(refreshSession);
+onMounted(loadLegal);
+
+/**
+ * Imprint and privacy policy (§2.5.2): the frame says which is missing, as
+ * long as one is, and links to those that exist — the family app's pages.
+ */
+const legalMissing = computed(() =>
+  legal.value === null
+    ? []
+    : LEGAL_PAGES.filter((page) => Object.keys(legal.value![page]).length === 0),
+);
+const legalPresent = computed(() =>
+  legal.value === null ? [] : LEGAL_PAGES.filter((page) => !legalMissing.value.includes(page)),
+);
+const pageName = (page: 'imprint' | 'privacy'): string =>
+  page === 'imprint' ? t('admin.legal.imprint') : t('admin.legal.privacy');
 
 /** A page that needs no session (the setup link), or a session to show the page. */
 const showPage = computed(() => {
@@ -59,6 +78,10 @@ watch(
       </nav>
     </header>
     <main id="main" ref="main" class="sb-admin__main" tabindex="-1">
+      <p v-if="sessionState === 'signedIn' && legalMissing.length > 0" class="sb-admin__notice">
+        {{ t('admin.legal.missing', { pages: legalMissing.map(pageName).join(', ') }) }}
+        <RouterLink to="/settings#legal">{{ t('admin.legal.missingLink') }}</RouterLink>
+      </p>
       <RouterView v-if="showPage" />
       <p v-else-if="sessionState === 'loading'" role="status">{{ t('admin.session.loading') }}</p>
       <SignedOutView v-else />
@@ -66,6 +89,15 @@ watch(
     <footer class="sb-admin__footer">
       <LanguageSelect />
       <VersionInfo />
+      <nav
+        v-if="legalPresent.length > 0"
+        class="sb-admin__legal"
+        :aria-label="t('admin.legal.footer')"
+      >
+        <a v-for="page in legalPresent" :key="page" :href="LEGAL_PATHS[page]">
+          {{ pageName(page) }}
+        </a>
+      </nav>
     </footer>
   </div>
 </template>
@@ -141,6 +173,24 @@ nav a[aria-current='page'] {
   background-color: var(--sb-color-primary-soft);
   text-decoration: underline;
   text-underline-offset: 0.3em;
+}
+
+.sb-admin__notice {
+  margin: 0 0 1.5rem;
+  padding: 0.75rem 1rem;
+  background-color: var(--sb-color-primary-soft);
+  border-radius: var(--sb-radius-m);
+}
+
+.sb-admin__legal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+}
+
+.sb-admin__legal a,
+.sb-admin__notice a {
+  color: inherit;
 }
 
 .sb-admin__main {

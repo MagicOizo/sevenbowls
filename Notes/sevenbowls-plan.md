@@ -578,6 +578,13 @@ im Dev-Stack und im Produktions-Image gegen eine frische Datenbank, Veröffentli
   die Seite zeigt die Antwort des Servers zur letzten Mail. Absender leer = SMTP-Benutzer, sonst
   Hinweis. Mails einzeln, `multipart/alternative`, Links nur über `mailLink()` aus `PUBLIC_URL`.
   Dev-Stack mit Mailpit (STARTTLS, eigenes Zertifikat über `NODE_EXTRA_CA_CERTS`).
+  **Umgesetzt (0.2.0-slice.3, 2026-12-17):** acht Schlüssel `legal.<seite><Sprache>Url|Text`, ein
+  Link gewinnt über den Text. `GET /api/v1/legal` liest nur diese Zeilen (öffentlich, im
+  Routen-Test als Ausnahme begründet); die Einstellungs-Route nimmt 512 kB, ihr Parser sitzt hinter
+  dem Admin-Gate. Markdown mit `markdown-it` (`html: false`, keine Bilder, Links nur http(s),
+  mailto, eigene Pfade; Überschriften eine Ebene tiefer) als eigener Lazy-Chunk; CSP unverändert.
+  Seiten in einem schlanken öffentlichen Rahmen, Pfade in der Service-Worker-Allowlist. Der
+  Admin-Rahmen zeigt einen Hinweis, solange eine Seite in keiner Sprache gesetzt ist.
 - **Slice 6 — Familien verwalten:** Server-Admin legt Familien an, sperrt und löscht sie;
   Standard-Familie; Einladung des ersten Familien-Admins.
 - **Slice 7 — Passkeys:** registrieren, anmelden, verwalten; zuerst für Server-Admins (Einrichtungs-

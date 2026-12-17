@@ -14,6 +14,7 @@ import type { ApiDeps } from '../auth/deps.js';
 import { createRequireAuth, createRequirePermission, getAuthUser } from '../auth/middleware.js';
 import { badRequest } from '../lib/api-error.js';
 import { auditSettingsChanged } from '../lib/audit.js';
+import { missingLegalPages, readLegal } from '../legal/routes.js';
 import { createMailer, mailConfigProblem, mailStatusFrom } from '../mail/mailer.js';
 import { testMail } from '../mail/templates.js';
 import { SETTING_KEYS, isReadonlyKey, isSecretKey, validateIncoming } from './registry.js';
@@ -37,6 +38,7 @@ const testSchema = z.object({ locale: z.string().optional() }).optional();
 export function snapshotOf(
   stored: StoredSettings,
   publicUrl: string | undefined,
+  legalMissing: SettingsSnapshot['hints']['legalMissing'],
 ): SettingsSnapshot {
   const { settings, secrets } = stored;
   const values: Partial<Record<SettingKey, SettingValue>> = {};
@@ -54,6 +56,7 @@ export function snapshotOf(
       mailFromDiffersFromUser:
         from !== null && user !== null && from.toLowerCase() !== user.toLowerCase(),
       publicUrlMissing: publicUrl === undefined,
+      legalMissing,
     },
   };
 }
@@ -76,7 +79,11 @@ export function addSettingsRoutes(router: Router, deps: ApiDeps): void {
   });
 
   async function snapshot(): Promise<SettingsSnapshot> {
-    return snapshotOf(await readSettings(pool, config.configEncryptionKey), config.publicUrl);
+    return snapshotOf(
+      await readSettings(pool, config.configEncryptionKey),
+      config.publicUrl,
+      missingLegalPages(await readLegal(pool)),
+    );
   }
 
   router.get('/settings', ...guards, async (_req, res) => {
