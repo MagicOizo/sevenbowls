@@ -274,6 +274,29 @@ für Phishing), und ein übernommenes Admin-Konto trifft jede Familie der Instan
 **Beispiel-Regel für die README:** Traefik-Router für `PathPrefix(`/admin`)` mit
 `ipAllowList`-Middleware auf das Heimnetz bzw. VPN, alles andere ohne. Dasselbe als nginx-`location`.
 
+### 2.5.2 Impressum und Datenschutz (festgelegt 2026-12-17)
+
+Eine öffentlich gehostete Instanz braucht ein Impressum (§ 5 DDG) und eine Datenschutzerklärung
+(Art. 13 DSGVO). Beide pflegt der Server-Admin; Sevenbowls liefert nur den Rahmen.
+
+- **Pflege in den Systemeinstellungen:** je Seite und Sprache (DE/EN) ein Markdown-Text **oder** ein
+  Link auf eine vorhandene Seite (etwa die Homepage des Betreibers). Markdown wird ohne rohes HTML
+  gerendert und bereinigt; die CSP bleibt unverändert. Fehlt eine Sprache, gilt die andere.
+- **Öffentlich und ohne Anmeldung erreichbar:** feste Pfade `/impressum` und `/datenschutz` in der
+  Familien-App, verlinkt in der Fußzeile jeder Seite — auch auf Anmeldung, Einladung und
+  Registrierung („unmittelbar erreichbar“). Inhalt aus `GET /api/v1/legal` (ohne Anmeldung, nur die
+  veröffentlichten Texte bzw. Links); der Service Worker nimmt beide Pfade in seine Allowlist. Die
+  Admin-Oberfläche verlinkt dieselben Seiten.
+- **Leer = keine Links:** Eine reine Home-Lab-Instanz braucht beides nicht, deshalb kein Pflichtfeld.
+  Solange eine Seite leer ist, erscheint ihr Link nicht, und der Admin-Bereich zeigt einen Hinweis.
+- **Vorlage für die Datenschutzerklärung:** ausdrücklich unverbindlich (keine Rechtsberatung), mit
+  dem, was Sevenbowls tatsächlich verarbeitet: nur technisch nötige Cookies, kein Tracking, Schriften
+  vom eigenen Server, Mailversand über den SMTP-Server des Betreibers, Server-Logs mit IP-Adresse und
+  ihre Aufbewahrung, Passkeys, Familiendaten und Löschung. Der Admin ergänzt Verantwortliche,
+  Kontakt und Hoster. Spätere Pakete ergänzen die Vorlage, wenn sie neue Verarbeitungen bringen
+  (Dateien und Import in Slice 13/14, OIDC, Aufbewahrungsfrist).
+- Die Selbstregistrierung (Slice 10) verweist vor dem Absenden auf die Datenschutzerklärung.
+
 ## 2.6 Dateien und Rezept-Import
 
 - Speicher hinter einer Schnittstelle (`put`, `get`, `delete`); erste Umsetzung: Verzeichnis im
@@ -533,6 +556,9 @@ im Dev-Stack und im Produktions-Image gegen eine frische Datenbank, Veröffentli
   Punkt 8): Absender standardmäßig = SMTP-Benutzer, Hinweis bei Abweichung; Port 465 (TLS) und 587
   (STARTTLS); jede Mail `multipart/alternative` mit Textteil; der Mail-Test zeigt die Antwort des
   Servers. Links in Mails nur aus `PUBLIC_URL`, nie aus dem `Host`-Header (Punkt 3).
+  **Impressum und Datenschutz** (§2.5.2): Texte oder Links je Sprache in den Einstellungen,
+  öffentliche Seiten `/impressum` und `/datenschutz` mit Links in der Fußzeile, Vorlage für die
+  Datenschutzerklärung, Hinweis im Admin-Bereich, solange sie fehlen.
 - **Slice 6 — Familien verwalten:** Server-Admin legt Familien an, sperrt und löscht sie;
   Standard-Familie; Einladung des ersten Familien-Admins.
 - **Slice 7 — Passkeys:** registrieren, anmelden, verwalten; zuerst für Server-Admins (Einrichtungs-
@@ -542,7 +568,8 @@ im Dev-Stack und im Produktions-Image gegen eine frische Datenbank, Veröffentli
   annehmen, danach Angebot eines Passkeys.
 - **Slice 9 — Mitglieder verwalten:** Familien-Admin lädt ein, vergibt Rollen, deaktiviert, entfernt;
   Profilseite (Name, Sprache); Theme der Familie wählen (§2.9).
-- **Slice 10 — Selbstregistrierung:** abschaltbar, Bestätigung per Code, Rate-Limits.
+- **Slice 10 — Selbstregistrierung:** abschaltbar, Bestätigung per Code, Rate-Limits; Verweis auf die
+  Datenschutzerklärung (§2.5.2).
 
 ## Paket Gerichte (→ 0.3.0)
 
