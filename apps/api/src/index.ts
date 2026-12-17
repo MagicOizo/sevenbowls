@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { PRODUCT_NAME } from '@sevenbowls/shared';
 
 import { createApp } from './app.js';
+import { createSigningKeys } from './auth/tokens.js';
 import { loadConfig, type DatabaseConfig } from './config/env.js';
 import { provisionAppRole } from './db/app-role.js';
 import { runMigrations } from './db/migrate.js';
@@ -37,20 +38,31 @@ async function openAppPool(config: DatabaseConfig): Promise<Pool> {
 
 async function main(): Promise<void> {
   const config = loadConfig();
-  // Kept open for the routes that arrive with Slice 3; closed on shutdown.
   const pool = await openAppPool(config.database);
+  // In memory only, new on every start (auth/tokens.ts): a restart costs
+  // each client one refresh, and there is no secret to configure or leak.
+  const keys = createSigningKeys();
 
   // The built SPA sits next to the compiled API in the production image
   // (/app/apps/web/dist). Absent in dev, where Vite serves it.
   const here = dirname(fileURLToPath(import.meta.url));
   const webRoot = process.env.WEB_ROOT ?? join(here, '..', '..', 'web', 'dist');
 
-  const server = createApp({ webRoot, maintenanceFile: config.maintenanceFile }).listen(
-    config.port,
-    () => {
-      console.log(`${PRODUCT_NAME} API listening on port ${String(config.port)}`);
-    },
-  );
+  const server = createApp({
+    webRoot,
+    maintenanceFile: config.maintenanceFile,
+    api: { pool, config, keys },
+  }).listen(config.port, () => {
+    console.log(`${PRODUCT_NAME} API listening on port ${String(config.port)}`);
+    const { enabled, allowedNetworks } = config.admin;
+    console.log(
+      !enabled
+        ? 'Admin area /admin/ is switched off (ADMIN_ENABLED=false)'
+        : allowedNetworks
+          ? `Admin area /admin/ open to: ${allowedNetworks.entries.join(', ')}`
+          : 'Admin area /admin/ open to every address; restrict it at the proxy or with ADMIN_ALLOWED_NETWORKS',
+    );
+  });
 
   // docker stop sends SIGTERM; close the listener so open requests can finish,
   // then the pool.

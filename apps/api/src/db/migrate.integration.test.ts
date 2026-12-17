@@ -5,7 +5,16 @@ import { freshDatabase, openTestDatabase } from '../test/harness.js';
 import { MIGRATION_LOCK_SQL, runMigrations } from './migrate.js';
 import { createMigrator } from './umzug.js';
 
-const EXPECTED_TABLES = ['families', 'schema_migrations'];
+const EXPECTED_TABLES = [
+  'admin_setup_tokens',
+  'families',
+  'permissions',
+  'refresh_tokens',
+  'role_permissions',
+  'roles',
+  'schema_migrations',
+  'users',
+];
 
 /** The tables of the public schema, sorted. */
 async function tableNames(owner: import('./pool.js').Pool): Promise<string[]> {

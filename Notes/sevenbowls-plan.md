@@ -163,14 +163,30 @@ Admin-Oberfläche zeigt von einer Familie nur Name, Kennung, Status, Anmeldemeth
 keine Zahlen über Inhalte.
 
 **Rechte** als Tabellenstruktur wie in eunomia (`permissions`, `roles`, `role_permissions`), aber
-ohne Konto-Scope: der Scope ist die Familie. Vier Systemrollen:
+ohne Konto-Scope: der Scope ist die Familie. Vier Systemrollen, **festgezurrt in Slice 3
+(2026-12-17)**, Quelle ist `ROLE_PERMISSIONS` in `@sevenbowls/shared`, Migration 002 schreibt
+dasselbe in die Tabellen, ein Test hält beide zusammen:
 
-| Rolle | Darf (Vorschlag, wird in Slice 3 festgezurrt) |
-|---|---|
-| Server-Admin | Familien anlegen, sperren, löschen; Nutzer jeder Familie verwalten; Systemeinstellungen. **Keine** Familiendaten. |
-| Familien-Admin | alles eines Mitglieds; Mitglieder einladen, Rollen vergeben, entfernen; Papierkorb (wiederherstellen, endgültig löschen); Familien-Einstellungen inkl. Anmeldemethode und OIDC |
-| Mitglied | Gerichte, Zutaten, Wochenplan, Einkaufslisten anlegen, ändern, weich löschen; Vorschläge erzeugen |
-| Kind | Gerichte und Wochenplan lesen, Einkaufsliste lesen, abhaken und freie Einträge ergänzen; nichts löschen |
+| Recht | Kind | Mitglied | Familien-Admin |
+|---|---|---|---|
+| `dishes.read`, `plan.read`, `shopping.read` | x | x | x |
+| `shopping.check` (abhaken, freie Einträge) | x | x | x |
+| `dishes.write`, `plan.write`, `shopping.write` | – | x | x |
+| `dishes.delete`, `plan.delete`, `shopping.delete` (weich) | – | x | x |
+| `family.members`, `family.settings`, `family.trash` | – | – | x |
+
+Der Server-Admin hat nur `admin.families`, `admin.users`, `admin.settings`, **kein** Familienrecht.
+Zutaten und Abteilungen zählen zu `dishes.*`, Vorschläge zu `plan.write`. Rechte und Rollen haben
+einen Scope (`instance`/`family`); zusammengesetzte Fremdschlüssel verhindern, dass eine Rolle ein
+Recht des anderen Scopes trägt und dass ein Nutzer ohne Familie etwas anderes als Server-Admin ist.
+`users` hat zwar `family_id`, steht aber mit Begründung in `INSTANCE_TABLES` (Anmeldung findet den
+Nutzer, bevor eine Familie gesetzt ist).
+
+**Sitzungen (Slice 3, 2026-12-17):** Signierschlüssel (je einer für Familie und Admin) sind
+**zufällig je Start** und liegen nur im Prozess, wie das Passwort der App-Rolle; ein Neustart kostet
+jeden Client einen Refresh. Familie: Access 15 Minuten, Refresh rotiert und verfällt nach
+**90 Tagen ohne Nutzung**. Admin: Access 5 Minuten, Sitzung höchstens **8 Stunden ab Anmeldung**,
+Cookie ohne Ablaufdatum (endet mit dem Browser).
 
 Die Oberfläche spiegelt die Rechte wie in eunomia (CR-26): Bereiche ohne Recht verschwinden,
 Aktionen bleiben sichtbar und deaktiviert, Masken öffnen nur lesend.
@@ -243,8 +259,8 @@ Daraus folgt:
 zentrale Methode für Familien Mail-Codes erlaubt. Mail ist der schwächste Weg (abfangbar, anfällig
 für Phishing), und ein übernommenes Admin-Konto trifft jede Familie der Instanz.
 
-- **Erster Server-Admin:** `docker exec sevenbowls npm run admin:create -- <mail>` (Name endgültig in
-  Slice 3) erzeugt einen einmaligen, kurzlebigen Einrichtungslink. Wer ihn öffnet, muss einen
+- **Erster Server-Admin:** `docker compose exec app /app/scripts/admin-create.sh <mail> [<name>]`
+  (festgelegt in Slice 3; Link 60 Minuten gültig, Token im Fragment, nur als Hash gespeichert) erzeugt einen einmaligen, kurzlebigen Einrichtungslink. Wer ihn öffnet, muss einen
   Passkey anlegen. Es gibt keinen Einrichtungsschritt im Browser, den der Erste gewinnt, der die
   Instanz im Internet findet.
 - **Wiederherstellung** (Passkey verloren) ebenfalls nur per `docker exec`: wer die Shell auf dem

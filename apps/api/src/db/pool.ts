@@ -8,6 +8,12 @@ export type Pool = pg.Pool;
 /** One connection taken out of the pool. */
 export type PoolClient = pg.PoolClient;
 
+/**
+ * Whatever a query can run on: the pool (one statement, any connection) or a
+ * client inside a transaction. Repositories take this, so the caller decides.
+ */
+export type Queryable = Pick<pg.Pool, 'query'>;
+
 /** Which login a pool signs in with: the owner (migrations) or the app role (requests). */
 export interface Credentials {
   user: string;

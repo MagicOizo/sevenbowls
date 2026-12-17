@@ -1,0 +1,110 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { isAdminPermission } from '@sevenbowls/shared';
+
+import { API_MOUNTS } from '../app.js';
+import { testConfig, UNREACHABLE_POOL } from '../test/fixtures.js';
+import { discoverApiRoutes } from '../test/route-table.js';
+import type { GuardInfo } from './middleware.js';
+import { createSigningKeys } from './tokens.js';
+
+/**
+ * Invariant I-5 as a check (Notes/sevenbowls-plan.md §2.5.1, §2.12): every
+ * route that checks a server-admin permission lies under /admin/, and no route
+ * under /admin/ does without one — except the few listed here with their
+ * reason. The family API, the other way round, has no admin guard at all.
+ *
+ * A new route fails this file until it is guarded or written down below. The
+ * lists are meant to be read: they are the complete set of doors without a
+ * permission check.
+ */
+
+/** Admin routes without an admin permission, each with why. */
+const ADMIN_WITHOUT_PERMISSION: Record<string, string> = {
+  'POST /admin/api/v1/auth/refresh':
+    'authenticated by the admin refresh cookie; there is no access token yet',
+  'POST /admin/api/v1/auth/logout':
+    'must work with an expired access token; only revokes the presented cookie',
+};
+
+/** Family routes reachable without signing in, each with why. */
+const FAMILY_ANONYMOUS: Record<string, string> = {
+  'POST /api/v1/auth/refresh': 'authenticated by the refresh cookie; there is no access token yet',
+  'POST /api/v1/auth/logout':
+    'must work with an expired access token; only revokes the presented cookie',
+};
+
+const routes = discoverApiRoutes({
+  pool: UNREACHABLE_POOL,
+  config: testConfig(),
+  keys: createSigningKeys(),
+});
+
+const isAuth = (guard: GuardInfo, audience: 'family' | 'admin') =>
+  guard.kind === 'auth' && guard.audience === audience;
+const isAdminGuard = (guard: GuardInfo) =>
+  guard.kind === 'permission' && isAdminPermission(guard.permission);
+
+test('the walk finds the routes of both worlds', () => {
+  for (const mount of API_MOUNTS) {
+    assert.ok(
+      routes.some((route) => route.path.startsWith(`${mount.path}/`)),
+      `nothing found under ${mount.path}`,
+    );
+  }
+});
+
+test('the admin router lives under /admin/ and the family router does not', () => {
+  for (const mount of API_MOUNTS) {
+    assert.equal(mount.path.startsWith('/admin/'), mount.audience === 'admin', mount.path);
+  }
+});
+
+test('every admin route signs in as admin and checks an admin permission', () => {
+  for (const route of routes.filter((r) => r.audience === 'admin')) {
+    if (Object.hasOwn(ADMIN_WITHOUT_PERMISSION, route.signature)) {
+      assert.deepEqual(
+        route.guards,
+        [],
+        `${route.signature} is listed as unguarded but has guards`,
+      );
+      continue;
+    }
+    assert.ok(
+      route.guards.some((guard) => isAuth(guard, 'admin')),
+      `${route.signature} has no admin sign-in check`,
+    );
+    assert.ok(route.guards.some(isAdminGuard), `${route.signature} checks no admin permission`);
+    assert.ok(
+      !route.guards.some((guard) => isAuth(guard, 'family')),
+      `${route.signature} accepts a family token`,
+    );
+  }
+});
+
+test('no family route checks an admin permission or takes an admin token', () => {
+  for (const route of routes.filter((r) => r.audience === 'family')) {
+    assert.ok(!route.path.startsWith('/admin'), route.signature);
+    assert.ok(!route.guards.some(isAdminGuard), `${route.signature} checks an admin permission`);
+    assert.ok(
+      !route.guards.some((guard) => isAuth(guard, 'admin')),
+      `${route.signature} accepts an admin token`,
+    );
+    if (Object.hasOwn(FAMILY_ANONYMOUS, route.signature)) continue;
+    assert.ok(
+      route.guards.some((guard) => isAuth(guard, 'family')),
+      `${route.signature} has no sign-in check and is not listed as anonymous`,
+    );
+  }
+});
+
+test('the exception lists name only routes that exist', () => {
+  const signatures = new Set(routes.map((route) => route.signature));
+  for (const signature of [
+    ...Object.keys(ADMIN_WITHOUT_PERMISSION),
+    ...Object.keys(FAMILY_ANONYMOUS),
+  ]) {
+    assert.ok(signatures.has(signature), `${signature} is listed but not served`);
+  }
+});

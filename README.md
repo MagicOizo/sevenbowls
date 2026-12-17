@@ -75,6 +75,38 @@ age -d -i key.txt sevenbowls.sql.gz.age | gunzip | docker compose exec -T app /a
 Maintenance mode can also be switched by hand: `docker compose exec app /app/scripts/maintenance.sh
 on|off|status`.
 
+### Admin area
+
+Everything that belongs to the server admin — the admin pages, their API and the admin sign-in —
+lives under the one path prefix `/admin/`, and nothing of it anywhere else. So one rule at the reverse
+proxy can keep it to your own network or VPN, and that is the recommended setup on any instance
+reachable from the internet. With Traefik, a router for ``PathPrefix(`/admin`)`` with an
+`ipAllowList` middleware; with nginx, a `location /admin/` with `allow`/`deny`. Complete examples
+follow with the operations documentation.
+
+Behind the proxy, the app has a fence of its own (in `.env`):
+
+- `ADMIN_ALLOWED_NETWORKS` — comma-separated CIDRs; requests to `/admin/` from anywhere else are
+  answered with `404`, as if there were nothing there, and logged as `ADMIN_ACCESS_BLOCKED`.
+- `ADMIN_ENABLED=false` — switches the admin area off completely (`404`); families keep working.
+  Switch it on for the moment you need it.
+
+The app learns the client address from the proxy's `X-Forwarded-For`, through exactly `TRUST_PROXY`
+hops (default `1`, one proxy on the same host). Set it to match your setup: too high, and a client
+can choose its own address.
+
+Server admins sign in with a passkey (or later through OIDC), never with a mail code. The first one
+is created from the host — there is no setup page that the first visitor of a fresh instance could
+claim:
+
+```bash
+docker compose exec app /app/scripts/admin-create.sh admin@example.com "Your Name"
+```
+
+It prints a one-time link, valid for 60 minutes, that leads to registering the passkey. Run it again
+before the admin has finished, and the old link stops working. Set `PUBLIC_URL` to get the link with
+your address in front.
+
 ## Development
 
 See [DEV.md](DEV.md). Contributions start as an issue, see [CONTRIBUTING.md](CONTRIBUTING.md).

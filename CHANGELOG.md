@@ -6,6 +6,33 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.1.0-slice.5 — 2026-12-17
+
+Who may do what, and how a session works. There is still no way to sign in — passkeys and mail
+codes come with the next feature — but every later screen stands on this.
+
+- **Four roles:** family admin, member, child, and the server admin. A child can read dishes and
+  the plan, tick off the shopping list and add to it, but change or delete nothing. A member can
+  do everything with dishes, plan and lists. The family admin also manages members, settings and
+  the trash. The server admin manages the instance and sees no family's data; the database itself
+  refuses to give a server admin a family role, or a family member an admin right.
+- **Sessions** stay alive on a phone for 90 days of not being used; an admin session ends after
+  8 hours, whatever happens. A stolen session token that is used after the real one ends every
+  session of that person.
+- **The admin area is fenced off** under `/admin/`: its own sign-in, its own tokens and cookies,
+  invalid in the family app and the other way round. `ADMIN_ALLOWED_NETWORKS` limits it to your
+  networks and `ADMIN_ENABLED=false` switches it off; both answer `404`. See "Admin area" in the
+  README.
+- **The first server admin** is created from the host with
+  `docker compose exec app /app/scripts/admin-create.sh <e-mail>`, which prints a one-time setup
+  link (used once passkeys arrive).
+- **Audit trail:** sign-outs, refused requests, stolen-token alarms, admin setup links and blocked
+  admin access are logged as one greppable line each, with IDs and never content.
+- **Rate limits** on the whole API, stricter on the session endpoints, strictest for admins.
+- New settings in `.env`: `TRUST_PROXY`, `ADMIN_ENABLED`, `ADMIN_ALLOWED_NETWORKS`, `PUBLIC_URL`.
+- Error answers now have one shape everywhere: `{ "error": { "code", "message" } }` — including
+  maintenance mode, which used to answer `{ "error": "maintenance" }`.
+
 ## 0.1.0-slice.4 — 2026-12-17
 
 The app now works with its database. Nothing new to see on screen yet; this preview lays the ground

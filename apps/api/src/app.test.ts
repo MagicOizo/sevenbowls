@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 
-import { ERROR_CODE_MAINTENANCE } from '@sevenbowls/shared';
+import { ERROR_CODES } from '@sevenbowls/shared';
 import request from 'supertest';
 
 import { createApp } from './app.js';
@@ -87,6 +87,7 @@ describe('SPA serving', () => {
     for (const path of ['/api/v1/nothing', '/admin/nothing']) {
       const response = await request(app).get(path);
       assert.equal(response.status, 404, path);
+      assert.equal(response.body.error.code, ERROR_CODES.NOT_FOUND, path);
       assert.doesNotMatch(response.text, /<title>spa<\/title>/, path);
     }
   });
@@ -117,7 +118,7 @@ describe('maintenance mode', () => {
       for (const path of ['/api/v1/nothing', '/admin/api/v1/nothing']) {
         const response = await request(app).get(path);
         assert.equal(response.status, 503, path);
-        assert.deepEqual(response.body, { error: ERROR_CODE_MAINTENANCE }, path);
+        assert.equal(response.body.error.code, ERROR_CODES.MAINTENANCE, path);
         assert.equal(response.headers['retry-after'], '30', path);
       }
       const health = await request(app).get('/api/v1/version');

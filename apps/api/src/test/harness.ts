@@ -4,8 +4,6 @@
  * anything that is not a test database — the suites wipe it.
  */
 
-import type { TestContext } from 'node:test';
-
 import { loadDatabaseConfig, type DatabaseConfig } from '../config/env.js';
 import { provisionAppRole } from '../db/app-role.js';
 import { runMigrations } from '../db/migrate.js';
@@ -22,13 +20,18 @@ export interface TestDatabase {
  * when no DB_* variables are set or the server does not answer — so `npm test`
  * stays runnable without a database. The caller ends the pool in a `finally`.
  *
+ * From a `before` hook, pass no context: a hook cannot skip, so the tests of
+ * the suite check for the missing pool and skip themselves.
+ *
  * Throws (fails, not skips) for a database whose name does not end in `_test`:
  * the suites drop the whole schema, and the dev database is one typo away.
  */
-export async function openTestDatabase(t: TestContext): Promise<TestDatabase | null> {
+export async function openTestDatabase(t?: {
+  skip(message: string): void;
+}): Promise<TestDatabase | null> {
   const { DB_HOST, DB_USER, DB_PASSWORD, DB_NAME } = process.env;
   if (!DB_HOST || !DB_USER || !DB_PASSWORD || !DB_NAME) {
-    t.skip('no database configured (DB_* env vars unset)');
+    t?.skip('no database configured (DB_* env vars unset)');
     return null;
   }
   const config = loadDatabaseConfig();
@@ -42,7 +45,7 @@ export async function openTestDatabase(t: TestContext): Promise<TestDatabase | n
     await waitForDatabase(owner, { retries: 5, delayMs: 500 });
   } catch {
     await owner.end();
-    t.skip('database not reachable');
+    t?.skip('database not reachable');
     return null;
   }
   return { owner, config };

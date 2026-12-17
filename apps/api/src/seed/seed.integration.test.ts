@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import type { Pool } from '../db/pool.js';
 import { freshDatabase, openTestDatabase } from '../test/harness.js';
-import { SEED_FAMILIES, seed } from './seed.js';
+import { SEED_FAMILIES, SEED_USERS, seed } from './seed.js';
 
 /** The families as rows, sorted, for comparing two states. */
 async function families(owner: Pool): Promise<unknown[]> {
@@ -48,9 +48,13 @@ test('a reset removes what was added and seeds again', async (t) => {
       slugs.map((row) => row.slug),
       SEED_FAMILIES.map((family) => family.slug).sort(),
     );
-    // The migration record survives a reset.
+    // The migration record and the rights catalogue survive a reset.
     const migrations = await owner.query('SELECT count(*)::int AS n FROM schema_migrations');
     assert.ok(migrations.rows[0].n >= 1);
+    const grants = await owner.query('SELECT count(*)::int AS n FROM role_permissions');
+    assert.ok(grants.rows[0].n > 0, 'the reset emptied the rights matrix');
+    const users = await owner.query('SELECT count(*)::int AS n FROM users');
+    assert.equal(users.rows[0].n, SEED_USERS.length);
   } finally {
     await owner.end();
   }

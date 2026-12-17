@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 
-import { ERROR_CODE_MAINTENANCE } from '@sevenbowls/shared';
+import { ERROR_CODES, type ErrorBody } from '@sevenbowls/shared';
 import type { RequestHandler } from 'express';
 
 /** Seconds a client is asked to wait before it tries again. */
@@ -28,7 +28,10 @@ export function maintenanceGate(flagFile: string): RequestHandler {
       CLOSED_PREFIXES.some((prefix) => req.path.startsWith(prefix)) && !ALWAYS_OPEN.has(req.path);
     if (closed && existsSync(flagFile)) {
       res.set('Retry-After', String(RETRY_AFTER_SECONDS));
-      res.status(503).json({ error: ERROR_CODE_MAINTENANCE });
+      const body: ErrorBody = {
+        error: { code: ERROR_CODES.MAINTENANCE, message: 'Down for maintenance, back shortly' },
+      };
+      res.status(503).json(body);
       return;
     }
     next();

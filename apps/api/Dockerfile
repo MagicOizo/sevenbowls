@@ -66,7 +66,7 @@ COPY --chown=sevenbowls:nodejs apps/api/package.json ./apps/api/package.json
 COPY --chown=sevenbowls:nodejs package.json ./package.json
 # Run from outside with `docker compose exec` (README, "Backup & restore").
 # Owned by root: the app user can run them, not change them.
-COPY scripts/backup.sh scripts/restore.sh scripts/maintenance.sh ./scripts/
+COPY scripts/backup.sh scripts/restore.sh scripts/maintenance.sh scripts/admin-create.sh ./scripts/
 
 USER sevenbowls
 EXPOSE 3000

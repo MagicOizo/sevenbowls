@@ -13,6 +13,9 @@ const ID_BODY_LENGTH = 11;
 /** The entity prefixes. A new entity gets a new letter here. */
 export const ENTITY_PREFIX = {
   family: 'f',
+  user: 'u',
+  refreshToken: 'r',
+  adminSetupToken: 's',
 } as const;
 
 export type EntityName = keyof typeof ENTITY_PREFIX;

@@ -1,9 +1,18 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-import express, { type Express } from 'express';
+import { ERROR_CODES, type ErrorBody } from '@sevenbowls/shared';
+import express, { type Express, type Router } from 'express';
+import { rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
 
+import { createAdminGate } from './admin/gate.js';
+import { createAdminRouter } from './admin/routes.js';
+import type { ApiDeps } from './auth/deps.js';
+import { createFamilyRouter } from './auth/family-routes.js';
+import type { Audience } from './auth/tokens.js';
+import type { RateLimit } from './config/env.js';
+import { errorHandler, notFoundHandler } from './lib/error-handler.js';
 import { maintenanceGate } from './lib/maintenance.js';
 import { versionRouter } from './routes/version.js';
 
@@ -36,11 +45,53 @@ const CSP_DIRECTIVES = {
  */
 const NOT_SPA_PREFIXES = ['/api/', '/admin/'];
 
+/**
+ * Where each API router is mounted, and for which world. The one list app.ts
+ * mounts from and auth/route-guards.test.ts walks, so the test sees exactly
+ * what is served.
+ */
+export const API_MOUNTS: ReadonlyArray<{
+  path: string;
+  audience: Audience;
+  create: (deps: ApiDeps) => Router;
+}> = [
+  { path: '/api/v1', audience: 'family', create: createFamilyRouter },
+  { path: '/admin/api/v1', audience: 'admin', create: createAdminRouter },
+];
+
+/**
+ * IPv6 clients are counted per /56, the prefix a provider typically hands one
+ * household — one connection could otherwise pick a fresh address for every
+ * request. express-rate-limit's default, written out so an upgrade cannot
+ * move it unnoticed (from eunomia).
+ */
+const IPV6_SUBNET = 56;
+
+/** A rate limiter that answers 429 with the error envelope. */
+function limiter({ max, windowMs }: RateLimit) {
+  const body: ErrorBody = {
+    error: { code: ERROR_CODES.RATE_LIMITED, message: 'Too many requests, try again later' },
+  };
+  return rateLimit({
+    windowMs,
+    limit: max,
+    ipv6Subnet: IPV6_SUBNET,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: body,
+  });
+}
+
 export interface AppOptions {
   /** Directory of the built SPA; served only when it exists (production image). */
   webRoot?: string;
   /** While this file exists, the API answers 503 (lib/maintenance.ts); omitted, never. */
   maintenanceFile?: string;
+  /**
+   * Pool, config and signing keys for the API routers. Without them only the
+   * version endpoint answers — enough for the header and SPA tests.
+   */
+  api?: ApiDeps;
 }
 
 /**
@@ -64,11 +115,29 @@ export function createApp(options: AppOptions = {}): Express {
   // the limit without anyone noticing.
   app.use(express.json({ limit: '100kb' }));
 
+  const { api } = options;
+  if (api) {
+    // Behind the reverse proxy the client address comes in X-Forwarded-For;
+    // rate limits, the audit trail and the admin gate all depend on it.
+    app.set('trust proxy', api.config.trustProxy);
+    // First under /admin/, even before maintenance: a blocked address learns
+    // nothing, not even that a restore is running.
+    app.use('/admin', createAdminGate(api.config.admin));
+  }
+
   // Before every route, so nothing reaches the database while a restore runs.
   if (options.maintenanceFile) app.use(maintenanceGate(options.maintenanceFile));
 
   // No database needed, so it doubles as the container health check.
   app.use('/api/v1', versionRouter);
+
+  if (api) {
+    const { rateLimit: limits } = api.config;
+    app.use(['/api', '/admin/api'], limiter(limits.global));
+    app.use('/api/v1/auth', limiter(limits.auth));
+    app.use('/admin/api/v1/auth', limiter(limits.adminAuth));
+    for (const mount of API_MOUNTS) app.use(mount.path, mount.create(api));
+  }
 
   // In production the built SPA is served by this same server (one origin, so
   // the httpOnly refresh cookie works later without proxy tricks). In dev Vite
@@ -87,5 +156,10 @@ export function createApp(options: AppOptions = {}): Express {
     });
   }
 
+  app.use(
+    NOT_SPA_PREFIXES.map((prefix) => prefix.slice(0, -1)),
+    notFoundHandler,
+  );
+  app.use(errorHandler);
   return app;
 }

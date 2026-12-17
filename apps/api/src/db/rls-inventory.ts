@@ -2,14 +2,27 @@ import type { Pool } from './pool.js';
 import { MIGRATIONS_TABLE } from './storage.js';
 
 /**
- * Every table without `family_id`, each with the reason it holds no family's
- * data. A family table needs no entry: the column says what it is, and the
- * check below says whether it is protected. A table that is neither fails the
- * suite until someone decides — the same idea as eunomia's export inventory.
+ * Every instance-wide table, each with the reason it holds no family's data —
+ * or, for the few that carry a `family_id`, why it must still be read before
+ * any family is set. A family table needs no entry: the column says what it
+ * is, and the check below says whether it is protected. A table without
+ * `family_id` and without an entry fails the suite until someone decides —
+ * the same idea as eunomia's export inventory.
+ *
+ * An entry here exempts a table from row-level security, so a table with
+ * `family_id` gets one only when sign-in cannot work otherwise. Its rows hold
+ * who someone is, never what a family plans or cooks.
  */
 export const INSTANCE_TABLES: Readonly<Record<string, string>> = {
   [MIGRATIONS_TABLE]: 'which migrations have run; the app role cannot even read it',
   families: 'the tenant itself, read by sign-in and admin before any family is set',
+  users:
+    'has family_id, but sign-in and token refresh look a user up before any family is set, and server admins have no family',
+  permissions: 'the fixed catalogue of permissions, the same for every family',
+  roles: 'the four system roles, the same for every family',
+  role_permissions: 'the fixed rights matrix, the same for every family',
+  refresh_tokens: 'session tokens (hashed), presented before any family is known',
+  admin_setup_tokens: 'one-time setup links of server admins, who have no family',
 };
 
 /** One family table and what it lacks. */
@@ -20,7 +33,7 @@ export interface UnprotectedTable {
 
 /** What the catalog says about the tables of the schema. */
 export interface RlsInventory {
-  /** Tables with `family_id` that are not fully under row-level security. */
+  /** Tables with `family_id`, not in INSTANCE_TABLES, that are not fully under row-level security. */
   unprotected: UnprotectedTable[];
   /** Tables without `family_id` that INSTANCE_TABLES does not account for. */
   unclassified: string[];
@@ -58,8 +71,9 @@ export async function readRlsInventory(pool: Pool): Promise<RlsInventory> {
   const unprotected: UnprotectedTable[] = [];
   const unclassified: string[] = [];
   for (const row of result.rows) {
+    if (Object.hasOwn(INSTANCE_TABLES, row.table)) continue;
     if (!row.has_family_id) {
-      if (!Object.hasOwn(INSTANCE_TABLES, row.table)) unclassified.push(row.table);
+      unclassified.push(row.table);
       continue;
     }
     const missing: UnprotectedTable['missing'] = [];

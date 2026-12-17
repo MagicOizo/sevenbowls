@@ -1,3 +1,5 @@
+import { type NetworkList, parseNetworkList } from '../lib/networks.js';
+
 /**
  * Central, fail-fast reader for the environment the API needs. Everything that
  * touches process.env goes through here, so a missing or malformed value stops
@@ -20,11 +22,49 @@ export interface DatabaseConfig {
   appUser: string;
 }
 
+/** The server-admin area under /admin/ (Notes/sevenbowls-plan.md §2.5.1). */
+export interface AdminConfig {
+  /** `ADMIN_ENABLED=false` answers every /admin/ path with 404. */
+  enabled: boolean;
+  /** `ADMIN_ALLOWED_NETWORKS`; null = the app does not restrict by address. */
+  allowedNetworks: NetworkList | null;
+}
+
+/** Requests per window for one client address (express-rate-limit). */
+export interface RateLimit {
+  max: number;
+  windowMs: number;
+}
+
+export interface RateLimitConfig {
+  /** Every request under /api and /admin/api. */
+  global: RateLimit;
+  /** The family session endpoints (/api/v1/auth/…), and later the sign-in. */
+  auth: RateLimit;
+  /** The admin session endpoints (/admin/api/v1/auth/…): stricter. */
+  adminAuth: RateLimit;
+}
+
 export interface AppConfig {
   port: number;
   database: DatabaseConfig;
   /** While this file exists, the API answers 503 (see lib/maintenance.ts). */
   maintenanceFile: string;
+  /** NODE_ENV=production: cookies get `Secure`. */
+  isProduction: boolean;
+  /**
+   * Proxy hops to trust for the client address (`trust proxy`). Rate limits,
+   * the audit trail and ADMIN_ALLOWED_NETWORKS are only as reliable as this.
+   */
+  trustProxy: number;
+  admin: AdminConfig;
+  rateLimit: RateLimitConfig;
+  /**
+   * The address the instance is reached at, e.g. `https://sevenbowls.de`,
+   * without a trailing slash. Optional for now: only the setup link of
+   * `admin-create.sh` uses it.
+   */
+  publicUrl: string | undefined;
 }
 
 const DEFAULT_PORT = 3000;
@@ -62,6 +102,59 @@ function optionalPort(env: Env, name: string, fallback: number): number {
   return port;
 }
 
+/** Reads an optional non-negative integer, falling back to the default. */
+function optionalCount(env: Env, name: string, fallback: number): number {
+  const value = optionalString(env, name);
+  if (value === undefined) return fallback;
+  const count = Number(value);
+  if (!Number.isInteger(count) || count < 0) {
+    throw new Error(`Environment variable ${name} must be a whole number, got: ${value}`);
+  }
+  return count;
+}
+
+/** Reads an optional boolean (`true`/`false`/`1`/`0`), falling back to the default. */
+function optionalBoolean(env: Env, name: string, fallback: boolean): boolean {
+  const value = optionalString(env, name);
+  if (value === undefined) return fallback;
+  const normalized = value.trim().toLowerCase();
+  if (normalized === 'true' || normalized === '1') return true;
+  if (normalized === 'false' || normalized === '0') return false;
+  throw new Error(`Environment variable ${name} must be true or false, got: ${value}`);
+}
+
+/** Reads PUBLIC_URL: an http(s) origin, kept without a trailing slash. */
+function optionalPublicUrl(env: Env): string | undefined {
+  const value = optionalString(env, 'PUBLIC_URL');
+  if (value === undefined) return undefined;
+  let url: URL;
+  try {
+    url = new URL(value.trim());
+  } catch {
+    throw new Error(`PUBLIC_URL must be an absolute URL, got: ${value}`);
+  }
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') {
+    throw new Error(`PUBLIC_URL must start with https:// or http://, got: ${value}`);
+  }
+  return url.href.replace(/\/+$/, '');
+}
+
+/** Reads ADMIN_ALLOWED_NETWORKS; a malformed entry stops the start. */
+function optionalNetworks(env: Env): NetworkList | null {
+  const value = optionalString(env, 'ADMIN_ALLOWED_NETWORKS');
+  if (value === undefined) return null;
+  try {
+    return parseNetworkList(value);
+  } catch (error) {
+    throw new Error(
+      `ADMIN_ALLOWED_NETWORKS: ${error instanceof Error ? error.message : String(error)}`,
+      { cause: error },
+    );
+  }
+}
+
+const MINUTE_MS = 60 * 1000;
+
 /**
  * Reads the database settings. The app role defaults to `<DB_NAME>_app`:
  * roles belong to the whole PostgreSQL server, not to one database, so the dev
@@ -98,5 +191,26 @@ export function loadConfig(env: Env = process.env): AppConfig {
     port: optionalPort(env, 'PORT', DEFAULT_PORT),
     database: loadDatabaseConfig(env),
     maintenanceFile: optionalString(env, 'MAINTENANCE_FILE') ?? DEFAULT_MAINTENANCE_FILE,
+    isProduction: env.NODE_ENV === 'production',
+    trustProxy: optionalCount(env, 'TRUST_PROXY', 1),
+    admin: {
+      enabled: optionalBoolean(env, 'ADMIN_ENABLED', true),
+      allowedNetworks: optionalNetworks(env),
+    },
+    rateLimit: {
+      global: {
+        max: optionalCount(env, 'RATE_LIMIT_GLOBAL_MAX', 300),
+        windowMs: MINUTE_MS,
+      },
+      auth: {
+        max: optionalCount(env, 'RATE_LIMIT_AUTH_MAX', 30),
+        windowMs: 15 * MINUTE_MS,
+      },
+      adminAuth: {
+        max: optionalCount(env, 'RATE_LIMIT_ADMIN_AUTH_MAX', 10),
+        windowMs: 15 * MINUTE_MS,
+      },
+    },
+    publicUrl: optionalPublicUrl(env),
   };
 }

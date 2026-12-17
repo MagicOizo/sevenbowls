@@ -14,5 +14,5 @@ Eintrag im Plan oder im Changelog. Was Bestand hat, steht in [issues.md](issues.
   - [x] GitHub-Actions von Node 20 auf aktuelle Hauptversionen heben (checkout, setup-node, docker/*)
 - [x] Umbenennung Hestia → Sevenbowls (`0.1.0-slice.3`)
 - [x] Slice 2 — Datenbank, RLS & Migrationen (`0.1.0-slice.4`)
-- [ ] Slice 3 — Rechte-Grundgerüst & Sitzungen
+- [x] Slice 3 — Rechte-Grundgerüst & Sitzungen (`0.1.0-slice.5`)
 - [ ] Slice 4 — SPA-Shell & Sprachen

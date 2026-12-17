@@ -86,7 +86,9 @@ foreign keys point at it. Every table has `created_at`; lists page by `(sort col
 **Migrations** are TypeScript files in `db/migrations/`, numbered, one transaction each. The API runs
 them on start under an advisory lock; `npm run migrate --workspace apps/api` runs them by hand.
 
-**Seed:** demo families for clicking around, never real data.
+**Seed:** demo families for clicking around, never real data. Each has one user per role
+(`admin@`, `mitglied@`, `kind@beispiel.example` and the same at `muster.example`), and there is one
+pending server admin, `admin@sevenbowls.example`.
 
 ```bash
 npm run dev:seed             # add the seed rows (repeat runs change nothing)
@@ -100,6 +102,55 @@ npm run dev:reset            # delete every row, then seed
 ```bash
 DB_HOST=127.0.0.1 DB_USER=sevenbowls DB_PASSWORD=sevenbowls DB_NAME=sevenbowls_test npm run test
 ```
+
+## Rights, sessions and the admin area
+
+**Rights** (`packages/shared/src/permissions.ts`, plan §2.4): four system roles, one per user —
+`server_admin`, `family_admin`, `member`, `child`. The matrix lives in `ROLE_PERMISSIONS`; migration
+002 wrote the same into `roles`/`permissions`/`role_permissions`, and
+`auth/permissions.integration.test.ts` holds the two together, so changing the matrix means a new
+migration. Admin permissions (`admin.*`) and family permissions never mix; composite foreign keys
+make the database refuse it, and a user without a family can only be a server admin. A route checks
+with `createRequirePermission(pool, PERMISSIONS.X)` after `createRequireAuth(…)`;
+`hasPermission()` (`auth/permissions.ts`) asks the database on every request.
+
+**Two worlds.** The family API lives under `/api/v1`, the admin API under `/admin/api/v1`
+(`API_MOUNTS` in `app.ts`). Each has its own JWT audience and signing key, its own refresh cookie
+(`sb_refresh` on `/api/v1/auth`, `sb_admin_refresh` on `/admin/api/v1/auth`) and its own token rows.
+A token of one is worthless in the other. `auth/route-guards.test.ts` walks every route: a route
+under `/admin/` needs an admin sign-in and an admin permission, a family route neither, and every
+exception is listed there with its reason.
+
+**Sessions** (`auth/sessions.ts`): access token 15 minutes for families, 5 for admins; the refresh
+token rotates on every use; family sessions die after 90 days unused, admin sessions 8 hours after
+sign-in, however often they are refreshed. A rotated refresh token shown again ends every session of
+that user in that world. The signing keys are random on every start and live only in memory, so a
+restart of the API costs each client one refresh. There are no sign-in methods yet (passkeys come in
+Slice 7, mail codes in Slice 8); tests make sessions with `issueSession()`.
+
+**A server admin for development:**
+
+```bash
+npm run admin:create -- you@example.test "Your Name"   # prints a one-time setup link
+```
+
+Production runs the same through `scripts/admin-create.sh` inside the container (README, "Admin
+area").
+
+**Audit trail** (`lib/audit.ts`): security events are one greppable line each on stdout/stderr,
+`sevenbowls event=<NAME> level=… key=value …`, carrying IDs and never content or secrets. Filter with
+`docker compose logs app | grep AUTH_`. The catalogue:
+
+| Event                      | Level | When                                                                 |
+| -------------------------- | ----- | -------------------------------------------------------------------- |
+| `AUTH_LOGOUT`              | info  | a session was ended by its owner                                     |
+| `AUTH_UNAUTHENTICATED`     | warn  | a request without a valid access token (an expired one stays silent) |
+| `AUTH_FORBIDDEN`           | warn  | a signed-in user lacked the permission                               |
+| `AUTH_REFRESH_REUSE`       | warn  | a rotated refresh token came back; every session of the user ended   |
+| `ADMIN_SETUP_LINK_CREATED` | warn  | `admin-create` issued a setup link                                   |
+| `ADMIN_ACCESS_BLOCKED`     | warn  | a request to `/admin/` from outside `ADMIN_ALLOWED_NETWORKS`         |
+
+`lib/log.test.ts` fails when an event is missing from this table.
 
 ## Design system
 
