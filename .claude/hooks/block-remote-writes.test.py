@@ -20,9 +20,9 @@ spec.loader.exec_module(guard)
 MUST_BLOCK = [
     # Every spelling of a push, including the one that slipped through before.
     "git push origin main",
-    "git push https://github.com/MagicOizo/hestia.git main",
-    "git push https://github.com/MagicOizo/hestia.git v0.9.0",
-    "git -C /home/magicoizo/projects/hestia push --tags",
+    "git push https://github.com/MagicOizo/sevenbowls.git main",
+    "git push https://github.com/MagicOizo/sevenbowls.git v0.9.0",
+    "git -C /home/magicoizo/projects/sevenbowls push --tags",
     "git -c user.name=x push origin main",
     "git --git-dir=/x/.git push",
     "git push --dry-run",
@@ -60,9 +60,9 @@ MUST_ALLOW = [
     "git status --short",
     "git tag -a v1.0.0 -m x",
     "git log --oneline -3",
-    "git -C /home/magicoizo/projects/hestia status",
+    "git -C /home/magicoizo/projects/sevenbowls status",
     "git fetch origin",
-    "git ls-remote https://github.com/MagicOizo/hestia.git",
+    "git ls-remote https://github.com/MagicOizo/sevenbowls.git",
     # Looking things up on GitHub stays possible.
     "gh run list --limit 3",
     "gh run view 123 --log",

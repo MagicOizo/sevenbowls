@@ -35,7 +35,7 @@ export default defineConfig({
     allowedHosts: devHosts(),
     // The SPA runs on :5173 and the API on :3000 in dev. Proxying keeps the
     // browser on one origin, as it is in production. /admin/api belongs to the
-    // server-admin area (Notes/hestia-plan.md §2.5.1).
+    // server-admin area (Notes/sevenbowls-plan.md §2.5.1).
     proxy: {
       '/api': { target: API_TARGET, changeOrigin: true },
       '/admin/api': { target: API_TARGET, changeOrigin: true },

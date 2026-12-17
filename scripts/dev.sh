@@ -11,20 +11,20 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 COMPOSE=(docker compose -f docker-compose.dev.yml)
 
 export NODE_ENV=development
-export DB_HOST=127.0.0.1 DB_PORT=5432 DB_USER=hestia DB_PASSWORD=hestia DB_NAME=hestia
+export DB_HOST=127.0.0.1 DB_PORT=5432 DB_USER=sevenbowls DB_PASSWORD=sevenbowls DB_NAME=sevenbowls
 export PORT=3000
 
 echo "▶ Datenbank starten…"
 "${COMPOSE[@]}" up -d
 
 printf "▶ Warte auf die Datenbank"
-until [ "$(docker inspect -f '{{.State.Health.Status}}' hestia-dev-db 2>/dev/null || echo starting)" = "healthy" ]; do
+until [ "$(docker inspect -f '{{.State.Health.Status}}' sevenbowls-dev-db 2>/dev/null || echo starting)" = "healthy" ]; do
   printf "."
   sleep 1
 done
 echo " ✓"
 
-# The apps import @hestia/shared as a compiled package; tsx and Vite resolve it
+# The apps import @sevenbowls/shared as a compiled package; tsx and Vite resolve it
 # through its dist, and neither watches node_modules. So it is built once here —
 # whoever edits the package rebuilds it (see DEV.md).
 echo "▶ Geteiltes Paket bauen…"

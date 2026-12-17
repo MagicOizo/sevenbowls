@@ -3,7 +3,7 @@
  *
  * The release workflow turns that section into the body of the GitHub release,
  * so the changelog is the single place where release notes are written by hand
- * (Notes/hestia-plan.md §2.11). A missing section is an error rather than an
+ * (Notes/sevenbowls-plan.md §2.11). A missing section is an error rather than an
  * empty release: every tag is supposed to tell operators what changed.
  *
  * Usage:

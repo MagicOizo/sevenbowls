@@ -1,14 +1,14 @@
 /**
- * What apps/api and apps/web have to agree on (Notes/hestia-plan.md §2.2):
+ * What apps/api and apps/web have to agree on (Notes/sevenbowls-plan.md §2.2):
  * names, codes and rules both sides use the same way. Things only one side
  * decides do not belong here.
  */
 
 /** The product name as both sides show it, e.g. in the version answer and the page title. */
-export const PRODUCT_NAME = 'Hestia';
+export const PRODUCT_NAME = 'Sevenbowls';
 
 /**
- * The colour themes a family can choose from (Notes/hestia-plan.md §2.9). The
+ * The colour themes a family can choose from (Notes/sevenbowls-plan.md §2.9). The
  * web app sets the name as `data-theme` on the root element; the family
  * settings store it. The values live in apps/web/src/design-system/tokens.css.
  */

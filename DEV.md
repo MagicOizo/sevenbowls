@@ -1,7 +1,7 @@
-# Developing Hestia
+# Developing Sevenbowls
 
-Local development setup. For running Hestia see [README.md](README.md); for the architecture, data
-model and slice-based roadmap see [Notes/hestia-plan.md](Notes/hestia-plan.md) (in German).
+Local development setup. For running Sevenbowls see [README.md](README.md); for the architecture, data
+model and slice-based roadmap see [Notes/sevenbowls-plan.md](Notes/sevenbowls-plan.md) (in German).
 
 ## Prerequisites
 
@@ -9,7 +9,7 @@ Node.js 26+ and Docker with Compose. The repo is an npm-workspaces monorepo:
 
 - `apps/api` — Node/TypeScript + Express backend
 - `apps/web` — Vue 3 + TypeScript + Vite SPA
-- `packages/shared` (`@hestia/shared`) — what both sides have to agree on
+- `packages/shared` (`@sevenbowls/shared`) — what both sides have to agree on
 
 The shared package is compiled, and both apps resolve its `dist`, so it is built **first** — that is
 why `npm run typecheck`, `test` and `build` name the three workspaces in order instead of using
@@ -39,7 +39,7 @@ it does in production.
 runs on, and tell Vite about it — it answers only `localhost` and IP addresses otherwise:
 
 ```bash
-DEV_HOSTS=hestia-dev.example.lan npm run dev:up   # comma-separated for several
+DEV_HOSTS=sevenbowls-dev.example.lan npm run dev:up   # comma-separated for several
 ```
 
 The names stay out of the repository on purpose; to keep one, export `DEV_HOSTS` in your shell
@@ -58,7 +58,7 @@ repository.
 ## Design system
 
 The tokens, fonts and base components live in `apps/web/src/design-system/` (prefix `Hs`, CSS
-variables `--hs-…`). Their living reference is the style guide at
+variables `--sb-…`). Their living reference is the style guide at
 **http://localhost:5173/styleguide** — development builds only; a production build leaves the
 page out. It switches between the three colour themes a family can choose from; light and dark
 follow the operating system.
@@ -105,7 +105,7 @@ versioned image and then creates the GitHub release from `CHANGELOG.md`.
 
 ## Versioning a change
 
-The rules live in `Notes/hestia-plan.md` §2.11: a **minor** per finished feature, a **patch** only
+The rules live in `Notes/sevenbowls-plan.md` §2.11: a **minor** per finished feature, a **patch** only
 for a hotfix on a released version, and `X.Y.Z-slice.N` while a feature is still being built. One
 command moves the number through all four `package.json` files and `package-lock.json`:
 

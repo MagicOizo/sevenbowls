@@ -1,5 +1,5 @@
 name: Feature request
-description: An idea for something Hestia should do, or do differently.
+description: An idea for something Sevenbowls should do, or do differently.
 labels: [enhancement]
 body:
   - type: markdown
@@ -18,7 +18,7 @@ body:
     id: proposal
     attributes:
       label: Proposal
-      description: How could Hestia solve it?
+      description: How could Sevenbowls solve it?
     validations:
       required: true
   - type: textarea

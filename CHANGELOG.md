@@ -2,9 +2,20 @@
 
 Each released version has its own section here; the release workflow publishes the matching section
 as the body of the GitHub release. Entries are written in English, like everything else that leaves
-the repository. Version numbers follow the rules in `Notes/hestia-plan.md` §2.11: a minor per
+the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` §2.11: a minor per
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
+
+## 0.1.0-slice.3 — 2026-12-17
+
+Hestia is now **Sevenbowls** — seven bowls for the seven days of a week. The old name's domain
+belongs to someone else, and the project changes its name now, before it holds any data.
+
+- **New image name:** `ghcr.io/magicoizo/sevenbowls`. The earlier previews stay at
+  `ghcr.io/magicoizo/hestia`.
+- **Renamed settings:** pin a version with `SEVENBOWLS_VERSION` (was `HESTIA_VERSION`); the database
+  user and name default to `sevenbowls`; the containers are called `sevenbowls` and `sevenbowls-db`.
+- The app shows the new name in its title, its wordmark and its version answer.
 
 ## 0.1.0-slice.2 — 2026-12-17
 

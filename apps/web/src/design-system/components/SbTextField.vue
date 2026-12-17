@@ -34,11 +34,11 @@ function onInput(event: Event): void {
 </script>
 
 <template>
-  <div class="hs-text-field">
-    <label :for="inputId" class="hs-text-field__label">{{ label }}</label>
+  <div class="sb-text-field">
+    <label :for="inputId" class="sb-text-field__label">{{ label }}</label>
     <input
       :id="inputId"
-      class="hs-text-field__input"
+      class="sb-text-field__input"
       :type="type"
       :autocomplete="autocomplete"
       :required="required"
@@ -47,48 +47,48 @@ function onInput(event: Event): void {
       :aria-describedby="describedBy"
       @input="onInput"
     />
-    <p v-if="hint" :id="hintId" class="hs-text-field__hint">{{ hint }}</p>
-    <p v-if="hasError" :id="errorId" class="hs-text-field__error">{{ error }}</p>
+    <p v-if="hint" :id="hintId" class="sb-text-field__hint">{{ hint }}</p>
+    <p v-if="hasError" :id="errorId" class="sb-text-field__error">{{ error }}</p>
   </div>
 </template>
 
 <style scoped>
-.hs-text-field {
+.sb-text-field {
   display: flex;
   flex-direction: column;
   gap: 0.25em;
 }
 
-.hs-text-field__label {
+.sb-text-field__label {
   font-weight: 700;
-  color: var(--hs-color-text);
+  color: var(--sb-color-text);
 }
 
-.hs-text-field__input {
-  min-height: var(--hs-touch-target);
+.sb-text-field__input {
+  min-height: var(--sb-touch-target);
   padding: 0.5em 0.75em;
-  border: 2px solid var(--hs-color-control-border);
-  border-radius: var(--hs-radius-m);
-  background-color: var(--hs-color-surface);
-  color: var(--hs-color-text);
+  border: 2px solid var(--sb-color-control-border);
+  border-radius: var(--sb-radius-m);
+  background-color: var(--sb-color-surface);
+  color: var(--sb-color-text);
   /* 16px at least: a smaller field makes iOS zoom the page on focus. */
   font: inherit;
   font-size: max(1rem, 16px);
 }
 
-.hs-text-field__input[aria-invalid='true'] {
-  border-color: var(--hs-color-error-fg);
+.sb-text-field__input[aria-invalid='true'] {
+  border-color: var(--sb-color-error-fg);
 }
 
-.hs-text-field__hint {
+.sb-text-field__hint {
   margin: 0;
-  color: var(--hs-color-text-muted);
+  color: var(--sb-color-text-muted);
   font-size: 0.875rem;
 }
 
-.hs-text-field__error {
+.sb-text-field__error {
   margin: 0;
-  color: var(--hs-color-error-fg);
+  color: var(--sb-color-error-fg);
   font-size: 0.875rem;
 }
 </style>

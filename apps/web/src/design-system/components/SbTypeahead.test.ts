@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils';
 import { describe, expect, test } from 'vitest';
 
-import HsTypeahead, { type TypeaheadOption } from './HsTypeahead.vue';
+import SbTypeahead, { type TypeaheadOption } from './SbTypeahead.vue';
 
 const options: TypeaheadOption[] = [
   { value: 'i-1', label: 'Möhren', hint: 'Obst und Gemüse' },
@@ -9,14 +9,14 @@ const options: TypeaheadOption[] = [
   { value: 'i-3', label: 'Zwiebeln' },
 ];
 
-function mountTypeahead(props: Partial<InstanceType<typeof HsTypeahead>['$props']> = {}) {
-  return mount(HsTypeahead, {
+function mountTypeahead(props: Partial<InstanceType<typeof SbTypeahead>['$props']> = {}) {
+  return mount(SbTypeahead, {
     props: { modelValue: null, label: 'Zutat', options, ...props },
     attachTo: document.body,
   });
 }
 
-describe('HsTypeahead', () => {
+describe('SbTypeahead', () => {
   test('shows the label of the chosen option', () => {
     const wrapper = mountTypeahead({ modelValue: 'i-2' });
     expect(wrapper.get('input').element.value).toBe('Rote Linsen');

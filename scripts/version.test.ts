@@ -90,7 +90,7 @@ describe('committed', () => {
   let root = '';
 
   before(() => {
-    root = mkdtempSync(join(tmpdir(), 'hestia-version-'));
+    root = mkdtempSync(join(tmpdir(), 'sevenbowls-version-'));
     const git = (...args: string[]): void => {
       execFileSync('git', args, { cwd: root, stdio: 'ignore' });
     };

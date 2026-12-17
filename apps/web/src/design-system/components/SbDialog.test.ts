@@ -2,13 +2,13 @@ import { mount } from '@vue/test-utils';
 import { describe, expect, test } from 'vitest';
 import { nextTick } from 'vue';
 
-import HsDialog from './HsDialog.vue';
+import SbDialog from './SbDialog.vue';
 
-describe('HsDialog', () => {
+describe('SbDialog', () => {
   test('shows a dialog that is already open when it is mounted', () => {
     // What a v-if produces: the component appears in the tick in which `open`
     // becomes true, so there is no change for a watcher to see.
-    const wrapper = mount(HsDialog, {
+    const wrapper = mount(SbDialog, {
       props: { open: true, title: 'Gericht einplanen' },
       attachTo: document.body,
     });
@@ -17,7 +17,7 @@ describe('HsDialog', () => {
   });
 
   test('opens and closes as the prop changes', async () => {
-    const wrapper = mount(HsDialog, {
+    const wrapper = mount(SbDialog, {
       props: { open: false, title: 'Gericht einplanen' },
       attachTo: document.body,
     });
@@ -31,7 +31,7 @@ describe('HsDialog', () => {
   });
 
   test('asks to be closed by its close button and by Escape', async () => {
-    const wrapper = mount(HsDialog, {
+    const wrapper = mount(SbDialog, {
       props: { open: true, title: 'Gericht einplanen' },
       attachTo: document.body,
     });
@@ -43,7 +43,7 @@ describe('HsDialog', () => {
   });
 
   test('puts the focus in the first field and starts at the top when reopened', async () => {
-    const wrapper = mount(HsDialog, {
+    const wrapper = mount(SbDialog, {
       props: { open: true, title: 'Gericht anlegen' },
       slots: { default: '<input aria-label="Name" />' },
       attachTo: document.body,
@@ -51,7 +51,7 @@ describe('HsDialog', () => {
     await nextTick();
     expect(document.activeElement).toBe(wrapper.get('input').element);
 
-    const body = wrapper.get<HTMLElement>('.hs-dialog__body').element;
+    const body = wrapper.get<HTMLElement>('.sb-dialog__body').element;
     body.scrollTop = 240;
     await wrapper.setProps({ open: false });
     await wrapper.setProps({ open: true });

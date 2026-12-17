@@ -4,7 +4,7 @@
 /// <reference types="node" />
 import { readFileSync } from 'node:fs';
 
-import { DEFAULT_FAMILY_THEME, FAMILY_THEMES } from '@hestia/shared';
+import { DEFAULT_FAMILY_THEME, FAMILY_THEMES } from '@sevenbowls/shared';
 import { describe, expect, test } from 'vitest';
 
 import { CONTRAST_PAIRS, contrastRatio, parseThemes } from './contrast';
@@ -23,7 +23,7 @@ describe('contrastRatio', () => {
 });
 
 describe('tokens.css', () => {
-  test('defines exactly the themes @hestia/shared names', () => {
+  test('defines exactly the themes @sevenbowls/shared names', () => {
     expect([...themes.keys()].sort()).toEqual([...FAMILY_THEMES].sort());
   });
 

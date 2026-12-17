@@ -6,7 +6,7 @@
 
 export type ColorMode = 'light' | 'dark';
 
-/** Every colour token of one theme in one mode, by name without the `--hs-color-` prefix. */
+/** Every colour token of one theme in one mode, by name without the `--sb-color-` prefix. */
 export type TokenSet = Record<string, string>;
 
 /** Relative luminance of a `#rrggbb` colour (WCAG 2.x). */
@@ -46,7 +46,7 @@ function rulesByTheme(css: string, defaultTheme: string): Map<string, TokenSet> 
     const selector = match[1].trim();
     const theme = /\[data-theme='([a-z]+)'\]/.exec(selector)?.[1] ?? defaultTheme;
     const tokens = rules.get(theme) ?? {};
-    for (const declaration of match[2].matchAll(/--hs-color-([a-z-]+):\s*(#[0-9a-f]{6})/gi)) {
+    for (const declaration of match[2].matchAll(/--sb-color-([a-z-]+):\s*(#[0-9a-f]{6})/gi)) {
       tokens[declaration[1]] = declaration[2].toLowerCase();
     }
     rules.set(theme, tokens);

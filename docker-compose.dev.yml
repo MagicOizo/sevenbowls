@@ -5,25 +5,27 @@
 # Managed entirely by `npm run dev:up` / `npm run dev:down`. Teardown only ever
 # removes what this file created (container, network, and — with `--wipe` —
 # the named volume); nothing else on the machine is touched.
+name: sevenbowls-dev
+
 services:
   db:
     image: postgres:18-alpine
-    container_name: hestia-dev-db
+    container_name: sevenbowls-dev-db
     restart: unless-stopped
     environment:
-      POSTGRES_DB: hestia
-      POSTGRES_USER: hestia
-      POSTGRES_PASSWORD: hestia
+      POSTGRES_DB: sevenbowls
+      POSTGRES_USER: sevenbowls
+      POSTGRES_PASSWORD: sevenbowls
     ports:
       - '127.0.0.1:5432:5432'
     volumes:
-      - hestia-dev-db:/var/lib/postgresql
+      - sevenbowls-dev-db:/var/lib/postgresql
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U hestia -d hestia']
+      test: ['CMD-SHELL', 'pg_isready -U sevenbowls -d sevenbowls']
       interval: 5s
       timeout: 5s
       retries: 20
       start_period: 10s
 
 volumes:
-  hestia-dev-db:
+  sevenbowls-dev-db:

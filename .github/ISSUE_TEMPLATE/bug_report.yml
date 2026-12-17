@@ -1,5 +1,5 @@
 name: Bug report
-description: Something in Hestia does not work as it should.
+description: Something in Sevenbowls does not work as it should.
 labels: [bug]
 body:
   - type: markdown
@@ -7,12 +7,12 @@ body:
       value: |
         Thanks for taking the time. English or German are both fine.
 
-        **Hestia holds a family's data. Never paste real names, e-mail addresses, photos or other
+        **Sevenbowls holds a family's data. Never paste real names, e-mail addresses, photos or other
         personal data** — not in the text, not in screenshots, not in log excerpts. Replace them
         with made-up values first.
 
         A security vulnerability does not belong here: please report it privately, see
-        [SECURITY.md](https://github.com/MagicOizo/hestia/blob/main/SECURITY.md).
+        [SECURITY.md](https://github.com/MagicOizo/sevenbowls/blob/main/SECURITY.md).
   - type: input
     id: version
     attributes:
@@ -53,5 +53,5 @@ body:
     id: logs
     attributes:
       label: Log excerpt
-      description: 'If relevant: the matching lines from `docker logs hestia` — checked for personal data.'
+      description: 'If relevant: the matching lines from `docker logs sevenbowls` — checked for personal data.'
       render: text

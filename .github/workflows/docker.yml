@@ -3,9 +3,9 @@ name: Image & release
 # Builds the production image on every push/PR (so a broken Dockerfile is caught
 # in CI), publishes versioned images to GHCR on version tags, and turns such a
 # tag into a GitHub release once its image is in place. See
-# Notes/hestia-plan.md §2.11 for the versioning rules:
-#   v0.10.0          -> ghcr.io/magicoizo/hestia:0.10.0 + :latest, full release
-#   v0.10.0-slice.1  -> ghcr.io/magicoizo/hestia:0.10.0-slice.1, pre-release
+# Notes/sevenbowls-plan.md §2.11 for the versioning rules:
+#   v0.10.0          -> ghcr.io/magicoizo/sevenbowls:0.10.0 + :latest, full release
+#   v0.10.0-slice.1  -> ghcr.io/magicoizo/sevenbowls:0.10.0-slice.1, pre-release
 on:
   push:
     branches: [main]
@@ -60,7 +60,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       # `latest` may only point at the newest *final* release: docker-compose.yml
-      # defaults to it (`${HESTIA_VERSION:-latest}`), so a slice pre-release that
+      # defaults to it (`${SEVENBOWLS_VERSION:-latest}`), so a slice pre-release that
       # moved it would hand every production host a preview. `latest=false` turns
       # off the action's own automation, and the explicit rule below skips any tag
       # carrying a pre-release part (`-slice.1`).
@@ -68,7 +68,7 @@ jobs:
         id: meta
         uses: docker/metadata-action@v6
         with:
-          images: ghcr.io/magicoizo/hestia
+          images: ghcr.io/magicoizo/sevenbowls
           flavor: latest=false
           tags: |
             type=semver,pattern={{version}}

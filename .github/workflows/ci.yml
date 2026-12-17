@@ -19,21 +19,21 @@ jobs:
       postgres:
         image: postgres:18-alpine
         env:
-          POSTGRES_DB: hestia_test
-          POSTGRES_USER: hestia
-          POSTGRES_PASSWORD: hestia
+          POSTGRES_DB: sevenbowls_test
+          POSTGRES_USER: sevenbowls
+          POSTGRES_PASSWORD: sevenbowls
         ports:
           - 5432:5432
         options: >-
-          --health-cmd="pg_isready -U hestia -d hestia_test"
+          --health-cmd="pg_isready -U sevenbowls -d sevenbowls_test"
           --health-interval=10s --health-timeout=5s --health-retries=10
 
     env:
       DB_HOST: 127.0.0.1
       DB_PORT: 5432
-      DB_USER: hestia
-      DB_PASSWORD: hestia
-      DB_NAME: hestia_test
+      DB_USER: sevenbowls
+      DB_PASSWORD: sevenbowls
+      DB_NAME: sevenbowls_test
 
     steps:
       - uses: actions/checkout@v7

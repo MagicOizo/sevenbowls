@@ -35,7 +35,7 @@ export default tseslint.config(
     },
   },
 
-  // Doc-comment sanity checks (Notes/hestia-plan.md §2.10: names over comments,
+  // Doc-comment sanity checks (Notes/sevenbowls-plan.md §2.10: names over comments,
   // but where a comment exists it must be correct) — not a blanket "every
   // function needs a comment" rule, which would contradict §2.10.
   {

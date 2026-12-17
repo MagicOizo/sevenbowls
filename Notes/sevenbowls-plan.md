@@ -1,8 +1,8 @@
-# 1 Hestia Project Plan
+# 1 Sevenbowls Project Plan
 
 ## 1.1 Projektbeschreibung
 
-Hestia ist eine WebApp, mit der eine Familie ihren Essensplan organisiert: Gerichte mit Rezept,
+Sevenbowls ist eine WebApp, mit der eine Familie ihren Essensplan organisiert: Gerichte mit Rezept,
 Zutaten und Bild sammeln, daraus einen Wochenplan erstellen (auch per Vorschlag), spontan aus dem
 Vorhandenen etwas vorschlagen lassen und die Einkaufsliste gemeinsam im Laden abarbeiten.
 
@@ -29,8 +29,9 @@ Arbeitsweise, Struktur und Versionierung ist das Parallelprojekt eunomia
 |---|---|
 | Tech-Stack | wie eunomia, aber **PostgreSQL** statt MariaDB (wegen Row-Level-Security) |
 | Android | zuerst **PWA** (installierbar, Einkaufsliste offline); API so gebaut, dass ein nativer Client später andocken kann |
+| Name | **Sevenbowls** (2026-12-17): sieben Schüsseln für sieben Tage, passend zum Schalen-Logo; Domains `sevenbowls.de` und `sevenbowls.app` (`.com` ist vergeben). Bis `0.1.0-slice.2` hieß das Projekt **Hestia** (Göttin des Herdfeuers); `hestia.de` gehört einer Firma, daher der Wechsel vor der ersten Datenbank. |
 | Design | **neu gestalten**: Regeln von eunomia (WCAG AA, Dark Mode per System, Tastatur, Dialog-Regeln) übernehmen, Look neu: **warm, küchennah** |
-| Repository | wie eunomia: öffentlich (`MagicOizo/hestia`), MIT, GHCR-Image, Releases aus `CHANGELOG.md` |
+| Repository | wie eunomia: öffentlich (`MagicOizo/sevenbowls`), MIT, GHCR-Image, Releases aus `CHANGELOG.md` |
 | Sicht des Server-Admins | durch **Rechte + PostgreSQL-RLS** gesperrt; keine Verschlüsselung je Familie |
 | Familie bei der Anmeldung | **Kennung im Pfad** (`/f/<kennung>`) |
 | Familien je Konto | **genau eine** |
@@ -78,13 +79,13 @@ Arbeitsweise, Struktur und Versionierung ist das Parallelprojekt eunomia
 
 | Bereich | Entscheidung | Begründung |
 |---|---|---|
-| Repo-Struktur | Monorepo, npm workspaces: `apps/api`, `apps/web`, `packages/shared` (`@hestia/shared`) | wie eunomia; `shared` enthält, was beide Seiten gleich benennen oder entscheiden (Fehlercodes, Enums, Rechte, Settings-Schlüssel, Einheiten, Formate) und wird zuerst gebaut |
+| Repo-Struktur | Monorepo, npm workspaces: `apps/api`, `apps/web`, `packages/shared` (`@sevenbowls/shared`) | wie eunomia; `shared` enthält, was beide Seiten gleich benennen oder entscheiden (Fehlercodes, Enums, Rechte, Settings-Schlüssel, Einheiten, Formate) und wird zuerst gebaut |
 | Backend | TypeScript auf Node.js 26, Express 5 | wie eunomia |
 | Frontend | Vue 3 (`<script setup>`) + TypeScript + Vite, `vue-router`, `pinia`, `vue-i18n`, `vite-plugin-pwa` | wie eunomia, plus PWA |
 | Datenbank | **PostgreSQL 18** | Row-Level-Security erzwingt die Mandantentrennung in der Datenbank selbst (2.4) |
 | DB-Zugriff | rohes SQL über `pg`, kein ORM | wie eunomia; Typen über eine Tabellenbeschreibung, nicht über `as` (eunomia 2.8) |
 | Migrationen | `umzug` mit handgeschriebenen SQL-Migrationen | wie eunomia |
-| Validierung | `zod`, Schemas in `@hestia/shared` | wie eunomia |
+| Validierung | `zod`, Schemas in `@sevenbowls/shared` | wie eunomia |
 | Anmeldung | `@simplewebauthn/server`/`browser` (Passkeys), eigener Mail-Code-Ablauf, `openid-client` (OIDC), `jose` (JWT) | OIDC-Ablauf nach eunomias `Notes/oidc-blueprint.md` |
 | Live-Abgleich | **Server-Sent Events** für Änderungen, Schreiben über REST | einfacher als WebSockets, läuft durch jeden Reverse Proxy |
 | Offline | Service Worker + IndexedDB-Warteschlange für Abhaken/freie Einträge | nur die Einkaufsliste |
@@ -125,16 +126,16 @@ Vorgang um), Datumsfelder als `DATE`, Zeitstempel als `timestamptz`.
   (Plan / Ad-hoc / frei), `checkedAt`, `checkedBy`, Änderungszähler für den Offline-Abgleich
 - `files` — Metadaten zu Bildern und PDFs; der Inhalt liegt im Datei-Speicher (2.6)
 
-Einheiten sind eine feste Liste in `@hestia/shared` mit Umrechnung innerhalb einer Dimension
+Einheiten sind eine feste Liste in `@sevenbowls/shared` mit Umrechnung innerhalb einer Dimension
 (g/kg, ml/l, TL/EL); die Einkaufsliste summiert nur, was sich umrechnen lässt, und zeigt den Rest
 als getrennte Zeilen.
 
 ## 2.4 Mandanten und Rechte
 
 **Trennung in der Datenbank.** Jede Familientabelle hat eine RLS-Policy
-`family_id = current_setting('hestia.family_id')`. Die App verbindet sich als Rolle ohne
+`family_id = current_setting('sevenbowls.family_id')`. Die App verbindet sich als Rolle ohne
 `BYPASSRLS`, die nicht Eigentümerin der Tabellen ist; jede Anfrage einer Familie läuft in einer
-Transaktion mit `SET LOCAL hestia.family_id`. Ohne gesetzte Familie sieht eine Abfrage **nichts**.
+Transaktion mit `SET LOCAL sevenbowls.family_id`. Ohne gesetzte Familie sieht eine Abfrage **nichts**.
 Ein Test hält eine Inventarliste aller Tabellen gegen den Katalog: jede Tabelle mit `family_id` muss
 RLS aktiviert und erzwungen haben, sonst bricht die Suite (Vorbild: eunomias Export-Inventar).
 
@@ -201,7 +202,7 @@ Daraus folgt:
 - **Eigenes Bundle:** Die Admin-Oberfläche ist ein eigener Vite-Einstieg. Das Bundle der Familien-App
   enthält keinen Admin-Code und verlinkt nicht auf `/admin/`; ist der Präfix am Proxy gesperrt,
   verrät die öffentliche Seite nicht einmal, dass es ihn gibt.
-- **Getrennte Sitzungen:** eigene JWT-Audience (`hestia-admin` vs. `hestia-family`), eigener
+- **Getrennte Sitzungen:** eigene JWT-Audience (`sevenbowls-admin` vs. `sevenbowls-family`), eigener
   Signierschlüssel, eigener Refresh-Cookie mit `Path=/admin/api/v1/auth`. Ein Familien-Token gilt
   im Admin-Bereich nicht und umgekehrt. Kürzere Laufzeiten als für Familien (Vorschlag: Access 5
   Minuten, Sitzung höchstens 8 Stunden, kein „angemeldet bleiben").
@@ -224,7 +225,7 @@ Daraus folgt:
 zentrale Methode für Familien Mail-Codes erlaubt. Mail ist der schwächste Weg (abfangbar, anfällig
 für Phishing), und ein übernommenes Admin-Konto trifft jede Familie der Instanz.
 
-- **Erster Server-Admin:** `docker exec hestia npm run admin:create -- <mail>` (Name endgültig in
+- **Erster Server-Admin:** `docker exec sevenbowls npm run admin:create -- <mail>` (Name endgültig in
   Slice 3) erzeugt einen einmaligen, kurzlebigen Einrichtungslink. Wer ihn öffnet, muss einen
   Passkey anlegen. Es gibt keinen Einrichtungsschritt im Browser, den der Erste gewinnt, der die
   Instanz im Internet findet.
@@ -297,20 +298,20 @@ das Fehlende auf die Einkaufsliste setzen.
 - Icons: Font Awesome Free, dekorative Icons `aria-hidden`, Icon-Knöpfe mit `aria-label`.
 - Eine Style-Guide-Seite als lebende Referenz aller Grundkomponenten.
 
-**Neu für hestia:**
+**Neu für Sevenbowls:**
 
 - **Look: warm, küchennah** — Erdtöne, Bilder der Gerichte groß und als Karten. Festgelegt in
   Slice 1 (2026-12-17) aus einer Vergleichsseite mit Varianten:
   - **Themes je Familie:** drei Farb-Themes — `paprika` (Paprika & Salbei, **Standard**),
     `terrakotta` (Terrakotta & Creme), `olive` (Olivgarten) —, jedes mit Hell- und Dunkel-Satz.
-    Namen in `@hestia/shared` (`FAMILY_THEMES`), Werte in `apps/web/src/design-system/tokens.css`,
+    Namen in `@sevenbowls/shared` (`FAMILY_THEMES`), Werte in `apps/web/src/design-system/tokens.css`,
     gesetzt als `data-theme` auf `<html>`. Die Auswahl speichern die Familien-Einstellungen (Paket
     Familien & Anmeldung, Slice 9); bis dahin, unter `/admin/` und vor der Anmeldung gilt der Standard.
   - **Schriften:** Lora (Überschriften, Wortmarke) und Nunito Sans (Text), OFL, über Fontsource
     selbst ausgeliefert.
-  - **Logo:** eine Schale mit zwei Blättern (Essen, gesund, abwechslungsreich — die Flamme der
-    Namensgeberin trat dahinter zurück). Eigene, feste Farben in jedem Theme; nur Hell/Dunkel wechselt.
-  - Komponenten mit Präfix `Hs`, Tokens `--hs-…`; die Anlegen-Zeile der Typeahead steht **hinter**
+  - **Logo:** eine Schale mit zwei Blättern (Essen, gesund, abwechslungsreich — statt der Herdflamme
+    des Arbeitsnamens Hestia). Eigene, feste Farben in jedem Theme; nur Hell/Dunkel wechselt.
+  - Komponenten mit Präfix `Sb`, Tokens `--sb-…`; die Anlegen-Zeile der Typeahead steht **hinter**
     den Treffern (Enter auf „Zwie“ nimmt „Zwiebeln“, legt nicht „Zwie“ an — Abweichung von eunomia).
 - **Mobile first:** eingekauft wird mit dem Handy. Auf dem Handy eine untere Navigationsleiste, auf
   breiten Bildschirmen eine Seitenleiste. Große Trefferflächen in der Einkaufsliste.
@@ -395,7 +396,7 @@ Vor 1.0.0 folgt ein vollständiger Sicherheits- und Code-Review wie in eunomia.
   laufen.
 - **Schutz gegen Veröffentlichung durch den Assistenten:** `.claude/settings.json` mit Deny-Regeln
   und dem PreToolUse-Hook `block-remote-writes.py` aus eunomia (samt Tests).
-- **Notizen:** `Notes/hestia-plan.md` (dieser Plan), `Notes/issues.md` (Befunde aus der Nutzung, mit
+- **Notizen:** `Notes/sevenbowls-plan.md` (dieser Plan), `Notes/issues.md` (Befunde aus der Nutzung, mit
   Vermerk `Umgesetzt mit vX.Y.Z-slice.N`), `Notes/Arbeitsstand.md` (Schreibtisch des laufenden Pakets,
   wird danach geleert; nichts verweist darauf), `CHANGELOG.md` (Quelle der Release-Texte).
 - **Dev-Umgebung host-basiert:** nur PostgreSQL läuft in Docker, API und Web auf dem Host
@@ -431,7 +432,7 @@ Ad-hoc-Anlegen, Karte für Gerichte, Listeneintrag zum Abhaken), Style-Guide-Sei
 
 ### Slice 2 — Datenbank, RLS & Migrationen
 `umzug` + erste Migration, Rollen (Eigentümer vs. App-Rolle ohne `BYPASSRLS`), RLS-Grundgerüst,
-Transaktions-Helfer mit `SET LOCAL hestia.family_id`, RLS-Inventartest, Migration beim Start mit
+Transaktions-Helfer mit `SET LOCAL sevenbowls.family_id`, RLS-Inventartest, Migration beim Start mit
 Advisory Lock, Seed, Backup-/Restore-Skripte.
 **DoD:** frische DB → Migration → Seed; zweiter Start ändert nichts; eine Abfrage ohne Familie sieht
 nichts; der Inventartest bricht bei einer Tabelle ohne Policy.
@@ -467,7 +468,7 @@ Familien-App enthält keinen Admin-Code (Build-Prüfung).
 
 ## Paket Gerichte (→ 0.3.0)
 
-- **Slice 11 — Zutaten & Abteilungen:** Katalog mit Abteilungen, Einheiten aus `@hestia/shared`.
+- **Slice 11 — Zutaten & Abteilungen:** Katalog mit Abteilungen, Einheiten aus `@sevenbowls/shared`.
 - **Slice 12 — Gerichte:** Liste als Karten mit Suche und Filtern, Anzeige-/Bearbeiten-Maske,
   Zutatenliste, Bewertung, Kindertauglichkeit, Frequenz, Monate/Wochentage/Mahlzeiten.
 - **Slice 13 — Dateien:** Speicher-Schnittstelle, Bild- und PDF-Upload, Auslieferung.

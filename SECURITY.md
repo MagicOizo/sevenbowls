@@ -1,6 +1,6 @@
 # Security policy
 
-Hestia holds a family's data and is meant to be reachable from the internet, so security reports
+Sevenbowls holds a family's data and is meant to be reachable from the internet, so security reports
 are taken seriously.
 
 ## Supported versions
@@ -11,7 +11,7 @@ update to the latest release first and check whether the problem still exists.
 ## Reporting a vulnerability
 
 **Please do not open a public issue.** Report it privately through GitHub instead:
-[Report a vulnerability](https://github.com/MagicOizo/hestia/security/advisories/new). Only the
+[Report a vulnerability](https://github.com/MagicOizo/sevenbowls/security/advisories/new). Only the
 maintainer can see the report.
 
 A helpful report contains:
@@ -27,6 +27,6 @@ Never include real personal data from an instance in the report.
 
 ## What to expect
 
-Hestia is maintained by one person in their spare time, so there are no guaranteed response times.
+Sevenbowls is maintained by one person in their spare time, so there are no guaranteed response times.
 You will get an answer, and a confirmed vulnerability is fixed in a patch release whose release
 notes credit you — unless you prefer not to be named.

@@ -1,8 +1,8 @@
 {
-  "name": "@hestia/api",
-  "version": "0.1.0-slice.2",
+  "name": "@sevenbowls/api",
+  "version": "0.1.0-slice.3",
   "private": true,
-  "description": "Hestia backend API.",
+  "description": "Sevenbowls backend API.",
   "type": "module",
   "engines": {
     "node": ">=26"
@@ -17,7 +17,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@hestia/shared": "*",
+    "@sevenbowls/shared": "*",
     "express": "^5.3.0",
     "helmet": "^9.0.0"
   },

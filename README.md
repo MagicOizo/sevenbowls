@@ -1,13 +1,16 @@
-# Hestia
+# Sevenbowls
 
 Self-hosted web app for planning family meals: collect dishes with recipes, ingredients and photos,
 build weekly plans with suggestions based on season and frequency, find ideas from what's in the
 fridge, and shop together with a live, offline-capable list. Multi-tenant for hosting, light enough
 for a home lab.
 
+The name: seven bowls for the seven days of a week. Until `0.1.0-slice.2` the project was called
+Hestia; those images stay at `ghcr.io/magicoizo/hestia`.
+
 > **Status: early development.** This is the project skeleton (`0.1.0-slice.N` previews). It starts
 > and answers its version, but has no features yet. Do not run it for real use. The roadmap is in
-> [Notes/hestia-plan.md](Notes/hestia-plan.md) (in German).
+> [Notes/sevenbowls-plan.md](Notes/sevenbowls-plan.md) (in German).
 
 ## Planned features
 
@@ -24,7 +27,7 @@ for a home lab.
 
 ## Running it
 
-Hestia ships as a Docker image (`ghcr.io/magicoizo/hestia`) with a PostgreSQL database next to it.
+Sevenbowls ships as a Docker image (`ghcr.io/magicoizo/sevenbowls`) with a PostgreSQL database next to it.
 A host needs only `docker-compose.yml` and a `.env`:
 
 ```bash

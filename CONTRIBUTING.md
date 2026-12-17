@@ -1,12 +1,12 @@
-# Contributing to Hestia
+# Contributing to Sevenbowls
 
-Thanks for your interest. Hestia is a one-person project: the maintainer is the only one who commits
+Thanks for your interest. Sevenbowls is a one-person project: the maintainer is the only one who commits
 to this repository, and decides what goes in. Contributions are still welcome — they just start as
 an issue rather than as code.
 
 ## Reporting a bug or suggesting a feature
 
-Open an [issue](https://github.com/MagicOizo/hestia/issues/new/choose) and pick the matching
+Open an [issue](https://github.com/MagicOizo/sevenbowls/issues/new/choose) and pick the matching
 template. English or German are both fine.
 
 **Never put real names, e-mail addresses, photos or other personal data into an issue, a screenshot
@@ -18,7 +18,7 @@ Please do not open a pull request out of the blue. Describe the change in an iss
 agree on it there, you are welcome to send a pull request for it. Pull requests without such an
 agreement are closed, however good they are — not out of disrespect, but because every change has
 to fit a plan the maintainer keeps for the whole project
-([Notes/hestia-plan.md](Notes/hestia-plan.md), in German).
+([Notes/sevenbowls-plan.md](Notes/sevenbowls-plan.md), in German).
 
 If a pull request has been agreed on:
 

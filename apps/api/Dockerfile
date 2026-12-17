@@ -42,26 +42,26 @@ COPY packages/shared/package.json ./packages/shared/package.json
 # The web manifest is still copied because npm ci checks the lockfile against
 # every workspace; a link it leaves behind would point nowhere here, so it goes.
 RUN npm ci --omit=dev -w apps/api \
-  && rm -f node_modules/@hestia/web
+  && rm -f node_modules/@sevenbowls/web
 
 # ---------- Production image ----------
 FROM node:26-alpine AS production
 ENV NODE_ENV=production
 WORKDIR /app
 
-RUN addgroup -g 1001 -S nodejs && adduser -S hestia -u 1001 -G nodejs
+RUN addgroup -g 1001 -S nodejs && adduser -S sevenbowls -u 1001 -G nodejs
 
-COPY --from=prod-deps --chown=hestia:nodejs /app/node_modules ./node_modules
-COPY --from=build --chown=hestia:nodejs /app/apps/api/dist ./apps/api/dist
-COPY --from=build --chown=hestia:nodejs /app/apps/web/dist ./apps/web/dist
-# node_modules/@hestia/shared is a symlink into packages/shared, so the package
+COPY --from=prod-deps --chown=sevenbowls:nodejs /app/node_modules ./node_modules
+COPY --from=build --chown=sevenbowls:nodejs /app/apps/api/dist ./apps/api/dist
+COPY --from=build --chown=sevenbowls:nodejs /app/apps/web/dist ./apps/web/dist
+# node_modules/@sevenbowls/shared is a symlink into packages/shared, so the package
 # has to be here too — its manifest for the resolver, its dist for the code.
-COPY --from=build --chown=hestia:nodejs /app/packages/shared/dist ./packages/shared/dist
-COPY --chown=hestia:nodejs packages/shared/package.json ./packages/shared/package.json
-COPY --chown=hestia:nodejs apps/api/package.json ./apps/api/package.json
-COPY --chown=hestia:nodejs package.json ./package.json
+COPY --from=build --chown=sevenbowls:nodejs /app/packages/shared/dist ./packages/shared/dist
+COPY --chown=sevenbowls:nodejs packages/shared/package.json ./packages/shared/package.json
+COPY --chown=sevenbowls:nodejs apps/api/package.json ./apps/api/package.json
+COPY --chown=sevenbowls:nodejs package.json ./package.json
 
-USER hestia
+USER sevenbowls
 EXPOSE 3000
 
 # The JSON version endpoint is the liveness target ('/' serves the SPA).

@@ -1,5 +1,5 @@
 /**
- * Moves Hestia's version number, the way Notes/hestia-plan.md §2.11 defines it:
+ * Moves Sevenbowls's version number, the way Notes/sevenbowls-plan.md §2.11 defines it:
  * a minor per finished feature, a patch only for a hotfix on a released minor,
  * and every slice on the way to the next feature as a `-slice.N` pre-release.
  *

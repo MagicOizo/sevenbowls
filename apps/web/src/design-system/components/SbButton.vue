@@ -36,13 +36,13 @@ const props = withDefaults(
 );
 
 if (import.meta.env.DEV && props.iconOnly && !props.ariaLabel) {
-  console.warn('[HsButton] icon-only buttons must set an ariaLabel for screen reader users.');
+  console.warn('[SbButton] icon-only buttons must set an ariaLabel for screen reader users.');
 }
 
 const classes = computed(() => [
-  'hs-button',
-  `hs-button--${props.variant}`,
-  { 'hs-button--icon-only': props.iconOnly },
+  'sb-button',
+  `sb-button--${props.variant}`,
+  { 'sb-button--icon-only': props.iconOnly },
 ]);
 </script>
 
@@ -81,16 +81,16 @@ const classes = computed(() => [
 </template>
 
 <style scoped>
-.hs-button {
+.sb-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.5em;
-  min-height: var(--hs-touch-target);
+  min-height: var(--sb-touch-target);
   padding: 0.5em 1.25em;
   border: 2px solid transparent;
-  border-radius: var(--hs-radius-m);
-  font-family: var(--hs-font-body);
+  border-radius: var(--sb-radius-m);
+  font-family: var(--sb-font-body);
   font-size: 1rem;
   font-weight: 700;
   text-decoration: none;
@@ -101,50 +101,50 @@ const classes = computed(() => [
     color 120ms ease;
 }
 
-.hs-button:disabled {
+.sb-button:disabled {
   cursor: not-allowed;
   opacity: 0.6;
 }
 
-.hs-button--primary {
-  background-color: var(--hs-color-primary);
-  border-color: var(--hs-color-primary);
-  color: var(--hs-color-on-primary);
+.sb-button--primary {
+  background-color: var(--sb-color-primary);
+  border-color: var(--sb-color-primary);
+  color: var(--sb-color-on-primary);
 }
 
 /* Mixing toward the label colour keeps the label's contrast in both modes:
    darker under a white label, lighter under a dark one. */
-.hs-button--primary:hover:not(:disabled) {
-  background-color: color-mix(in srgb, var(--hs-color-primary) 85%, var(--hs-color-text));
-  border-color: color-mix(in srgb, var(--hs-color-primary) 85%, var(--hs-color-text));
+.sb-button--primary:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--sb-color-primary) 85%, var(--sb-color-text));
+  border-color: color-mix(in srgb, var(--sb-color-primary) 85%, var(--sb-color-text));
 }
 
-.hs-button--secondary {
+.sb-button--secondary {
   background-color: transparent;
-  border-color: var(--hs-color-primary-text);
-  color: var(--hs-color-primary-text);
+  border-color: var(--sb-color-primary-text);
+  color: var(--sb-color-primary-text);
 }
 
-.hs-button--secondary:hover:not(:disabled) {
-  background-color: var(--hs-color-primary-soft);
+.sb-button--secondary:hover:not(:disabled) {
+  background-color: var(--sb-color-primary-soft);
 }
 
 /* Low-emphasis icon actions (a dialog's close): muted at rest, primary on
    hover and focus — never competing with the content. */
-.hs-button--ghost {
+.sb-button--ghost {
   background-color: transparent;
-  color: var(--hs-color-text-muted);
+  color: var(--sb-color-text-muted);
   font-weight: 400;
 }
 
-.hs-button--ghost:hover:not(:disabled),
-.hs-button--ghost:focus-visible {
-  color: var(--hs-color-primary-text);
-  background-color: var(--hs-color-primary-soft);
+.sb-button--ghost:hover:not(:disabled),
+.sb-button--ghost:focus-visible {
+  color: var(--sb-color-primary-text);
+  background-color: var(--sb-color-primary-soft);
 }
 
-.hs-button--icon-only {
-  min-width: var(--hs-touch-target);
+.sb-button--icon-only {
+  min-width: var(--sb-touch-target);
   padding: 0.5em;
 }
 </style>

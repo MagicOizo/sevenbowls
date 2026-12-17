@@ -1,4 +1,4 @@
-import { DEFAULT_FAMILY_THEME, type FamilyTheme } from '@hestia/shared';
+import { DEFAULT_FAMILY_THEME, type FamilyTheme } from '@sevenbowls/shared';
 
 /**
  * Switches the colour theme (tokens.css) by writing its name to `data-theme`

@@ -11,7 +11,7 @@ import en from '../locales/en.json';
  * For now only the design-system components read from it, and the language
  * stays German. Language detection, the remaining catalogues and the lint
  * rule against text in templates follow with the SPA shell (Slice 4,
- * Notes/hestia-plan.md §3).
+ * Notes/sevenbowls-plan.md §3).
  */
 export type MessageSchema = typeof de;
 

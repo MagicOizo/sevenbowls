@@ -4,7 +4,7 @@ import test from 'node:test';
 import { DEFAULT_FAMILY_THEME, FAMILY_THEMES, isFamilyTheme, PRODUCT_NAME } from './index.js';
 
 test('the package exports the product name', () => {
-  assert.equal(PRODUCT_NAME, 'Hestia');
+  assert.equal(PRODUCT_NAME, 'Sevenbowls');
 });
 
 test('the default theme is one of the themes', () => {

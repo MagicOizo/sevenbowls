@@ -11,11 +11,11 @@ tables are that computation written out; regenerate them when a token changes.
 
 Not measured on purpose:
 
-- `--hs-color-border` draws decorative lines (card edges, dividers). Nothing depends on seeing it;
-  fields and check boxes use `--hs-color-control-border`.
-- `--hs-color-accent` (the filled rating stars) never carries text, and the rating is always
+- `--sb-color-border` draws decorative lines (card edges, dividers). Nothing depends on seeing it;
+  fields and check boxes use `--sb-color-control-border`.
+- `--sb-color-accent` (the filled rating stars) never carries text, and the rating is always
   written beside the stars.
-- `--hs-logo-*`: the logo keeps its colours in every theme and stands beside the wordmark.
+- `--sb-logo-*`: the logo keeps its colours in every theme and stands beside the wordmark.
 - A disabled control is dimmed to 60 % and exempt (WCAG 1.4.3); it says why in its tooltip.
 
 In jsdom, axe cannot paint, so `StyleGuideView.a11y.test.ts` runs without its contrast rule. In a

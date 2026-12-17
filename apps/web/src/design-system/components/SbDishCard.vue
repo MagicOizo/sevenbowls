@@ -4,11 +4,11 @@ import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
-import HsLogo from './HsLogo.vue';
+import SbLogo from './SbLogo.vue';
 
 /**
  * A dish as a card: the picture large, the name, the family's rating and how
- * well the children take it (Notes/hestia-plan.md §2.3, §2.9). Every value is
+ * well the children take it (Notes/sevenbowls-plan.md §2.3, §2.9). Every value is
  * text as well — the stars are decoration beside "4/5", read out in full.
  *
  * With `to` the whole card is one link: the name is the link and its ::after
@@ -42,22 +42,22 @@ const kidsText = computed(() =>
 </script>
 
 <template>
-  <article class="hs-dish-card" :class="{ 'is-link': to }">
-    <div class="hs-dish-card__picture">
+  <article class="sb-dish-card" :class="{ 'is-link': to }">
+    <div class="sb-dish-card__picture">
       <img v-if="imageUrl" :src="imageUrl" alt="" loading="lazy" />
-      <div v-else class="hs-dish-card__placeholder">
-        <HsLogo :size="56" />
+      <div v-else class="sb-dish-card__placeholder">
+        <SbLogo :size="56" />
         <span>{{ t('components.dishCard.noImage') }}</span>
       </div>
     </div>
-    <div class="hs-dish-card__body">
-      <h3 class="hs-dish-card__title">
-        <RouterLink v-if="to" :to="to" class="hs-dish-card__link">{{ title }}</RouterLink>
+    <div class="sb-dish-card__body">
+      <h3 class="sb-dish-card__title">
+        <RouterLink v-if="to" :to="to" class="sb-dish-card__link">{{ title }}</RouterLink>
         <template v-else>{{ title }}</template>
       </h3>
-      <p v-if="rating !== null || kidsText || meta" class="hs-dish-card__facts">
-        <span v-if="rating !== null" class="hs-dish-card__rating">
-          <span class="hs-dish-card__stars" aria-hidden="true">
+      <p v-if="rating !== null || kidsText || meta" class="sb-dish-card__facts">
+        <span v-if="rating !== null" class="sb-dish-card__rating">
+          <span class="sb-dish-card__stars" aria-hidden="true">
             <FontAwesomeIcon
               v-for="(filled, i) in stars"
               :key="i"
@@ -66,17 +66,17 @@ const kidsText = computed(() =>
             />
           </span>
           <span aria-hidden="true">{{ t('components.dishCard.ratingShort', { n: rating }) }}</span>
-          <span class="hs-visually-hidden">{{
+          <span class="sb-visually-hidden">{{
             t('components.dishCard.rating', { n: rating })
           }}</span>
         </span>
-        <span v-if="kidsText" class="hs-dish-card__kids">
+        <span v-if="kidsText" class="sb-dish-card__kids">
           <FontAwesomeIcon :icon="faChild" aria-hidden="true" />
           {{ kidsText }}
         </span>
         <span v-if="meta">{{ meta }}</span>
       </p>
-      <div v-if="$slots.badges" class="hs-dish-card__badges">
+      <div v-if="$slots.badges" class="sb-dish-card__badges">
         <slot name="badges" />
       </div>
     </div>
@@ -84,108 +84,108 @@ const kidsText = computed(() =>
 </template>
 
 <style scoped>
-.hs-dish-card {
+.sb-dish-card {
   position: relative;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid var(--hs-color-border);
-  border-radius: var(--hs-radius-l);
-  background-color: var(--hs-color-surface);
-  box-shadow: var(--hs-shadow-card);
+  border: 1px solid var(--sb-color-border);
+  border-radius: var(--sb-radius-l);
+  background-color: var(--sb-color-surface);
+  box-shadow: var(--sb-shadow-card);
 }
 
-.hs-dish-card.is-link:hover {
-  border-color: var(--hs-color-control-border);
+.sb-dish-card.is-link:hover {
+  border-color: var(--sb-color-control-border);
 }
 
 /* The focus ring belongs around the card, not around the name: the card is
    what the link stands for. */
-.hs-dish-card.is-link:has(:focus-visible) {
-  outline: var(--hs-focus-ring-width) solid var(--hs-color-focus-ring);
-  outline-offset: var(--hs-focus-ring-offset);
+.sb-dish-card.is-link:has(:focus-visible) {
+  outline: var(--sb-focus-ring-width) solid var(--sb-color-focus-ring);
+  outline-offset: var(--sb-focus-ring-offset);
 }
 
-.hs-dish-card__picture {
+.sb-dish-card__picture {
   aspect-ratio: 16 / 10;
-  background-color: var(--hs-color-secondary-soft);
+  background-color: var(--sb-color-secondary-soft);
 }
 
-.hs-dish-card__picture img {
+.sb-dish-card__picture img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
 
-.hs-dish-card__placeholder {
+.sb-dish-card__placeholder {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
   height: 100%;
-  color: var(--hs-color-secondary-text);
+  color: var(--sb-color-secondary-text);
   font-size: 0.875rem;
 }
 
-.hs-dish-card__body {
+.sb-dish-card__body {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
   padding: 0.875rem 1rem 1rem;
 }
 
-.hs-dish-card__title {
+.sb-dish-card__title {
   margin: 0;
   font-size: 1.25rem;
 }
 
-.hs-dish-card__link {
+.sb-dish-card__link {
   color: inherit;
   text-decoration: none;
 }
 
-.hs-dish-card__link:focus-visible {
+.sb-dish-card__link:focus-visible {
   outline: none;
 }
 
-.hs-dish-card__link::after {
+.sb-dish-card__link::after {
   content: '';
   position: absolute;
   inset: 0;
 }
 
-.hs-dish-card__facts {
+.sb-dish-card__facts {
   display: flex;
   flex-wrap: wrap;
   gap: 0.25rem 1rem;
   margin: 0;
-  color: var(--hs-color-text-muted);
+  color: var(--sb-color-text-muted);
   font-size: 0.875rem;
 }
 
-.hs-dish-card__rating,
-.hs-dish-card__kids {
+.sb-dish-card__rating,
+.sb-dish-card__kids {
   display: inline-flex;
   align-items: center;
   gap: 0.35em;
 }
 
-.hs-dish-card__stars {
+.sb-dish-card__stars {
   display: inline-flex;
   gap: 0.1em;
 }
 
 .is-filled {
-  color: var(--hs-color-accent);
+  color: var(--sb-color-accent);
 }
 
 .is-empty {
-  color: var(--hs-color-border);
+  color: var(--sb-color-border);
 }
 
-.hs-dish-card__badges {
+.sb-dish-card__badges {
   display: flex;
   flex-wrap: wrap;
   gap: 0.375rem;

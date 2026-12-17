@@ -19,7 +19,7 @@ const devRoutes: RouteRecordRaw[] = import.meta.env.DEV
 
 /**
  * The route table. The navigation itself is fixed in Slice 4
- * (Notes/hestia-plan.md §2.9); until then there is only the start page.
+ * (Notes/sevenbowls-plan.md §2.9); until then there is only the start page.
  */
 export const router = createRouter({
   history: createWebHistory(),

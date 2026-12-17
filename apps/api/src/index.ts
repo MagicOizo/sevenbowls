@@ -1,7 +1,7 @@
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { PRODUCT_NAME } from '@hestia/shared';
+import { PRODUCT_NAME } from '@sevenbowls/shared';
 
 import { createApp } from './app.js';
 

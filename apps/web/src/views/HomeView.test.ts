@@ -12,14 +12,14 @@ describe('HomeView', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () =>
-        Response.json({ name: 'Hestia', version: '0.1.0-slice.1', environment: 'test' }),
+        Response.json({ name: 'Sevenbowls', version: '0.1.0-slice.1', environment: 'test' }),
       ),
     );
 
     const wrapper = mount(HomeView, { global: { stubs: { RouterLink: true } } });
     await flushPromises();
 
-    expect(wrapper.find('h1').text()).toBe('Hestia');
+    expect(wrapper.find('h1').text()).toBe('Sevenbowls');
     expect(wrapper.get('[data-testid="version"]').text()).toContain('0.1.0-slice.1');
   });
 

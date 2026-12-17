@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue';
 
-import HsLogo from '../design-system/components/HsLogo.vue';
+import SbLogo from '../design-system/components/SbLogo.vue';
 import { fetchAppInfo, type AppInfo } from '../lib/app-info';
 
 /*
@@ -19,7 +19,7 @@ onMounted(async () => {
 
 <template>
   <main class="home">
-    <h1><HsLogo :size="72" wordmark /></h1>
+    <h1><SbLogo :size="72" wordmark /></h1>
     <p v-if="info" data-testid="version">Version {{ info.version }} ({{ info.environment }})</p>
     <p v-else data-testid="version">Version unbekannt – API nicht erreichbar</p>
     <RouterLink v-if="isDev" to="/styleguide">Style-Guide</RouterLink>
@@ -44,6 +44,6 @@ onMounted(async () => {
 
 .home p {
   margin: 0;
-  color: var(--hs-color-text-muted);
+  color: var(--sb-color-text-muted);
 }
 </style>

@@ -1,21 +1,21 @@
 <script setup lang="ts">
-import { DEFAULT_FAMILY_THEME, FAMILY_THEMES, type FamilyTheme } from '@hestia/shared';
+import { DEFAULT_FAMILY_THEME, FAMILY_THEMES, type FamilyTheme } from '@sevenbowls/shared';
 import { faCalendarPlus, faLeaf, faRepeat, faSnowflake } from '@fortawesome/free-solid-svg-icons';
 import { onUnmounted, ref } from 'vue';
 
-import HsBadge from './components/HsBadge.vue';
-import HsButton from './components/HsButton.vue';
-import HsCheckItem from './components/HsCheckItem.vue';
-import HsDialog from './components/HsDialog.vue';
-import HsDishCard from './components/HsDishCard.vue';
-import HsLogo from './components/HsLogo.vue';
-import HsTextField from './components/HsTextField.vue';
-import HsToggle from './components/HsToggle.vue';
-import HsTypeahead, { type TypeaheadOption } from './components/HsTypeahead.vue';
+import SbBadge from './components/SbBadge.vue';
+import SbButton from './components/SbButton.vue';
+import SbCheckItem from './components/SbCheckItem.vue';
+import SbDialog from './components/SbDialog.vue';
+import SbDishCard from './components/SbDishCard.vue';
+import SbLogo from './components/SbLogo.vue';
+import SbTextField from './components/SbTextField.vue';
+import SbToggle from './components/SbToggle.vue';
+import SbTypeahead, { type TypeaheadOption } from './components/SbTypeahead.vue';
 import { applyTheme } from './theme';
 
 /*
- * The living reference of the design system (Notes/hestia-plan.md §2.9).
+ * The living reference of the design system (Notes/sevenbowls-plan.md §2.9).
  * Development builds only (router/index.ts): a page for whoever builds the
  * next screen, not for families. Its texts are therefore written here and not
  * in the catalogues; the sample dishes and amounts are made up.
@@ -93,7 +93,7 @@ const sampleImage = `data:image/svg+xml,${encodeURIComponent(
 <template>
   <main class="style-guide">
     <header class="style-guide__head">
-      <HsLogo :size="56" wordmark />
+      <SbLogo :size="56" wordmark />
       <div>
         <h1>Design-System</h1>
         <p>
@@ -106,7 +106,7 @@ const sampleImage = `data:image/svg+xml,${encodeURIComponent(
     <section aria-labelledby="sg-theme">
       <h2 id="sg-theme">Theme</h2>
       <div class="row" role="group" aria-labelledby="sg-theme">
-        <HsButton
+        <SbButton
           v-for="option in FAMILY_THEMES"
           :key="option"
           :variant="theme === option ? 'primary' : 'secondary'"
@@ -114,12 +114,12 @@ const sampleImage = `data:image/svg+xml,${encodeURIComponent(
           @click="pickTheme(option)"
         >
           {{ themeNames[option] }}
-        </HsButton>
+        </SbButton>
       </div>
       <ul class="swatches">
         <li v-for="swatch in swatches" :key="swatch">
-          <span class="swatches__chip" :style="{ backgroundColor: `var(--hs-color-${swatch})` }" />
-          <code>--hs-color-{{ swatch }}</code>
+          <span class="swatches__chip" :style="{ backgroundColor: `var(--sb-color-${swatch})` }" />
+          <code>--sb-color-{{ swatch }}</code>
         </li>
       </ul>
     </section>
@@ -131,20 +131,20 @@ const sampleImage = `data:image/svg+xml,${encodeURIComponent(
         Nunito Sans für allen übrigen Text: gut lesbar auch klein und auf dem Handy im Laden.
       </p>
       <div class="row row--end">
-        <HsLogo :size="64" wordmark />
-        <HsLogo :size="40" label="Hestia" />
-        <HsLogo :size="24" label="Hestia" />
-        <HsLogo :size="16" label="Hestia" />
+        <SbLogo :size="64" wordmark />
+        <SbLogo :size="40" label="Sevenbowls" />
+        <SbLogo :size="24" label="Sevenbowls" />
+        <SbLogo :size="16" label="Sevenbowls" />
       </div>
     </section>
 
     <section aria-labelledby="sg-buttons">
       <h2 id="sg-buttons">Knöpfe</h2>
       <div class="row">
-        <HsButton :icon="faCalendarPlus">Einplanen</HsButton>
-        <HsButton variant="secondary">Abbrechen</HsButton>
-        <HsButton disabled title="Dazu fehlt dir die Berechtigung.">Löschen</HsButton>
-        <HsButton variant="ghost" icon-only :icon="faRepeat" aria-label="Neu würfeln" />
+        <SbButton :icon="faCalendarPlus">Einplanen</SbButton>
+        <SbButton variant="secondary">Abbrechen</SbButton>
+        <SbButton disabled title="Dazu fehlt dir die Berechtigung.">Löschen</SbButton>
+        <SbButton variant="ghost" icon-only :icon="faRepeat" aria-label="Neu würfeln" />
       </div>
     </section>
 
@@ -152,23 +152,23 @@ const sampleImage = `data:image/svg+xml,${encodeURIComponent(
       <h2 id="sg-badges">Badges</h2>
       <p>Die Bedeutung trägt immer der Text, nie die Farbe allein.</p>
       <div class="row">
-        <HsBadge tone="primary" :icon="faSnowflake">Winter</HsBadge>
-        <HsBadge tone="secondary" :icon="faLeaf">vegetarisch</HsBadge>
-        <HsBadge>selten</HsBadge>
+        <SbBadge tone="primary" :icon="faSnowflake">Winter</SbBadge>
+        <SbBadge tone="secondary" :icon="faLeaf">vegetarisch</SbBadge>
+        <SbBadge>selten</SbBadge>
       </div>
     </section>
 
     <section aria-labelledby="sg-fields">
       <h2 id="sg-fields">Eingaben</h2>
-      <div class="hs-form fields">
-        <HsTextField v-model="name" label="Name des Gerichts" required />
-        <HsTextField
+      <div class="sb-form fields">
+        <SbTextField v-model="name" label="Name des Gerichts" required />
+        <SbTextField
           v-model="servings"
           label="Portionen"
           hint="Für wie viele Personen das Rezept reicht."
           error="Bitte eine Zahl angeben."
         />
-        <HsTypeahead
+        <SbTypeahead
           v-model="ingredient"
           label="Zutat"
           :options="ingredients"
@@ -176,18 +176,18 @@ const sampleImage = `data:image/svg+xml,${encodeURIComponent(
           create-noun="Zutat"
           @create="createIngredient"
         />
-        <HsToggle v-model="kidFriendly" label="Für Kinder geeignet" />
-        <HsToggle v-model="archived" label="Archiviert (nicht änderbar)" disabled />
+        <SbToggle v-model="kidFriendly" label="Für Kinder geeignet" />
+        <SbToggle v-model="archived" label="Archiviert (nicht änderbar)" disabled />
       </div>
     </section>
 
     <section aria-labelledby="sg-dialog">
       <h2 id="sg-dialog">Dialog</h2>
-      <HsButton variant="secondary" @click="isDialogOpen = true">Dialog öffnen</HsButton>
-      <HsDialog :open="isDialogOpen" title="Gericht einplanen" @close="isDialogOpen = false">
-        <form class="hs-form" @submit.prevent="isDialogOpen = false">
-          <HsTextField v-model="name" label="Gericht" />
-          <HsTypeahead
+      <SbButton variant="secondary" @click="isDialogOpen = true">Dialog öffnen</SbButton>
+      <SbDialog :open="isDialogOpen" title="Gericht einplanen" @close="isDialogOpen = false">
+        <form class="sb-form" @submit.prevent="isDialogOpen = false">
+          <SbTextField v-model="name" label="Gericht" />
+          <SbTypeahead
             v-model="ingredient"
             label="Zutat"
             :options="ingredients"
@@ -200,16 +200,16 @@ const sampleImage = `data:image/svg+xml,${encodeURIComponent(
           </p>
         </form>
         <template #footer>
-          <HsButton variant="secondary" @click="isDialogOpen = false">Abbrechen</HsButton>
-          <HsButton @click="isDialogOpen = false">Einplanen</HsButton>
+          <SbButton variant="secondary" @click="isDialogOpen = false">Abbrechen</SbButton>
+          <SbButton @click="isDialogOpen = false">Einplanen</SbButton>
         </template>
-      </HsDialog>
+      </SbDialog>
     </section>
 
     <section aria-labelledby="sg-cards">
       <h2 id="sg-cards">Gerichte</h2>
       <div class="cards">
-        <HsDishCard
+        <SbDishCard
           title="Linsensuppe mit Möhren"
           :image-url="sampleImage"
           :rating="5"
@@ -218,16 +218,16 @@ const sampleImage = `data:image/svg+xml,${encodeURIComponent(
           to="/styleguide"
         >
           <template #badges>
-            <HsBadge tone="primary" :icon="faSnowflake">Winter</HsBadge>
-            <HsBadge tone="secondary" :icon="faLeaf">vegetarisch</HsBadge>
+            <SbBadge tone="primary" :icon="faSnowflake">Winter</SbBadge>
+            <SbBadge tone="secondary" :icon="faLeaf">vegetarisch</SbBadge>
           </template>
-        </HsDishCard>
-        <HsDishCard title="Ofengemüse mit Feta" :rating="4" :kids="3" meta="35 Min.">
+        </SbDishCard>
+        <SbDishCard title="Ofengemüse mit Feta" :rating="4" :kids="3" meta="35 Min.">
           <template #badges>
-            <HsBadge>oft</HsBadge>
+            <SbBadge>oft</SbBadge>
           </template>
-        </HsDishCard>
-        <HsDishCard title="Pfannkuchen" :kids="3" />
+        </SbDishCard>
+        <SbDishCard title="Pfannkuchen" :kids="3" />
       </div>
     </section>
 
@@ -235,7 +235,7 @@ const sampleImage = `data:image/svg+xml,${encodeURIComponent(
       <h2 id="sg-list">Einkaufsliste</h2>
       <ul class="check-list">
         <li v-for="item in shopping" :key="item.id">
-          <HsCheckItem
+          <SbCheckItem
             v-model:checked="item.checked"
             :label="item.label"
             :quantity="item.quantity"
@@ -272,7 +272,7 @@ const sampleImage = `data:image/svg+xml,${encodeURIComponent(
 .style-guide__head p {
   margin: 0.25rem 0 0;
   max-width: 60ch;
-  color: var(--hs-color-text-muted);
+  color: var(--sb-color-text-muted);
 }
 
 h2 {
@@ -312,8 +312,8 @@ h2 {
   flex: none;
   width: 2rem;
   height: 2rem;
-  border: 1px solid var(--hs-color-control-border);
-  border-radius: var(--hs-radius-s);
+  border: 1px solid var(--sb-color-control-border);
+  border-radius: var(--sb-radius-s);
 }
 
 .swatches code {
@@ -327,7 +327,7 @@ h2 {
 }
 
 .type-sample--heading {
-  font-family: var(--hs-font-heading);
+  font-family: var(--sb-font-heading);
   font-size: 1.75rem;
   font-weight: 600;
 }
@@ -348,12 +348,12 @@ h2 {
   padding: 0;
   list-style: none;
   overflow: hidden;
-  border: 1px solid var(--hs-color-border);
-  border-radius: var(--hs-radius-l);
-  background-color: var(--hs-color-surface);
+  border: 1px solid var(--sb-color-border);
+  border-radius: var(--sb-radius-l);
+  background-color: var(--sb-color-surface);
 }
 
 .check-list li + li {
-  border-top: 1px solid var(--hs-color-border);
+  border-top: 1px solid var(--sb-color-border);
 }
 </style>

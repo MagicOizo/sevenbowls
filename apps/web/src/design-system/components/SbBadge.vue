@@ -17,36 +17,36 @@ withDefaults(
 </script>
 
 <template>
-  <span class="hs-badge" :class="`hs-badge--${tone}`">
+  <span class="sb-badge" :class="`sb-badge--${tone}`">
     <FontAwesomeIcon v-if="icon" :icon="icon" aria-hidden="true" />
     <slot />
   </span>
 </template>
 
 <style scoped>
-.hs-badge {
+.sb-badge {
   display: inline-flex;
   align-items: center;
   gap: 0.4em;
   padding: 0.15em 0.7em;
-  border-radius: var(--hs-radius-pill);
+  border-radius: var(--sb-radius-pill);
   font-size: 0.875rem;
   font-weight: 700;
 }
 
-.hs-badge--primary {
-  background-color: var(--hs-color-primary-soft);
-  color: var(--hs-color-primary-text);
+.sb-badge--primary {
+  background-color: var(--sb-color-primary-soft);
+  color: var(--sb-color-primary-text);
 }
 
-.hs-badge--secondary {
-  background-color: var(--hs-color-secondary-soft);
-  color: var(--hs-color-secondary-text);
+.sb-badge--secondary {
+  background-color: var(--sb-color-secondary-soft);
+  color: var(--sb-color-secondary-text);
 }
 
-.hs-badge--neutral {
-  border: 1px solid var(--hs-color-border);
-  background-color: var(--hs-color-surface);
-  color: var(--hs-color-text);
+.sb-badge--neutral {
+  border: 1px solid var(--sb-color-border);
+  background-color: var(--sb-color-surface);
+  color: var(--sb-color-text);
 }
 </style>

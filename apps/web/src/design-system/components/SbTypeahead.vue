@@ -13,7 +13,7 @@ export interface TypeaheadOption {
 }
 
 /**
- * A searchable choice instead of a long dropdown (Notes/hestia-plan.md §2.9),
+ * A searchable choice instead of a long dropdown (Notes/sevenbowls-plan.md §2.9),
  * after eunomia's EuEntityPicker. Stores the option's value as `modelValue`
  * and shows its label. With `allowCreate`, a typed text that matches no
  * option can be created on the spot: the component emits `create` with it and
@@ -208,13 +208,13 @@ function onKeydown(event: KeyboardEvent): void {
 </script>
 
 <template>
-  <div ref="reference" class="hs-typeahead">
-    <label :for="inputId" class="hs-typeahead__label">{{ label }}</label>
-    <div class="hs-typeahead__control" :class="{ 'is-open': open, 'is-disabled': disabled }">
+  <div ref="reference" class="sb-typeahead">
+    <label :for="inputId" class="sb-typeahead__label">{{ label }}</label>
+    <div class="sb-typeahead__control" :class="{ 'is-open': open, 'is-disabled': disabled }">
       <input
         :id="inputId"
         ref="input"
-        class="hs-typeahead__input"
+        class="sb-typeahead__input"
         :value="displayValue"
         :placeholder="focused && selected ? selected.label : ''"
         :disabled="disabled"
@@ -236,7 +236,7 @@ function onKeydown(event: KeyboardEvent): void {
       <button
         v-if="allowCreate && !disabled"
         type="button"
-        class="hs-typeahead__action"
+        class="sb-typeahead__action"
         :aria-label="t('components.typeahead.add', { noun })"
         :title="t('components.typeahead.add', { noun })"
         @mousedown.prevent
@@ -247,7 +247,7 @@ function onKeydown(event: KeyboardEvent): void {
       <button
         v-if="modelValue && !required && !disabled"
         type="button"
-        class="hs-typeahead__action"
+        class="sb-typeahead__action"
         :aria-label="t('components.typeahead.clear')"
         :title="t('components.typeahead.clear')"
         @mousedown.prevent
@@ -261,7 +261,7 @@ function onKeydown(event: KeyboardEvent): void {
       v-if="open"
       :id="listId"
       ref="floating"
-      class="hs-typeahead__list"
+      class="sb-typeahead__list"
       :style="floatingStyles"
       role="listbox"
       :aria-label="label"
@@ -270,20 +270,20 @@ function onKeydown(event: KeyboardEvent): void {
         v-for="(option, i) in filtered"
         :id="`${listId}-${i}`"
         :key="option.value"
-        class="hs-typeahead__option"
+        class="sb-typeahead__option"
         :class="{ 'is-active': highlight === i }"
         role="option"
         :aria-selected="highlight === i"
         @mousedown.prevent
         @click="select(option)"
       >
-        <span class="hs-typeahead__opt-label">{{ option.label }}</span>
-        <span v-if="option.hint" class="hs-typeahead__opt-hint">{{ option.hint }}</span>
+        <span class="sb-typeahead__opt-label">{{ option.label }}</span>
+        <span v-if="option.hint" class="sb-typeahead__opt-hint">{{ option.hint }}</span>
       </li>
       <li
         v-if="createIndex !== null"
         :id="`${listId}-${createIndex}`"
-        class="hs-typeahead__option hs-typeahead__option--create"
+        class="sb-typeahead__option sb-typeahead__option--create"
         :class="{ 'is-active': highlight === createIndex }"
         role="option"
         :aria-selected="highlight === createIndex"
@@ -295,7 +295,7 @@ function onKeydown(event: KeyboardEvent): void {
       </li>
       <li
         v-if="filtered.length === 0 && !showCreate"
-        class="hs-typeahead__empty"
+        class="sb-typeahead__empty"
         role="option"
         aria-disabled="true"
         :aria-selected="false"
@@ -307,64 +307,64 @@ function onKeydown(event: KeyboardEvent): void {
 </template>
 
 <style scoped>
-.hs-typeahead {
+.sb-typeahead {
   display: flex;
   flex-direction: column;
   gap: 0.25em;
 }
 
-.hs-typeahead__label {
+.sb-typeahead__label {
   font-weight: 700;
-  color: var(--hs-color-text);
+  color: var(--sb-color-text);
 }
 
-.hs-typeahead__control {
+.sb-typeahead__control {
   display: flex;
   align-items: center;
   gap: 0.25em;
-  min-height: var(--hs-touch-target);
+  min-height: var(--sb-touch-target);
   padding: 0.25em 0.25em 0.25em 0.75em;
-  border: 2px solid var(--hs-color-control-border);
-  border-radius: var(--hs-radius-m);
-  background-color: var(--hs-color-surface);
+  border: 2px solid var(--sb-color-control-border);
+  border-radius: var(--sb-radius-m);
+  background-color: var(--sb-color-surface);
 }
 
-.hs-typeahead__control.is-open,
-.hs-typeahead__control:focus-within {
-  border-color: var(--hs-color-primary);
+.sb-typeahead__control.is-open,
+.sb-typeahead__control:focus-within {
+  border-color: var(--sb-color-primary);
 }
 
-.hs-typeahead__control:has(:focus-visible) {
-  outline: var(--hs-focus-ring-width) solid var(--hs-color-focus-ring);
-  outline-offset: var(--hs-focus-ring-offset);
+.sb-typeahead__control:has(:focus-visible) {
+  outline: var(--sb-focus-ring-width) solid var(--sb-color-focus-ring);
+  outline-offset: var(--sb-focus-ring-offset);
 }
 
-.hs-typeahead__control.is-disabled {
+.sb-typeahead__control.is-disabled {
   opacity: 0.6;
 }
 
-.hs-typeahead__input {
+.sb-typeahead__input {
   flex: 1;
   min-width: 0;
   padding: 0;
   border: none;
   background: none;
-  color: var(--hs-color-text);
+  color: var(--sb-color-text);
   font: inherit;
   font-size: max(1rem, 16px);
 }
 
 /* The control draws the ring for the whole field (see :has above). */
-.hs-typeahead__input:focus {
+.sb-typeahead__input:focus {
   outline: none;
 }
 
-.hs-typeahead__input::placeholder {
-  color: var(--hs-color-text-muted);
+.sb-typeahead__input::placeholder {
+  color: var(--sb-color-text-muted);
   opacity: 1;
 }
 
-.hs-typeahead__action {
+.sb-typeahead__action {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -372,69 +372,69 @@ function onKeydown(event: KeyboardEvent): void {
   min-height: 2.25rem;
   padding: 0;
   border: none;
-  border-radius: var(--hs-radius-s);
+  border-radius: var(--sb-radius-s);
   background: none;
-  color: var(--hs-color-text-muted);
+  color: var(--sb-color-text-muted);
   cursor: pointer;
 }
 
-.hs-typeahead__action:hover {
-  color: var(--hs-color-primary-text);
-  background-color: var(--hs-color-primary-soft);
+.sb-typeahead__action:hover {
+  color: var(--sb-color-primary-text);
+  background-color: var(--sb-color-primary-soft);
 }
 
-.hs-typeahead__list {
+.sb-typeahead__list {
   z-index: 30;
   margin: 0;
   padding: 0.25rem;
   max-height: 15rem;
   overflow-y: auto;
   list-style: none;
-  border: 1px solid var(--hs-color-border);
-  border-radius: var(--hs-radius-m);
-  background-color: var(--hs-color-surface);
-  box-shadow: var(--hs-shadow-raised);
+  border: 1px solid var(--sb-color-border);
+  border-radius: var(--sb-radius-m);
+  background-color: var(--sb-color-surface);
+  box-shadow: var(--sb-shadow-raised);
 }
 
-.hs-typeahead__option {
+.sb-typeahead__option {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
   gap: 0.75rem;
   padding: 0.6rem 0.75rem;
-  border-radius: var(--hs-radius-s);
+  border-radius: var(--sb-radius-s);
   cursor: pointer;
 }
 
-.hs-typeahead__option.is-active,
-.hs-typeahead__option:hover {
-  background-color: var(--hs-color-primary-soft);
+.sb-typeahead__option.is-active,
+.sb-typeahead__option:hover {
+  background-color: var(--sb-color-primary-soft);
 }
 
-.hs-typeahead__option--create {
+.sb-typeahead__option--create {
   justify-content: flex-start;
   gap: 0.5rem;
-  color: var(--hs-color-primary-text);
+  color: var(--sb-color-primary-text);
   font-weight: 700;
 }
 
-.hs-typeahead__opt-label {
+.sb-typeahead__opt-label {
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.hs-typeahead__opt-hint {
+.sb-typeahead__opt-hint {
   min-width: 0;
   overflow: hidden;
-  color: var(--hs-color-text-muted);
+  color: var(--sb-color-text-muted);
   font-size: 0.875em;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
-.hs-typeahead__empty {
+.sb-typeahead__empty {
   padding: 0.6rem 0.75rem;
-  color: var(--hs-color-text-muted);
+  color: var(--sb-color-text-muted);
 }
 </style>

@@ -24,7 +24,7 @@ describe('version endpoint', () => {
     const response = await request(createApp()).get('/api/v1/version');
 
     assert.equal(response.status, 200);
-    assert.equal(response.body.name, 'Hestia');
+    assert.equal(response.body.name, 'Sevenbowls');
     assert.equal(response.body.version, readAppVersion());
     assert.equal(typeof response.body.environment, 'string');
   });
@@ -65,7 +65,7 @@ describe('SPA serving', () => {
   let webRoot = '';
 
   before(() => {
-    webRoot = mkdtempSync(join(tmpdir(), 'hestia-web-'));
+    webRoot = mkdtempSync(join(tmpdir(), 'sevenbowls-web-'));
     writeFileSync(join(webRoot, 'index.html'), '<!doctype html><title>spa</title>');
   });
 

@@ -1,4 +1,4 @@
-import { PRODUCT_NAME } from '@hestia/shared';
+import { PRODUCT_NAME } from '@sevenbowls/shared';
 import { Router } from 'express';
 
 import { readAppVersion, readEnvironment } from '../lib/app-version.js';

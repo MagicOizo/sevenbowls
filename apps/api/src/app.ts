@@ -8,7 +8,7 @@ import { versionRouter } from './routes/version.js';
 
 /**
  * The Content-Security-Policy, written out instead of taking helmet's defaults,
- * so every relaxation is a visible line with its reason (Notes/hestia-plan.md
+ * so every relaxation is a visible line with its reason (Notes/sevenbowls-plan.md
  * §2.12). Scripts come from this origin only — no inline scripts, no eval.
  */
 const CSP_DIRECTIVES = {
@@ -31,7 +31,7 @@ const CSP_DIRECTIVES = {
 
 /**
  * Path prefixes the SPA fallback never answers: the API, and the server-admin
- * area, which gets its own entry point and router (Notes/hestia-plan.md §2.5.1).
+ * area, which gets its own entry point and router (Notes/sevenbowls-plan.md §2.5.1).
  */
 const NOT_SPA_PREFIXES = ['/api/', '/admin/'];
 
