@@ -29,6 +29,20 @@ export const ERROR_CODES = {
   MAIL_SEND_FAILED: 'mail_send_failed',
   /** A mail with a link needs PUBLIC_URL, and it is not set. */
   MAIL_PUBLIC_URL_MISSING: 'mail_public_url_missing',
+  /** The slug is malformed or reserved; `details.problem` says which. */
+  FAMILY_SLUG_INVALID: 'family_slug_invalid',
+  /** Another family has the slug (also a deleted one, until it is removed for good). */
+  FAMILY_SLUG_TAKEN: 'family_slug_taken',
+  /** The family's status does not allow this step; `details.status` is the current one. */
+  FAMILY_STATE: 'family_state',
+  /** Removing a family for good needs its slug typed in, and it did not match. */
+  FAMILY_CONFIRMATION: 'family_confirmation',
+  /** The family has a family admin already, active or invited. */
+  FAMILY_HAS_ADMIN: 'family_has_admin',
+  /** A user of the family already has this address. */
+  EMAIL_TAKEN: 'email_taken',
+  /** The invitation was accepted or withdrawn already. */
+  INVITATION_NOT_PENDING: 'invitation_not_pending',
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];

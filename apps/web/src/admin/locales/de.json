@@ -8,7 +8,6 @@
       "settings": "Einstellungen"
     },
     "areas": {
-      "families": "Hier legst du Familien an, sperrst und löschst sie und bestimmst die Standard-Familie.",
       "settings": "Hier stellst du Mail-Versand, Anmeldung und Selbstregistrierung der Instanz ein.",
       "setup": "Mit dem Einrichtungslink legst du hier deinen Passkey an.",
       "comingWith": "Noch leer – kommt mit Slice {slice}."
@@ -67,7 +66,8 @@
         "resultOk": "Angenommen",
         "resultError": "Fehlgeschlagen",
         "purpose": {
-          "test": "Testmail"
+          "test": "Testmail",
+          "invitation": "Einladung"
         },
         "serverAnswer": "Antwort des Servers",
         "lastSendSummary": "{purpose} am {at}"
@@ -103,6 +103,156 @@
       "missing": "Es fehlt: {pages}. Für eine Instanz, die aus dem Internet erreichbar ist, ist das Pflicht.",
       "missingLink": "Zu den Einstellungen",
       "footer": "Rechtliches"
+    },
+    "families": {
+      "intro": "Jede Familie hat eine Kennung für ihre Anmeldeseite und mindestens einen Familien-Admin. Von einer Familie siehst du hier nur, wer sie ist – nie, was sie plant oder kocht.",
+      "search": "Suchen nach Name oder Kennung",
+      "searchSubmit": "Suchen",
+      "tableCaption": "Familien der Instanz",
+      "empty": "Noch keine Familie angelegt.",
+      "noMatch": "Keine Familie passt zur Suche.",
+      "more": "Weitere anzeigen",
+      "back": "Alle Familien",
+      "notFoundTitle": "Familie nicht gefunden",
+      "cancel": "Abbrechen",
+      "saved": "Gespeichert.",
+      "deletedNoEdit": "Eine gelöschte Familie lässt sich nicht bearbeiten. Stelle sie zuerst wieder her.",
+      "slugChangeWarning": "Mit einer neuen Kennung führen Lesezeichen und Links auf {old}… ins Leere. Sag der Familie die neue Adresse.",
+      "fields": {
+        "name": "Name",
+        "slug": "Kennung",
+        "slugHint": "Kleinbuchstaben, Ziffern und Bindestriche. Die Anmeldeseite ist dann {path}.",
+        "status": "Status"
+      },
+      "status": {
+        "active": "Aktiv",
+        "locked": "Gesperrt",
+        "deleted": "Gelöscht"
+      },
+      "userStatus": {
+        "pending": "Eingeladen",
+        "active": "Aktiv",
+        "disabled": "Deaktiviert"
+      },
+      "roles": {
+        "family_admin": "Familien-Admin",
+        "member": "Mitglied",
+        "child": "Kind"
+      },
+      "sections": {
+        "fields": "Name und Kennung",
+        "default": "Standard-Familie",
+        "status": "Status",
+        "members": "Mitglieder",
+        "invitations": "Offene Einladungen"
+      },
+      "statusIntro": {
+        "active": "Die Mitglieder können sich anmelden.",
+        "locked": "Niemand aus dieser Familie kann sich anmelden. Ihre Daten bleiben unverändert.",
+        "deleted": "Die Familie ist gelöscht: Niemand kann sich anmelden, die Kennung bleibt belegt. Du kannst sie wiederherstellen oder endgültig löschen."
+      },
+      "actions": {
+        "lock": {
+          "button": "Sperren",
+          "title": "Familie sperren?",
+          "text": "Niemand aus „{name}“ kann sich danach anmelden; wer angemeldet ist, wird abgemeldet. Entsperren macht das rückgängig.",
+          "done": "Die Familie ist gesperrt."
+        },
+        "unlock": {
+          "button": "Entsperren",
+          "title": "Familie entsperren?",
+          "text": "Die Mitglieder von „{name}“ können sich danach wieder anmelden.",
+          "done": "Die Familie ist entsperrt."
+        },
+        "delete": {
+          "button": "Löschen",
+          "title": "Familie löschen?",
+          "text": "„{name}“ wird gelöscht: niemand kann sich anmelden, wer angemeldet ist, wird abgemeldet. Die Daten bleiben, bis du die Familie endgültig löschst; bis dahin kannst du sie wiederherstellen. Ist sie die Standard-Familie, ist sie es danach nicht mehr.",
+          "done": "Die Familie ist gelöscht."
+        },
+        "restore": {
+          "button": "Wiederherstellen",
+          "title": "Familie wiederherstellen?",
+          "text": "„{name}“ wird wieder aktiv; die Mitglieder können sich anmelden.",
+          "done": "Die Familie ist wiederhergestellt."
+        }
+      },
+      "purge": {
+        "button": "Endgültig löschen",
+        "title": "Familie endgültig löschen?",
+        "text": "Damit verschwinden „{name}“, alle Mitglieder, Einladungen und alles, was die Familie gespeichert hat. Das lässt sich nicht rückgängig machen; die Kennung wird frei.",
+        "confirm": "Zur Bestätigung die Kennung eingeben: {slug}"
+      },
+      "default": {
+        "badge": "Standard",
+        "intro": "Für eine Instanz mit nur einer Familie: Wer die Startseite aufruft, landet direkt bei ihrer Anmeldung.",
+        "make": "Als Standard-Familie setzen",
+        "clear": "Nicht mehr Standard",
+        "set": "Das ist jetzt die Standard-Familie.",
+        "cleared": "Es gibt keine Standard-Familie mehr.",
+        "onlyActive": "Nur eine aktive Familie kann Standard sein.",
+        "lockedHint": "Solange die Familie gesperrt ist, führt die Startseite nicht zu ihr."
+      },
+      "members": {
+        "role": "Rolle",
+        "none": "Noch keine Mitglieder.",
+        "noAdmin": "Die Familie hat keinen Familien-Admin. Lade jemanden ein; weitere Mitglieder lädt dann der Familien-Admin ein."
+      },
+      "invitations": {
+        "none": "Keine offenen Einladungen.",
+        "validUntil": "Gültig bis {until}",
+        "expired": "Abgelaufen am {at}",
+        "resend": "Erneut senden",
+        "revoke": "Zurückziehen",
+        "revokeTitle": "Einladung zurückziehen?",
+        "revokeText": "Der Link an {email} gilt danach nicht mehr, und die eingeladene Person wird entfernt.",
+        "revoked": "Die Einladung ist zurückgezogen.",
+        "resentTitle": "Einladung erneut gesendet"
+      },
+      "admin": {
+        "legend": "Erster Familien-Admin",
+        "intro": "Diese Person bekommt eine Einladung und verwaltet danach die Familie.",
+        "email": "E-Mail-Adresse",
+        "name": "Name",
+        "locale": "Sprache der Einladung"
+      },
+      "create": {
+        "open": "Familie anlegen",
+        "title": "Familie anlegen",
+        "submit": "Anlegen und einladen",
+        "saving": "Wird angelegt …",
+        "doneTitle": "Familie angelegt",
+        "done": "Fertig"
+      },
+      "invite": {
+        "open": "Familien-Admin einladen",
+        "title": "Familien-Admin einladen",
+        "submit": "Einladen",
+        "sent": "Die Einladung ging per Mail an {email}.",
+        "failed": "Der Mail-Server hat die Einladung an {email} nicht angenommen. Gib den Link unten selbst weiter oder sende sie später erneut.",
+        "notConfigured": "Der Mail-Versand ist nicht eingerichtet. Gib den Link unten selbst weiter.",
+        "noPublicUrl": "PUBLIC_URL ist nicht gesetzt, deshalb gibt es keinen Link. Setze PUBLIC_URL und sende die Einladung erneut.",
+        "serverAnswer": "Antwort des Servers:",
+        "link": "Einladungslink",
+        "linkHint": "Nur jetzt sichtbar – gespeichert wird nur ein Fingerabdruck. Gültig bis {until}, nur einmal verwendbar.",
+        "copy": "Kopieren",
+        "copied": "Link kopiert."
+      },
+      "errors": {
+        "required": "Bitte ausfüllen.",
+        "tooLong": "Höchstens {max} Zeichen.",
+        "email": "Bitte eine E-Mail-Adresse eingeben.",
+        "slugFormat": "Nur Kleinbuchstaben, Ziffern und Bindestriche, höchstens 40 Zeichen, nicht mit einem Bindestrich am Anfang oder Ende.",
+        "slugReserved": "Diese Kennung ist für Sevenbowls reserviert.",
+        "family_slug_taken": "Diese Kennung hat schon eine Familie – auch eine gelöschte behält sie, bis sie endgültig gelöscht ist.",
+        "family_state": "Das geht nicht, solange die Familie den Status „{status}“ hat.",
+        "family_confirmation": "Die Kennung stimmt nicht.",
+        "family_has_admin": "Die Familie hat schon einen Familien-Admin.",
+        "email_taken": "Diese Adresse gibt es in der Familie schon.",
+        "invitation_not_pending": "Diese Einladung ist schon angenommen oder zurückgezogen.",
+        "not_found": "Diese Familie gibt es nicht (mehr).",
+        "bad_request": "Die Eingaben passen nicht."
+      }
     }
   }
 }

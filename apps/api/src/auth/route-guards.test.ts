@@ -32,6 +32,10 @@ const ADMIN_WITHOUT_PERMISSION: Record<string, string> = {
 const FAMILY_ANONYMOUS: Record<string, string> = {
   'GET /api/v1/legal':
     'imprint and privacy policy must be reachable without sign-in (plan §2.5.2); reads only those rows',
+  'GET /api/v1/families/default':
+    'the home-lab default behind `/` is needed before sign-in (plan §1.2); slug and name of an active family only',
+  'GET /api/v1/families/by-slug/:slug':
+    'the login page /f/<slug>/login names its family before sign-in; slug and name of an active family only',
   'POST /api/v1/auth/refresh': 'authenticated by the refresh cookie; there is no access token yet',
   'POST /api/v1/auth/logout':
     'must work with an expired access token; only revokes the presented cookie',

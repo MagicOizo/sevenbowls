@@ -4,6 +4,7 @@ import { Router } from 'express';
 import type { ApiDeps } from '../auth/deps.js';
 import { createRequireAuth, createRequirePermission } from '../auth/middleware.js';
 import { addSessionRoutes } from '../auth/session-routes.js';
+import { addFamilyAdminRoutes } from '../families/routes.js';
 import { addSettingsRoutes } from '../settings/routes.js';
 
 /**
@@ -22,5 +23,6 @@ export function createAdminRouter(deps: ApiDeps): Router {
     createRequirePermission(deps.pool, PERMISSIONS.ADMIN_USERS),
   ]);
   addSettingsRoutes(router, deps);
+  addFamilyAdminRoutes(router, deps);
   return router;
 }

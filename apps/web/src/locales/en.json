@@ -83,5 +83,16 @@
     "missingPrivacy": "This instance has no privacy policy.",
     "external": "This page is kept by the operator of the instance:",
     "back": "To Sevenbowls"
+  },
+  "family": {
+    "loading": "Loading …",
+    "loginPage": "Sign in",
+    "invitePage": "Invitation",
+    "loginTitle": "Sign in to {name}",
+    "loginSoon": "Signing in with a passkey or a mail code is still being built and arrives with one of the next versions.",
+    "inviteTitle": "Invitation to {name}",
+    "inviteSoon": "The invitation can be accepted once signing in is ready. Keep the mail with the link until then.",
+    "notFoundTitle": "Family not found",
+    "notFound": "There is no family at this address. Check the link, or ask your family for the right address."
   }
 }

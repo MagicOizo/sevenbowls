@@ -23,13 +23,15 @@ export const INSTANCE_TABLES: Readonly<Record<string, string>> = {
   role_permissions: 'the fixed rights matrix, the same for every family',
   refresh_tokens: 'session tokens (hashed), presented before any family is known',
   admin_setup_tokens: 'one-time setup links of server admins, who have no family',
+  invitations:
+    'invitation links (hashed) of pending users; redeemed before any family is set, the family comes from the user',
   system_settings: 'the configuration of the whole instance (mail, later sign-in), no family data',
 };
 
 /** One family table and what it lacks. */
 export interface UnprotectedTable {
   table: string;
-  missing: Array<'row level security' | 'force' | 'policy'>;
+  missing: Array<'row level security' | 'force' | 'policy' | 'cascade'>;
 }
 
 /** What the catalog says about the tables of the schema. */
@@ -46,13 +48,15 @@ interface TableRow {
   rls: boolean;
   forced: boolean;
   policies: number;
+  cascades: boolean;
 }
 
 /**
  * Reads the catalog of the `public` schema and reports every table that breaks
  * invariant I-1 (Notes/sevenbowls-plan.md §2.12): a family table without
  * enabled and forced row-level security and a policy, or a table nobody has
- * placed on either side.
+ * placed on either side. A family table must also reference `families` with
+ * ON DELETE CASCADE, so that removing a family for good leaves nothing behind.
  */
 export async function readRlsInventory(pool: Pool): Promise<RlsInventory> {
   const result = await pool.query<TableRow>(`
@@ -63,7 +67,15 @@ export async function readRlsInventory(pool: Pool): Promise<RlsInventory> {
            ) AS has_family_id,
            c.relrowsecurity AS rls,
            c.relforcerowsecurity AS forced,
-           (SELECT count(*)::int FROM pg_policy p WHERE p.polrelid = c.oid) AS policies
+           (SELECT count(*)::int FROM pg_policy p WHERE p.polrelid = c.oid) AS policies,
+           EXISTS (
+             SELECT 1 FROM pg_constraint k
+               JOIN pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = ANY (k.conkey)
+               JOIN pg_class target ON target.oid = k.confrelid
+              WHERE k.conrelid = c.oid AND k.contype = 'f' AND k.confdeltype = 'c'
+                AND a.attname = 'family_id' AND target.relname = 'families'
+                AND target.relnamespace = n.oid
+           ) AS cascades
       FROM pg_class c
       JOIN pg_namespace n ON n.oid = c.relnamespace
      WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')
@@ -81,6 +93,8 @@ export async function readRlsInventory(pool: Pool): Promise<RlsInventory> {
     if (!row.rls) missing.push('row level security');
     if (!row.forced) missing.push('force');
     if (row.policies === 0) missing.push('policy');
+    // Removing a family for good (purge_family, migration 004) relies on it.
+    if (!row.cascades) missing.push('cascade');
     if (missing.length > 0) unprotected.push({ table: row.table, missing });
   }
   return { unprotected, unclassified };

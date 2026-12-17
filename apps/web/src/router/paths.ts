@@ -26,3 +26,19 @@ export const START_PATH = areaPath('plan');
  * without sign-in, and answered from the app shell by the service worker.
  */
 export const LEGAL_PATHS = { imprint: '/impressum', privacy: '/datenschutz' } as const;
+
+/**
+ * The pages of one family before sign-in (Slice 6): its sign-in page and the
+ * page an invitation link opens. The only paths that carry the family's slug.
+ */
+export const FAMILY_PAGES = ['login', 'invite'] as const;
+
+export type FamilyPage = (typeof FAMILY_PAGES)[number];
+
+/** The path of a family page, e.g. `/f/mueller/login`. */
+export function familyPath(slug: string, page: FamilyPage): string {
+  return `/f/${slug}/${page}`;
+}
+
+/** The same as a pattern, for the service worker's allowlist. */
+export const FAMILY_PATH_PATTERN = new RegExp(`^/f/[a-z0-9-]+/(${FAMILY_PAGES.join('|')})$`);

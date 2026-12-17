@@ -1,4 +1,4 @@
-import type { MailPurpose, Permission, SettingKey } from '@sevenbowls/shared';
+import type { FamilyStatus, MailPurpose, Permission, SettingKey } from '@sevenbowls/shared';
 
 import { logEvent } from './log.js';
 
@@ -31,6 +31,13 @@ export const AUDIT_EVENTS = [
   'ADMIN_SETUP_LINK_CREATED',
   'ADMIN_ACCESS_BLOCKED',
   'ADMIN_SETTINGS_CHANGED',
+  'ADMIN_FAMILY_CREATED',
+  'ADMIN_FAMILY_CHANGED',
+  'ADMIN_FAMILY_STATUS_CHANGED',
+  'ADMIN_FAMILY_PURGED',
+  'ADMIN_DEFAULT_FAMILY_SET',
+  'ADMIN_INVITATION_CREATED',
+  'ADMIN_INVITATION_REVOKED',
   'SETTINGS_SECRET_UNREADABLE',
   'MAIL_SENT',
   'MAIL_SEND_FAILED',
@@ -161,6 +168,114 @@ export function auditSettingsChanged(fields: {
     user: fields.user,
     set: fields.set.join(',') || undefined,
     cleared: fields.cleared.join(',') || undefined,
+    ip: fields.ip,
+  });
+}
+
+/** A server admin created a family. */
+export function auditFamilyCreated(fields: { user: string; family: string; ip: SourceIp }): void {
+  logEvent('info', 'ADMIN_FAMILY_CREATED', {
+    user: fields.user,
+    family: fields.family,
+    ip: fields.ip,
+  });
+}
+
+/** A server admin renamed a family or moved its slug. Field names only, never the values. */
+export function auditFamilyChanged(fields: {
+  user: string;
+  family: string;
+  changed: Array<'name' | 'slug'>;
+  ip: SourceIp;
+}): void {
+  logEvent('info', 'ADMIN_FAMILY_CHANGED', {
+    user: fields.user,
+    family: fields.family,
+    changed: fields.changed.join(','),
+    ip: fields.ip,
+  });
+}
+
+/**
+ * A family was locked, unlocked, deleted or restored — access for everyone
+ * in it given or taken, so a warning. `sessionsEnded` counts the family
+ * sessions this ended.
+ */
+export function auditFamilyStatusChanged(fields: {
+  user: string;
+  family: string;
+  from: FamilyStatus;
+  to: FamilyStatus;
+  sessionsEnded: number;
+  ip: SourceIp;
+}): void {
+  logEvent('warn', 'ADMIN_FAMILY_STATUS_CHANGED', {
+    user: fields.user,
+    family: fields.family,
+    from: fields.from,
+    to: fields.to,
+    sessionsEnded: fields.sessionsEnded,
+    ip: fields.ip,
+  });
+}
+
+/** A deleted family was removed for good, with everything in it. */
+export function auditFamilyPurged(fields: { user: string; family: string; ip: SourceIp }): void {
+  logEvent('warn', 'ADMIN_FAMILY_PURGED', {
+    user: fields.user,
+    family: fields.family,
+    ip: fields.ip,
+  });
+}
+
+/** The family `/` leads to was set, or cleared (`family` null). */
+export function auditDefaultFamilySet(fields: {
+  user: string;
+  family: string | null;
+  ip: SourceIp;
+}): void {
+  logEvent('info', 'ADMIN_DEFAULT_FAMILY_SET', {
+    user: fields.user,
+    family: fields.family ?? 'none',
+    ip: fields.ip,
+  });
+}
+
+/**
+ * An invitation link was issued: whoever holds it can join the family.
+ * `resent` tells a new link for the same person from a first one.
+ */
+export function auditInvitationCreated(fields: {
+  user: string;
+  family: string;
+  invitee: string;
+  invitation: string;
+  resent: boolean;
+  ip: SourceIp;
+}): void {
+  logEvent('warn', 'ADMIN_INVITATION_CREATED', {
+    user: fields.user,
+    family: fields.family,
+    invitee: fields.invitee,
+    invitation: fields.invitation,
+    resent: fields.resent,
+    ip: fields.ip,
+  });
+}
+
+/** An invitation was withdrawn, and the pending user with it. */
+export function auditInvitationRevoked(fields: {
+  user: string;
+  family: string;
+  invitee: string;
+  invitation: string;
+  ip: SourceIp;
+}): void {
+  logEvent('warn', 'ADMIN_INVITATION_REVOKED', {
+    user: fields.user,
+    family: fields.family,
+    invitee: fields.invitee,
+    invitation: fields.invitation,
     ip: fields.ip,
   });
 }

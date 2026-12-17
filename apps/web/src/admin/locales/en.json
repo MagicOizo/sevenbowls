@@ -8,7 +8,6 @@
       "settings": "Settings"
     },
     "areas": {
-      "families": "This is where you create, lock and delete families and choose the default family.",
       "settings": "This is where you set up mail, sign-in and self-registration for this instance.",
       "setup": "This is where you create your passkey with the setup link.",
       "comingWith": "Still empty – arrives with slice {slice}."
@@ -67,7 +66,8 @@
         "resultOk": "Accepted",
         "resultError": "Failed",
         "purpose": {
-          "test": "Test mail"
+          "test": "Test mail",
+          "invitation": "Invitation"
         },
         "serverAnswer": "Server's answer",
         "lastSendSummary": "{purpose} on {at}"
@@ -103,6 +103,156 @@
       "missing": "Missing: {pages}. An instance reachable from the internet must have it.",
       "missingLink": "To the settings",
       "footer": "Legal"
+    },
+    "families": {
+      "intro": "Every family has a slug for its sign-in page and at least one family admin. Of a family you only see here who it is – never what it plans or cooks.",
+      "search": "Search by name or slug",
+      "searchSubmit": "Search",
+      "tableCaption": "Families of this instance",
+      "empty": "No family yet.",
+      "noMatch": "No family matches the search.",
+      "more": "Show more",
+      "back": "All families",
+      "notFoundTitle": "Family not found",
+      "cancel": "Cancel",
+      "saved": "Saved.",
+      "deletedNoEdit": "A deleted family cannot be edited. Restore it first.",
+      "slugChangeWarning": "With a new slug, bookmarks and links to {old}… lead nowhere. Tell the family the new address.",
+      "fields": {
+        "name": "Name",
+        "slug": "Slug",
+        "slugHint": "Lower-case letters, digits and hyphens. The sign-in page will be {path}.",
+        "status": "Status"
+      },
+      "status": {
+        "active": "Active",
+        "locked": "Locked",
+        "deleted": "Deleted"
+      },
+      "userStatus": {
+        "pending": "Invited",
+        "active": "Active",
+        "disabled": "Disabled"
+      },
+      "roles": {
+        "family_admin": "Family admin",
+        "member": "Member",
+        "child": "Child"
+      },
+      "sections": {
+        "fields": "Name and slug",
+        "default": "Default family",
+        "status": "Status",
+        "members": "Members",
+        "invitations": "Open invitations"
+      },
+      "statusIntro": {
+        "active": "Its members can sign in.",
+        "locked": "Nobody of this family can sign in. Its data stays as it is.",
+        "deleted": "The family is deleted: nobody can sign in, and the slug stays taken. You can restore it or remove it for good."
+      },
+      "actions": {
+        "lock": {
+          "button": "Lock",
+          "title": "Lock the family?",
+          "text": "Nobody of “{name}” can sign in afterwards; whoever is signed in is signed out. Unlocking undoes it.",
+          "done": "The family is locked."
+        },
+        "unlock": {
+          "button": "Unlock",
+          "title": "Unlock the family?",
+          "text": "The members of “{name}” can sign in again.",
+          "done": "The family is unlocked."
+        },
+        "delete": {
+          "button": "Delete",
+          "title": "Delete the family?",
+          "text": "“{name}” is deleted: nobody can sign in, whoever is signed in is signed out. Its data stays until you remove the family for good; until then you can restore it. If it is the default family, it no longer is.",
+          "done": "The family is deleted."
+        },
+        "restore": {
+          "button": "Restore",
+          "title": "Restore the family?",
+          "text": "“{name}” becomes active again; its members can sign in.",
+          "done": "The family is restored."
+        }
+      },
+      "purge": {
+        "button": "Remove for good",
+        "title": "Remove the family for good?",
+        "text": "This removes “{name}”, all its members, invitations and everything the family has stored. It cannot be undone; the slug becomes free.",
+        "confirm": "Type the slug to confirm: {slug}"
+      },
+      "default": {
+        "badge": "Default",
+        "intro": "For an instance with a single family: whoever opens the start page goes straight to its sign-in.",
+        "make": "Make default family",
+        "clear": "No longer default",
+        "set": "This is now the default family.",
+        "cleared": "There is no default family any more.",
+        "onlyActive": "Only an active family can be the default.",
+        "lockedHint": "While the family is locked, the start page does not lead to it."
+      },
+      "members": {
+        "role": "Role",
+        "none": "No members yet.",
+        "noAdmin": "The family has no family admin. Invite someone; further members are then invited by the family admin."
+      },
+      "invitations": {
+        "none": "No open invitations.",
+        "validUntil": "Valid until {until}",
+        "expired": "Expired on {at}",
+        "resend": "Send again",
+        "revoke": "Withdraw",
+        "revokeTitle": "Withdraw the invitation?",
+        "revokeText": "The link sent to {email} stops working, and the invited person is removed.",
+        "revoked": "The invitation is withdrawn.",
+        "resentTitle": "Invitation sent again"
+      },
+      "admin": {
+        "legend": "First family admin",
+        "intro": "This person gets an invitation and looks after the family from then on.",
+        "email": "E-mail address",
+        "name": "Name",
+        "locale": "Language of the invitation"
+      },
+      "create": {
+        "open": "Create family",
+        "title": "Create family",
+        "submit": "Create and invite",
+        "saving": "Creating …",
+        "doneTitle": "Family created",
+        "done": "Done"
+      },
+      "invite": {
+        "open": "Invite family admin",
+        "title": "Invite family admin",
+        "submit": "Invite",
+        "sent": "The invitation went by mail to {email}.",
+        "failed": "The mail server did not take the invitation to {email}. Hand over the link below yourself, or send it again later.",
+        "notConfigured": "Mail is not set up. Hand over the link below yourself.",
+        "noPublicUrl": "PUBLIC_URL is not set, so there is no link. Set PUBLIC_URL and send the invitation again.",
+        "serverAnswer": "The server's answer:",
+        "link": "Invitation link",
+        "linkHint": "Visible only now – only a fingerprint is stored. Valid until {until}, usable once.",
+        "copy": "Copy",
+        "copied": "Link copied."
+      },
+      "errors": {
+        "required": "Please fill this in.",
+        "tooLong": "At most {max} characters.",
+        "email": "Please enter an e-mail address.",
+        "slugFormat": "Only lower-case letters, digits and hyphens, at most 40 characters, no hyphen at the start or end.",
+        "slugReserved": "This slug is reserved for Sevenbowls.",
+        "family_slug_taken": "A family has this slug already – a deleted one keeps it until it is removed for good.",
+        "family_state": "Not possible while the family is “{status}”.",
+        "family_confirmation": "The slug does not match.",
+        "family_has_admin": "The family has a family admin already.",
+        "email_taken": "The family has this address already.",
+        "invitation_not_pending": "This invitation was accepted or withdrawn already.",
+        "not_found": "This family does not exist (any more).",
+        "bad_request": "The input does not fit."
+      }
     }
   }
 }

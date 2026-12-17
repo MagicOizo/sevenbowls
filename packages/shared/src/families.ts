@@ -1,0 +1,189 @@
+import type { Locale } from './locales.js';
+import type { FamilyRole } from './permissions.js';
+import type { MailSendStatus } from './settings.js';
+
+/**
+ * Families as the server admin manages them (Notes/sevenbowls-plan.md §2.4,
+ * Slice 6). The API enforces these rules; the admin page reads the same ones
+ * to check a form before it is sent.
+ */
+
+/**
+ * The life of a family: `active`; `locked` (nobody in it can sign in, undone
+ * by unlocking); `deleted` (the same, and waiting to be removed for good —
+ * the slug stays taken until then, and restoring brings it back as it was).
+ */
+export const FAMILY_STATUSES = ['active', 'locked', 'deleted'] as const;
+
+export type FamilyStatus = (typeof FAMILY_STATUSES)[number];
+
+/**
+ * The slug in `/f/<slug>/login`: lower-case letters, digits and inner hyphens,
+ * 1–40 characters. The same pattern is the CHECK of `families.slug`
+ * (migration 001).
+ */
+export const FAMILY_SLUG_PATTERN = /^[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?$/;
+
+/** The longest slug the pattern allows. */
+export const FAMILY_SLUG_MAX_LENGTH = 40;
+
+/** The longest family name (CHECK of `families.name`). */
+export const FAMILY_NAME_MAX_LENGTH = 100;
+
+/**
+ * Slugs no family gets. A slug only ever appears after `/f/`, so none of
+ * these collides with a path today; they are kept free so that the address
+ * of a family never reads like a part of the application, and so that later
+ * paths under `/f/` remain possible.
+ */
+export const RESERVED_FAMILY_SLUGS: readonly string[] = [
+  'admin',
+  'administrator',
+  'api',
+  'app',
+  'assets',
+  'auth',
+  'f',
+  'help',
+  'invite',
+  'login',
+  'logout',
+  'new',
+  'register',
+  'root',
+  'sevenbowls',
+  'settings',
+  'setup',
+  'support',
+  'system',
+];
+
+/** Why a slug cannot be used, or null when it can. Taken slugs only the API knows. */
+export function familySlugProblem(slug: string): 'format' | 'reserved' | null {
+  if (!FAMILY_SLUG_PATTERN.test(slug)) return 'format';
+  if (RESERVED_FAMILY_SLUGS.includes(slug)) return 'reserved';
+  return null;
+}
+
+/** Whether a value is a usable slug: well-formed and not reserved. */
+export function isFamilySlug(value: unknown): value is string {
+  return typeof value === 'string' && familySlugProblem(value) === null;
+}
+
+const TRANSLITERATION: Readonly<Record<string, string>> = {
+  ä: 'ae',
+  ö: 'oe',
+  ü: 'ue',
+  ß: 'ss',
+};
+
+/**
+ * A slug proposed from a family name: "Familie Müller" → "familie-mueller".
+ * German umlauts are written out, other accents dropped, everything else
+ * becomes a hyphen. Empty when nothing usable is left; not checked against
+ * the reserved list — the form says so when it is.
+ */
+export function suggestFamilySlug(name: string): string {
+  const latin = name
+    .toLowerCase()
+    .replace(/[äöüß]/g, (letter) => TRANSLITERATION[letter] ?? letter)
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '');
+  return latin
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+/, '')
+    .slice(0, FAMILY_SLUG_MAX_LENGTH)
+    .replace(/-+$/, '');
+}
+
+/** How long an invitation link stays valid. */
+export const INVITATION_TTL_DAYS = 7;
+
+/** A family in the admin list: who it is, never what it holds (§2.4, I-2). */
+export interface AdminFamily {
+  id: string;
+  slug: string;
+  name: string;
+  status: FamilyStatus;
+  /** Whether `/` leads to this family (the home-lab default). */
+  isDefault: boolean;
+  createdAt: string;
+  /** Set while the family is `deleted`. */
+  deletedAt: string | null;
+}
+
+/** The answer of `GET /admin/api/v1/families`. */
+export interface AdminFamilyPage {
+  families: AdminFamily[];
+  /** Pass as `after` for the next page; null on the last. */
+  next: string | null;
+}
+
+/** A member as the server admin sees them: name, address, role, status. */
+export interface AdminFamilyMember {
+  id: string;
+  email: string;
+  displayName: string;
+  role: FamilyRole;
+  status: 'pending' | 'active' | 'disabled';
+}
+
+/** An invitation still open. The token is never part of it. */
+export interface AdminInvitation {
+  id: string;
+  userId: string;
+  email: string;
+  displayName: string;
+  role: FamilyRole;
+  expiresAt: string;
+  createdAt: string;
+  /** False once the link has run out; it can be sent again. */
+  valid: boolean;
+}
+
+/** The answer of `GET /admin/api/v1/families/:id`. */
+export interface AdminFamilyDetail {
+  family: AdminFamily;
+  members: AdminFamilyMember[];
+  invitations: AdminInvitation[];
+}
+
+/**
+ * What became of the invitation mail. `sent` with the server's answer;
+ * `failed` with its words; `not_configured` when mail is off or incomplete;
+ * `no_public_url` when no link can be built at all.
+ */
+export type InvitationDelivery =
+  | { kind: 'sent'; status: MailSendStatus }
+  | { kind: 'failed'; response: string | null }
+  | { kind: 'not_configured'; reason: string }
+  | { kind: 'no_public_url' };
+
+/**
+ * The answer to creating or re-sending an invitation. `link` is shown this
+ * once — the database keeps only its hash — so the admin can hand it over
+ * when no mail went out. Null without PUBLIC_URL.
+ */
+export interface InvitationAnswer {
+  invitation: AdminInvitation;
+  link: string | null;
+  delivery: InvitationDelivery;
+}
+
+/** The answer of `POST /admin/api/v1/families`. */
+export interface CreatedFamilyAnswer extends InvitationAnswer {
+  family: AdminFamily;
+}
+
+/** The first family admin, as the create form sends them. */
+export interface FamilyAdminInput {
+  email: string;
+  displayName: string;
+  locale: Locale;
+}
+
+/** A family as anyone may see it before signing in: the login page's heading. */
+export interface PublicFamily {
+  slug: string;
+  name: string;
+}

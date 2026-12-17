@@ -6,9 +6,20 @@ import type { LegalPage } from '@sevenbowls/shared';
 import AppLayout from '../layouts/AppLayout.vue';
 import PublicLayout from '../layouts/PublicLayout.vue';
 import { i18n } from '../lib/i18n';
+import { fetchDefaultFamily } from '../lib/families';
 import AreaView from '../views/AreaView.vue';
+import FamilyLoginView from '../views/FamilyLoginView.vue';
 import LegalView from '../views/LegalView.vue';
-import { areaPath, AREAS, LEGAL_PATHS, START_PATH, type Area } from './paths';
+import {
+  areaPath,
+  AREAS,
+  FAMILY_PAGES,
+  familyPath,
+  LEGAL_PATHS,
+  START_PATH,
+  type Area,
+  type FamilyPage,
+} from './paths';
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -16,6 +27,8 @@ declare module 'vue-router' {
     area?: Area;
     /** A legal page; names it in the window title. */
     legal?: LegalPage;
+    /** A family's page before sign-in; names it in the window title. */
+    familyPage?: FamilyPage;
   }
 }
 
@@ -44,12 +57,23 @@ const areaRoutes: RouteRecordRaw[] = AREAS.map((area) => ({
 }));
 
 /**
+ * Where `/` leads: the sign-in of the default family when the instance has
+ * one (the home lab, plan §1.2), else the week plan. From Slice 8 a session
+ * goes first.
+ */
+async function startTarget(): Promise<string> {
+  const family = await fetchDefaultFamily();
+  return family ? familyPath(family.slug, 'login') : START_PATH;
+}
+
+/**
  * The route table, fixed with the navigation in Slice 4
  * (Notes/sevenbowls-plan.md §2.9). Every area sits inside the app layout; the
- * login page `/f/<slug>/login` (Slice 8) will sit outside it.
+ * family pages `/f/<slug>/login` and `/f/<slug>/invite` sit outside it.
  */
 export const routes: RouteRecordRaw[] = [
-  { path: '/', redirect: START_PATH },
+  // The empty component is never rendered: the guard always sends the browser on.
+  { path: '/', name: 'start', component: { render: () => null }, beforeEnter: startTarget },
   { path: '/', component: AppLayout, children: areaRoutes },
   // Reachable without sign-in, outside the app's frame (§2.5.2).
   {
@@ -63,6 +87,17 @@ export const routes: RouteRecordRaw[] = [
       meta: { legal: page },
     })),
   },
+  {
+    path: '/f/:slug',
+    component: PublicLayout,
+    children: FAMILY_PAGES.map((page) => ({
+      path: page,
+      name: `family-${page}`,
+      component: FamilyLoginView,
+      props: (route) => ({ slug: String(route.params.slug), page }),
+      meta: { familyPage: page },
+    })),
+  },
   ...devRoutes,
   { path: '/:pathMatch(.*)*', redirect: START_PATH },
 ];
@@ -73,8 +108,17 @@ export const router = createRouter({
 });
 
 /** The window title names the page, so tabs, history and screen readers can tell them apart. */
-export function pageTitle(meta: { area?: Area; legal?: LegalPage }): string {
+export function pageTitle(meta: {
+  area?: Area;
+  legal?: LegalPage;
+  familyPage?: FamilyPage;
+}): string {
   const { t } = i18n.global;
+  if (meta.familyPage) {
+    return t('app.pageTitle', {
+      page: meta.familyPage === 'invite' ? t('family.invitePage') : t('family.loginPage'),
+    });
+  }
   if (meta.legal) {
     return t('app.pageTitle', {
       page: meta.legal === 'imprint' ? t('legal.imprint') : t('legal.privacy'),

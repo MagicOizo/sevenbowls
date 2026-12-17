@@ -1,5 +1,6 @@
 import { Router } from 'express';
 
+import { addPublicFamilyRoutes } from '../families/routes.js';
 import { addLegalRoutes } from '../legal/routes.js';
 import type { ApiDeps } from './deps.js';
 import { createRequireAuth } from './middleware.js';
@@ -18,5 +19,6 @@ export function createFamilyRouter(deps: ApiDeps): Router {
   const requireAuth = createRequireAuth(deps.pool, deps.keys, 'family');
   addSessionRoutes(router, deps, 'family', [requireAuth]);
   addLegalRoutes(router, deps);
+  addPublicFamilyRoutes(router, deps);
   return router;
 }

@@ -117,9 +117,11 @@ Vorgang um), Datumsfelder als `DATE`, Zeitstempel als `timestamptz`.
   OIDC-Konfiguration (Secret verschlüsselt), Aufbewahrungsfrist, `deletedAt`
 - `users` — `family_id` (NULL für Server-Admins), E-Mail (eindeutig **je Familie** bzw. unter den
   Server-Admins), Anzeigename, Rolle, Sprache, Status
-- `passkeys`, `login_codes` (gehasht, kurzlebig, Versuchszähler), `refresh_tokens`, `invitations`,
-  `oidc_identities`
+- `passkeys`, `login_codes` (gehasht, kurzlebig, Versuchszähler), `refresh_tokens`, `invitations`
+  (seit Slice 6: Token-Hash, Ablauf, angenommen/widerrufen, zu einem `pending`-Nutzer, der Familie
+  und Rolle trägt), `oidc_identities`
 - `system_settings` — SMTP, zentrale Anmeldemethode, Selbstregistrierung an/aus, Standard-Familie
+  (`families.defaultId`, Slice 6)
 
 **Familientabellen** (jede mit `family_id`, alle unter RLS):
 
@@ -587,6 +589,24 @@ im Dev-Stack und im Produktions-Image gegen eine frische Datenbank, Veröffentli
   Admin-Rahmen zeigt einen Hinweis, solange eine Seite in keiner Sprache gesetzt ist.
 - **Slice 6 — Familien verwalten:** Server-Admin legt Familien an, sperrt und löscht sie;
   Standard-Familie; Einladung des ersten Familien-Admins.
+  **Umgesetzt (0.2.0-slice.4, 2026-12-17).** Entscheidungen des Autors: **Löschen zweistufig** —
+  `deleted` sperrt die Anmeldung, behält Kennung und Daten und lässt sich wiederherstellen;
+  „endgültig löschen“ verlangt die Eingabe der Kennung und läuft über `purge_family()`
+  (Migration 004, `SECURITY DEFINER`, nur für gelöschte Familien, gibt nichts zurück). Ab jetzt
+  verweist jede Familientabelle mit `ON DELETE CASCADE` auf `families`; der Inventartest prüft es.
+  **Einladung per Mail und einmalig als Link** im Admin-Bereich (Home-Lab ohne SMTP); Tabelle
+  `invitations` (instanzweit, Token nur als SHA-256, 7 Tage, höchstens eine offene je Person) zu
+  einem `pending`-Nutzer; „erneut senden“ widerruft den alten Link, „zurückziehen“ entfernt die
+  eingeladene Person. Weitere Familien-Admins lädt nicht der Server-Admin ein (Slice 9).
+  **Standard-Familie** als Einstellung `families.defaultId` (nur über die Familien-Route, nur
+  aktive Familien, beim Löschen entfernt); `/` fragt `GET /api/v1/families/default` und führt zu
+  `/f/<kennung>/login`, sonst zu `/plan`. Die Seiten `/f/<kennung>/login` und `/invite` sind bis
+  Slice 8 Platzhalter mit dem Familiennamen (`GET /api/v1/families/by-slug/:slug`, nur aktive
+  Familien). **Kennung änderbar** mit Warnung; reservierte Kennungen in `@sevenbowls/shared`.
+  Sperren und Löschen widerrufen sofort alle Familien-Sitzungen.
+  Für Slice 8: Einladungslinks tragen die Kennung zum Zeitpunkt des Versands; die Annahme muss die
+  Familie aus dem Token nehmen, nicht aus dem Pfad, sonst bricht ein Link nach einer
+  Kennungsänderung.
 - **Slice 7 — Passkeys:** registrieren, anmelden, verwalten; zuerst für Server-Admins (Einrichtungs-
   link aus Slice 3, Anmeldung unter `/admin/`, Wiederherstellung per `docker exec`), dann für Familien.
   RP-ID und erwartete Origin aus `PUBLIC_URL`, das damit Pflicht wird (§2.14 Punkt 3).

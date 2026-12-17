@@ -167,7 +167,9 @@ nav a {
   border-radius: var(--sb-radius-s);
 }
 
-nav a[aria-current='page'] {
+/* A family's own page lies under "Familien"; the entry stays marked there. */
+nav a[aria-current='page'],
+nav a.router-link-active {
   font-weight: 700;
   color: var(--sb-color-primary-text);
   background-color: var(--sb-color-primary-soft);

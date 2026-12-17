@@ -43,7 +43,7 @@ type Handler = (call: Call) => Response | undefined;
 
 /**
  * Stubs `fetch`. `signedIn` decides the refresh; `handler` answers the rest
- * (undefined → the version answer).
+ * (undefined → an empty family list, or the version answer).
  */
 export function stubApi(options: { signedIn: boolean; handler?: Handler }): Call[] {
   const calls: Call[] = [];
@@ -64,10 +64,13 @@ export function stubApi(options: { signedIn: boolean; handler?: Handler }): Call
               { status: 401 },
             );
       }
-      return (
-        options.handler?.(call) ??
-        Response.json({ name: 'Sevenbowls', version: '1', environment: 'test' })
-      );
+      const answer = options.handler?.(call);
+      if (answer) return answer;
+      // The families page opens first; without a handler it finds none.
+      if (input.startsWith('/admin/api/v1/families?') || input === '/admin/api/v1/families') {
+        return Response.json({ families: [], next: null });
+      }
+      return Response.json({ name: 'Sevenbowls', version: '1', environment: 'test' });
     }),
   );
   return calls;

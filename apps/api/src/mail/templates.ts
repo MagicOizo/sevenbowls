@@ -143,3 +143,37 @@ export function testMail(
   }
   return { subject: de ? 'Sevenbowls: Testmail' : 'Sevenbowls: test mail', blocks };
 }
+
+/**
+ * The invitation to a family (Slice 6: its first family admin; Slice 9: its
+ * members). The link carries the token in the fragment, so it never reaches a
+ * server or proxy log.
+ */
+export function invitationMail(
+  locale: Locale,
+  fields: { name: string; familyName: string; link: string; validDays: number },
+): MailContent {
+  const { name, familyName, link, validDays } = fields;
+  const de = locale === 'de';
+  return {
+    subject: de
+      ? `Sevenbowls: Einladung zu „${familyName}“`
+      : `Sevenbowls: invitation to “${familyName}”`,
+    blocks: [
+      { kind: 'paragraph', text: de ? `Hallo ${name},` : `Hello ${name},` },
+      {
+        kind: 'paragraph',
+        text: de
+          ? `du bist eingeladen, „${familyName}“ auf Sevenbowls zu verwalten — Gerichte, Wochenplan und Einkaufsliste eurer Familie.`
+          : `you are invited to look after “${familyName}” on Sevenbowls — your family's dishes, week plan and shopping list.`,
+      },
+      { kind: 'link', label: de ? 'Einladung annehmen' : 'Accept the invitation', href: link },
+      {
+        kind: 'paragraph',
+        text: de
+          ? `Der Link gilt ${String(validDays)} Tage und nur einmal. Wenn du mit dieser Einladung nichts anfangen kannst, ignoriere diese Mail einfach.`
+          : `The link is valid for ${String(validDays)} days and works once. If this invitation means nothing to you, simply ignore this mail.`,
+      },
+    ],
+  };
+}

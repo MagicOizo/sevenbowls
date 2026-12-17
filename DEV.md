@@ -159,19 +159,26 @@ machine, and the Dockerfile deletes it from the image.
 `sevenbowls event=<NAME> level=… key=value …`, carrying IDs and never content or secrets. Filter with
 `docker compose logs app | grep AUTH_`. The catalogue:
 
-| Event                        | Level | When                                                                 |
-| ---------------------------- | ----- | -------------------------------------------------------------------- |
-| `AUTH_LOGOUT`                | info  | a session was ended by its owner                                     |
-| `AUTH_UNAUTHENTICATED`       | warn  | a request without a valid access token (an expired one stays silent) |
-| `AUTH_FORBIDDEN`             | warn  | a signed-in user lacked the permission                               |
-| `AUTH_REFRESH_REUSE`         | warn  | a rotated refresh token came back; every session of the user ended   |
-| `ADMIN_SETUP_LINK_CREATED`   | warn  | `admin-create` issued a setup link                                   |
-| `ADMIN_ACCESS_BLOCKED`       | warn  | a request to `/admin/` from outside `ADMIN_ALLOWED_NETWORKS`         |
-| `ADMIN_SETTINGS_CHANGED`     | warn  | a server admin changed system settings (keys only, never values)     |
-| `SETTINGS_SECRET_UNREADABLE` | error | a stored secret does not decrypt: `CONFIG_ENCRYPTION_KEY` changed    |
-| `MAIL_SENT`                  | info  | the mail server took a mail (purpose, user ID, server)               |
-| `MAIL_SEND_FAILED`           | error | the mail server refused or did not answer (codes, no address)        |
-| `MAIL_NOT_CONFIGURED`        | warn  | a mail was due, but mail is off or incomplete; nothing was attempted |
+| Event                         | Level | When                                                                 |
+| ----------------------------- | ----- | -------------------------------------------------------------------- |
+| `AUTH_LOGOUT`                 | info  | a session was ended by its owner                                     |
+| `AUTH_UNAUTHENTICATED`        | warn  | a request without a valid access token (an expired one stays silent) |
+| `AUTH_FORBIDDEN`              | warn  | a signed-in user lacked the permission                               |
+| `AUTH_REFRESH_REUSE`          | warn  | a rotated refresh token came back; every session of the user ended   |
+| `ADMIN_SETUP_LINK_CREATED`    | warn  | `admin-create` issued a setup link                                   |
+| `ADMIN_ACCESS_BLOCKED`        | warn  | a request to `/admin/` from outside `ADMIN_ALLOWED_NETWORKS`         |
+| `ADMIN_SETTINGS_CHANGED`      | warn  | a server admin changed system settings (keys only, never values)     |
+| `ADMIN_FAMILY_CREATED`        | info  | a server admin created a family                                      |
+| `ADMIN_FAMILY_CHANGED`        | info  | a family was renamed or got a new slug (field names only)            |
+| `ADMIN_FAMILY_STATUS_CHANGED` | warn  | a family was locked, unlocked, deleted or restored; sessions ended   |
+| `ADMIN_FAMILY_PURGED`         | warn  | a deleted family was removed for good                                |
+| `ADMIN_DEFAULT_FAMILY_SET`    | info  | the default family behind `/` was set or cleared                     |
+| `ADMIN_INVITATION_CREATED`    | warn  | an invitation link was issued (or issued again)                      |
+| `ADMIN_INVITATION_REVOKED`    | warn  | an invitation was withdrawn, with its pending user                   |
+| `SETTINGS_SECRET_UNREADABLE`  | error | a stored secret does not decrypt: `CONFIG_ENCRYPTION_KEY` changed    |
+| `MAIL_SENT`                   | info  | the mail server took a mail (purpose, user ID, server)               |
+| `MAIL_SEND_FAILED`            | error | the mail server refused or did not answer (codes, no address)        |
+| `MAIL_NOT_CONFIGURED`         | warn  | a mail was due, but mail is off or incomplete; nothing was attempted |
 
 `lib/log.test.ts` fails when an event is missing from this table.
 

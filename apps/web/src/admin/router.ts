@@ -3,6 +3,8 @@ import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 
 import { i18n } from '../lib/i18n';
 import AdminAreaView from './views/AdminAreaView.vue';
+import FamiliesView from './views/FamiliesView.vue';
+import FamilyView from './views/FamilyView.vue';
 import SettingsView from './views/SettingsView.vue';
 
 /**
@@ -10,7 +12,7 @@ import SettingsView from './views/SettingsView.vue';
  * still empty; `public` pages work without a session (the setup link).
  */
 export const ADMIN_AREAS = {
-  families: { slice: 6, public: false },
+  families: { slice: null, public: false },
   settings: { slice: null, public: false },
   setup: { slice: 7, public: true },
 } as const;
@@ -28,8 +30,14 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/families',
     name: 'families',
-    component: AdminAreaView,
-    props: { area: 'families' },
+    component: FamiliesView,
+    meta: { adminArea: 'families' },
+  },
+  {
+    path: '/families/:id',
+    name: 'family',
+    component: FamilyView,
+    props: true,
     meta: { adminArea: 'families' },
   },
   {

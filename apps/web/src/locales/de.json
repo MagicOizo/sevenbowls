@@ -83,5 +83,16 @@
     "missingPrivacy": "Für diese Instanz ist keine Datenschutzerklärung hinterlegt.",
     "external": "Diese Seite liegt beim Betreiber der Instanz:",
     "back": "Zu Sevenbowls"
+  },
+  "family": {
+    "loading": "Wird geladen …",
+    "loginPage": "Anmeldung",
+    "invitePage": "Einladung",
+    "loginTitle": "Anmelden bei {name}",
+    "loginSoon": "Die Anmeldung per Passkey und Mail-Code ist noch im Bau und kommt mit einer der nächsten Versionen.",
+    "inviteTitle": "Einladung zu {name}",
+    "inviteSoon": "Annehmen lässt sich die Einladung, sobald die Anmeldung fertig ist. Heb die Mail mit dem Link bis dahin auf.",
+    "notFoundTitle": "Familie nicht gefunden",
+    "notFound": "Unter dieser Adresse gibt es keine Familie. Prüf den Link, oder frag in deiner Familie nach der richtigen Adresse."
   }
 }

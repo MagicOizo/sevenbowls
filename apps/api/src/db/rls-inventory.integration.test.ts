@@ -23,7 +23,7 @@ test('the schema the migrations build is fully accounted for', async (t) => {
     assert.deepEqual(
       inventory.unprotected,
       [],
-      'family tables without enforced row-level security — call enable_family_rls() in their migration',
+      'family tables without enforced row-level security — call enable_family_rls() in their migration, and reference families ON DELETE CASCADE',
     );
     assert.deepEqual(
       inventory.unclassified,
@@ -47,14 +47,21 @@ test('the inventory notices what is missing', async (t) => {
     await owner.query('CREATE TABLE open_family_table (id text PRIMARY KEY, family_id text)');
     await owner.query('CREATE TABLE half_protected (id text PRIMARY KEY, family_id text)');
     await owner.query('ALTER TABLE half_protected ENABLE ROW LEVEL SECURITY');
-    await owner.query('CREATE TABLE protected (id text PRIMARY KEY, family_id text)');
+    await owner.query(
+      'CREATE TABLE no_cascade (id text PRIMARY KEY, family_id text REFERENCES families (id))',
+    );
+    await owner.query(`SELECT enable_family_rls('no_cascade')`);
+    await owner.query(
+      'CREATE TABLE protected (id text PRIMARY KEY, family_id text REFERENCES families (id) ON DELETE CASCADE)',
+    );
     await owner.query(`SELECT enable_family_rls('protected')`);
     await owner.query('CREATE TABLE stray (id text PRIMARY KEY)');
 
     const inventory = await readRlsInventory(owner);
     assert.deepEqual(inventory.unprotected, [
-      { table: 'half_protected', missing: ['force', 'policy'] },
-      { table: 'open_family_table', missing: ['row level security', 'force', 'policy'] },
+      { table: 'half_protected', missing: ['force', 'policy', 'cascade'] },
+      { table: 'no_cascade', missing: ['cascade'] },
+      { table: 'open_family_table', missing: ['row level security', 'force', 'policy', 'cascade'] },
     ]);
     assert.deepEqual(inventory.unclassified, ['stray']);
   } finally {

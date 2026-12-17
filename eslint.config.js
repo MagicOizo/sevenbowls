@@ -89,6 +89,9 @@ export default tseslint.config(
             // The page's sentences for an error code, a missing mail setting
             // and a mail's purpose (admin/settings): typed against the codes.
             '/^admin\\.settings\\.(errors|mail\\.problem|mail\\.purpose)\\./',
+            // The families pages (admin/families): a status, role or user
+            // status by name, an action's texts, the sentence for an error code.
+            '/^admin\\.families\\.(status|userStatus|roles|statusIntro|actions|errors)\\./',
             '/^components\\.dishCard\\.kids\\d$/',
           ],
         },

@@ -6,6 +6,30 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.2.0-slice.4 — 2026-12-17
+
+The server admin manages the families of the instance on the new families page.
+
+- **Create a family** with a name and a slug — its sign-in page will be `/f/<slug>/login` — and
+  invite its first family admin in the same step. The slug is proposed from the name; a few slugs
+  are reserved.
+- **Invitations go out by mail, and the link is shown once** in the admin area, so a home-lab
+  instance without mail can hand it over by hand. Links are valid for 7 days and work once; only a
+  hash is stored. Send again (the old link stops working) or withdraw. Accepting an invitation
+  arrives with sign-in in a later preview.
+- **Lock, delete, restore.** Locking or deleting signs everyone of the family out at once. A
+  deleted family keeps its slug and its data until it is **removed for good**, which asks for the
+  slug to be typed in and leaves nothing behind.
+- **Rename** a family or give it a new slug; the page warns that old links stop working.
+- **Default family** for an instance with a single family: `/` leads straight to its sign-in page.
+  Deleting the family clears it.
+- The admin sees a family's name, slug, status and people — never what it plans or cooks.
+- Every family page before sign-in (`/f/<slug>/login`, `/f/<slug>/invite`) names its family, or
+  says there is none at that address. Signing in follows in a later preview.
+- **Log events** `ADMIN_FAMILY_CREATED`, `ADMIN_FAMILY_CHANGED`, `ADMIN_FAMILY_STATUS_CHANGED`,
+  `ADMIN_FAMILY_PURGED`, `ADMIN_DEFAULT_FAMILY_SET`, `ADMIN_INVITATION_CREATED` and
+  `ADMIN_INVITATION_REVOKED` (IDs only).
+
 ## 0.2.0-slice.3 — 2026-12-17
 
 An instance can carry an imprint and a privacy policy, as German law asks of a public one.

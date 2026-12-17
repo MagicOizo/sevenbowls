@@ -29,6 +29,7 @@ export const SETTING_KEYS = [
   'legal.privacyDeText',
   'legal.privacyEnUrl',
   'legal.privacyEnText',
+  'families.defaultId',
 ] as const;
 
 export type SettingKey = (typeof SETTING_KEYS)[number];
@@ -55,7 +56,7 @@ export const MAIL_DEFAULT_PORT: Readonly<Record<MailSecurity, number>> = {
 };
 
 /** What a mail was sent for; the settings page names the last one. */
-export const MAIL_PURPOSES = ['test'] as const;
+export const MAIL_PURPOSES = ['test', 'invitation'] as const;
 
 export type MailPurpose = (typeof MAIL_PURPOSES)[number];
 

@@ -84,10 +84,10 @@ export async function refreshSession(): Promise<boolean> {
   }
 }
 
-/** One call; JSON in, JSON out. Throws AdminApiError. */
+/** One call; JSON in, JSON out (`undefined` for a 204). Throws AdminApiError. */
 export async function adminApi<T>(
   path: string,
-  options: { method?: 'GET' | 'POST' | 'PATCH'; body?: unknown } = {},
+  options: { method?: 'GET' | 'POST' | 'PATCH' | 'PUT'; body?: unknown } = {},
 ): Promise<T> {
   const send = (): Promise<Response> =>
     fetch(`${BASE}${path}`, {
@@ -104,5 +104,7 @@ export async function adminApi<T>(
   let response = await send();
   if (response.status === 401 && (await refreshSession())) response = await send();
   if (!response.ok) throw await errorFrom(response);
+  // A 204 has no body; the caller asked for `T = void` then.
+  if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
 }

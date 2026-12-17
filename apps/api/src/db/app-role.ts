@@ -8,8 +8,9 @@ import { MIGRATIONS_TABLE } from './storage.js';
  * withheld from it: `enable_family_rls` for instance is a tool for migrations.
  * The row-level-security policies call `current_family_id()` as the querying
  * role, so without EXECUTE on it every family table would raise an error.
+ * `purge_family` removes a deleted family for good (migration 004).
  */
-const APP_FUNCTIONS = ['current_family_id()'];
+const APP_FUNCTIONS = ['current_family_id()', 'purge_family(text)'];
 
 interface RoleRow {
   rolsuper: boolean;

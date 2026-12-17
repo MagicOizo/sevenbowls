@@ -126,6 +126,12 @@ export const SETTINGS = {
   'legal.privacyDeText': LEGAL_TEXT,
   'legal.privacyEnUrl': LEGAL_URL,
   'legal.privacyEnText': LEGAL_TEXT,
+  /**
+   * The family `/` leads to (the home-lab default, §1.2), by ID. Written by
+   * the families routes (families/routes.ts), which check that the family is
+   * active, never through the settings page.
+   */
+  'families.defaultId': { type: 'string', fallback: null, maxLength: 12, readonly: true },
 } as const satisfies Record<SettingKey, SettingDefinition>;
 
 /** The value a `type` resolves to. */

@@ -16,6 +16,7 @@ export const ENTITY_PREFIX = {
   user: 'u',
   refreshToken: 'r',
   adminSetupToken: 's',
+  invitation: 'i',
 } as const;
 
 export type EntityName = keyof typeof ENTITY_PREFIX;

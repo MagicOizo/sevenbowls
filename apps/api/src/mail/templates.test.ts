@@ -4,7 +4,7 @@ import { describe, test } from 'node:test';
 import { ERROR_CODES } from '@sevenbowls/shared';
 
 import { ApiError } from '../lib/api-error.js';
-import { mailLink, renderMail, testMail } from './templates.js';
+import { invitationMail, mailLink, renderMail, testMail } from './templates.js';
 
 describe('mail templates', () => {
   test('a link is PUBLIC_URL plus the path — and refused without PUBLIC_URL', () => {
@@ -67,5 +67,22 @@ describe('mail templates', () => {
     assert.match(withoutUrl.subject, /Testmail/);
     assert.match(withoutUrl.text, /PUBLIC_URL ist nicht gesetzt/);
     assert.ok(!withoutUrl.text.includes('http'));
+  });
+
+  test('the invitation names the family, carries the link and says how long it lasts', () => {
+    const link = 'https://sevenbowls.example/f/mueller/invite#token';
+    for (const locale of ['de', 'en'] as const) {
+      const content = invitationMail(locale, {
+        name: 'Chris <b>',
+        familyName: 'Familie Müller',
+        link,
+        validDays: 7,
+      });
+      const mail = renderMail(content, locale);
+      assert.match(mail.subject, /Familie Müller/);
+      assert.ok(mail.text.includes(link));
+      assert.match(mail.text, /7/);
+      assert.doesNotMatch(mail.html, /<b>/, 'names are escaped');
+    }
   });
 });

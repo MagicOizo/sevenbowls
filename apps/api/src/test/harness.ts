@@ -86,7 +86,7 @@ export async function migratedWithAppRole({ owner, config }: TestDatabase): Prom
   await owner.query(`
     CREATE TABLE rls_probe (
       id text PRIMARY KEY,
-      family_id text NOT NULL REFERENCES families (id),
+      family_id text NOT NULL REFERENCES families (id) ON DELETE CASCADE,
       label text NOT NULL
     )`);
   await owner.query(`SELECT enable_family_rls('rls_probe')`);
