@@ -164,7 +164,13 @@
     "save": "Speichern",
     "cancel": "Abbrechen",
     "signOut": "Abmelden",
-    "signOutHint": "Meldet dich auf diesem Gerät ab. Auf anderen Geräten bleibst du angemeldet."
+    "signOutHint": "Meldet dich auf diesem Gerät ab. Auf anderen Geräten bleibst du angemeldet.",
+    "about": "Über dich",
+    "nameHint": "So sieht dich deine Familie in Sevenbowls.",
+    "language": "Sprache",
+    "languageDevice": "Wie dieses Gerät",
+    "languageHint": "In dieser Sprache zeigt Sevenbowls sich auf allen deinen Geräten und schreibt dir Mails. „Wie dieses Gerät“ folgt dem Umschalter unten und dem Browser.",
+    "saved": "Gespeichert."
   },
   "errors": {
     "passkey": {
@@ -182,6 +188,87 @@
     "unauthenticated": "Deine Sitzung ist abgelaufen. Bitte melde dich neu an.",
     "rate_limited": "Zu viele Versuche. Bitte warte ein paar Minuten.",
     "maintenance": "Sevenbowls wird gerade gewartet. Bitte versuch es gleich noch einmal.",
-    "other": "Das hat nicht geklappt. Bitte versuch es noch einmal."
+    "other": "Das hat nicht geklappt. Bitte versuch es noch einmal.",
+    "invitation_not_pending": "Diese Einladung wurde schon angenommen oder zurückgezogen.",
+    "email_taken": "Mit dieser Adresse gibt es schon jemanden in eurer Familie.",
+    "member_self": "Das geht nicht bei dir selbst.",
+    "member_state": "Das passt nicht mehr zum Stand dieses Mitglieds. Lade die Seite neu.",
+    "forbidden": "Dafür fehlt dir das Recht."
+  },
+  "invitationResult": {
+    "sent": "Die Einladung ging per Mail an {email}.",
+    "failed": "Der Mail-Server hat die Einladung an {email} nicht angenommen. Gib den Link unten selbst weiter oder sende sie später erneut.",
+    "notConfigured": "Der Mail-Versand ist nicht eingerichtet. Gib den Link unten selbst weiter.",
+    "serverAnswer": "Antwort des Servers:",
+    "link": "Einladungslink",
+    "linkHint": "Nur jetzt sichtbar – gespeichert wird nur ein Fingerabdruck. Gültig bis {until}, nur einmal verwendbar.",
+    "copy": "Kopieren",
+    "copied": "Link kopiert."
+  },
+  "members": {
+    "title": "Mitglieder",
+    "intro": "Wer zu eurer Familie gehört und was er darf. Dich selbst kann hier niemand ändern – auch du nicht.",
+    "noRight": "Mitglieder und Einstellungen verwalten die Familien-Admins.",
+    "loadFailed": "Die Mitglieder ließen sich nicht laden.",
+    "you": "Du",
+    "disabled": "Deaktiviert",
+    "invitations": "Offene Einladungen",
+    "linkUntil": "Link gültig bis {until}",
+    "linkExpired": "Link abgelaufen – erneut senden",
+    "roles": {
+      "family_admin": "Familien-Admin",
+      "member": "Mitglied",
+      "child": "Kind"
+    },
+    "roleHints": {
+      "family_admin": "Alles wie ein Mitglied, dazu Mitglieder, Einstellungen und Papierkorb.",
+      "member": "Gerichte, Wochenplan und Einkaufsliste anlegen und ändern.",
+      "child": "Alles ansehen und auf der Einkaufsliste abhaken."
+    },
+    "invite": "Einladen",
+    "inviteTitle": "Jemanden einladen",
+    "inviteIntro": "Die Person bekommt einen Link per Mail, 7 Tage gültig. Mit ihm tritt sie eurer Familie bei.",
+    "fieldName": "Name",
+    "fieldEmail": "E-Mail",
+    "fieldRole": "Rolle",
+    "fieldLocale": "Sprache der Einladung",
+    "emailInvalid": "Bitte eine gültige E-Mail-Adresse eingeben.",
+    "required": "Bitte ausfüllen.",
+    "inviteSubmit": "Einladen",
+    "inviting": "Wird eingeladen …",
+    "invitedTitle": "Eingeladen",
+    "resentTitle": "Neu gesendet",
+    "changeRole": "Rolle ändern",
+    "roleLabel": "Rolle von {name} ändern",
+    "roleTitle": "Rolle von {name}",
+    "disable": "Deaktivieren",
+    "disableLabel": "{name} deaktivieren",
+    "disableTitle": "Mitglied deaktivieren",
+    "disableConfirm": "{name} deaktivieren? Die Person wird sofort überall abgemeldet und kann sich nicht mehr anmelden, bis du sie wieder aktivierst.",
+    "enable": "Aktivieren",
+    "enableLabel": "{name} aktivieren",
+    "remove": "Entfernen",
+    "removeLabel": "{name} entfernen",
+    "removeTitle": "Mitglied entfernen",
+    "removeConfirm": "{name} endgültig entfernen? Das Konto und seine Passkeys werden gelöscht; das lässt sich nicht rückgängig machen. Später kannst du die Person neu einladen.",
+    "resend": "Erneut senden",
+    "resendLabel": "Einladung an {name} erneut senden",
+    "withdraw": "Zurückziehen",
+    "withdrawLabel": "Einladung an {name} zurückziehen",
+    "withdrawTitle": "Einladung zurückziehen",
+    "withdrawConfirm": "Die Einladung an {name} zurückziehen? Der Link funktioniert dann nicht mehr.",
+    "save": "Speichern",
+    "cancel": "Abbrechen",
+    "done": "Fertig"
+  },
+  "familySettings": {
+    "title": "Aussehen",
+    "intro": "Die Farben eurer Familie – für alle Mitglieder und schon auf eurer Anmeldeseite.",
+    "themes": {
+      "paprika": "Paprika & Salbei",
+      "terrakotta": "Terrakotta & Creme",
+      "olive": "Olivgarten"
+    },
+    "saved": "{theme} gilt jetzt für die ganze Familie."
   }
 }

@@ -2,7 +2,14 @@ import { nextTick } from 'vue';
 import { afterEach, describe, expect, test } from 'vitest';
 
 import { i18n } from './i18n';
-import { initLocale, LOCALE_STORAGE_KEY, resolveLocale, setLocale } from './locale';
+import {
+  applyProfileLocale,
+  initLocale,
+  LOCALE_STORAGE_KEY,
+  onLocaleChosen,
+  resolveLocale,
+  setLocale,
+} from './locale';
 
 describe('resolveLocale', () => {
   test('the stored choice wins over the browser', () => {
@@ -38,5 +45,35 @@ describe('setLocale', () => {
     window.localStorage.setItem(LOCALE_STORAGE_KEY, 'en');
     initLocale();
     expect(i18n.global.locale.value).toBe('en');
+  });
+});
+
+describe('the profile language (Slice 9)', () => {
+  afterEach(() => {
+    onLocaleChosen(null);
+    window.localStorage.clear();
+    i18n.global.locale.value = 'de';
+  });
+
+  test('goes in front of the device and is kept for the next start', () => {
+    window.localStorage.setItem(LOCALE_STORAGE_KEY, 'de');
+    applyProfileLocale('en');
+    expect(i18n.global.locale.value).toBe('en');
+    expect(window.localStorage.getItem(LOCALE_STORAGE_KEY)).toBe('en');
+  });
+
+  test('"like this device" and unknown values change nothing', () => {
+    setLocale('en');
+    applyProfileLocale(null);
+    applyProfileLocale('fr');
+    expect(i18n.global.locale.value).toBe('en');
+  });
+
+  test('a choice by hand reaches the listener; a profile language does not', () => {
+    const heard: string[] = [];
+    onLocaleChosen((locale) => heard.push(locale));
+    setLocale('en');
+    applyProfileLocale('de');
+    expect(heard).toEqual(['en']);
   });
 });

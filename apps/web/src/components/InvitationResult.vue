@@ -4,12 +4,14 @@ import type { InvitationDelivery } from '@sevenbowls/shared';
 import { computed, ref, useId } from 'vue';
 import { useI18n } from 'vue-i18n';
 
-import SbButton from '../../design-system/components/SbButton.vue';
+import SbButton from '../design-system/components/SbButton.vue';
 
 /**
- * What became of an invitation (Slice 6; admins since Slice 7): whether the
- * mail went out, and the link itself — shown this once, because the instance
- * keeps only its hash, so the admin can hand it over when no mail arrives.
+ * What became of an invitation (Slice 6; server admins since Slice 7, family
+ * admins since Slice 9 — so it lives with the shared components and its texts
+ * in the family catalogue, which the admin area loads too): whether the mail
+ * went out, and the link itself — shown this once, because the instance keeps
+ * only its hash, so it can be handed over when no mail arrives.
  */
 const props = defineProps<{
   email: string;
@@ -46,32 +48,32 @@ function selectAll(event: FocusEvent): void {
 <template>
   <div class="sb-invitation">
     <p v-if="delivery.kind === 'sent'" class="sb-invitation__ok">
-      {{ t('admin.families.invite.sent', { email }) }}
+      {{ t('invitationResult.sent', { email }) }}
     </p>
     <div v-else class="sb-invitation__problem" role="alert">
       <p v-if="delivery.kind === 'failed'">
-        {{ t('admin.families.invite.failed', { email }) }}
+        {{ t('invitationResult.failed', { email }) }}
       </p>
-      <p v-else>{{ t('admin.families.invite.notConfigured') }}</p>
+      <p v-else>{{ t('invitationResult.notConfigured') }}</p>
       <p v-if="delivery.kind === 'failed' && delivery.response">
-        {{ t('admin.families.invite.serverAnswer') }}
+        {{ t('invitationResult.serverAnswer') }}
         <code>{{ delivery.response }}</code>
       </p>
     </div>
 
     <div class="sb-invitation__link">
-      <label :for="linkId">{{ t('admin.families.invite.link') }}</label>
+      <label :for="linkId">{{ t('invitationResult.link') }}</label>
       <div class="sb-invitation__row">
         <input :id="linkId" :value="link" readonly @focus="selectAll" />
         <SbButton variant="secondary" :icon="faCopy" @click="copy">
-          {{ t('admin.families.invite.copy') }}
+          {{ t('invitationResult.copy') }}
         </SbButton>
       </div>
       <p class="sb-invitation__hint">
-        {{ t('admin.families.invite.linkHint', { until: validUntil }) }}
+        {{ t('invitationResult.linkHint', { until: validUntil }) }}
       </p>
       <p class="sb-invitation__copied" role="status">
-        <span v-if="copied">{{ t('admin.families.invite.copied') }}</span>
+        <span v-if="copied">{{ t('invitationResult.copied') }}</span>
       </p>
     </div>
   </div>

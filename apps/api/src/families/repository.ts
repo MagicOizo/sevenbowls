@@ -2,10 +2,14 @@ import {
   type AdminFamily,
   type AdminFamilyMember,
   type AdminInvitation,
+  DEFAULT_FAMILY_THEME,
   ERROR_CODES,
   type FamilyRole,
   type FamilyStatus,
+  type FamilyTheme,
+  type PublicFamily,
   ROLES,
+  isFamilyTheme,
   isRole,
 } from '@sevenbowls/shared';
 
@@ -263,29 +267,38 @@ export async function clearDefaultIf(db: Queryable, familyId: string): Promise<b
   return (result.rowCount ?? 0) > 0;
 }
 
+/** A family's theme as stored; the CHECK of migration 007 keeps it to the known ones. */
+export function themeOf(value: string): FamilyTheme {
+  return isFamilyTheme(value) ? value : DEFAULT_FAMILY_THEME;
+}
+
+function toPublicFamily(row: { slug: string; name: string; theme: string }): PublicFamily {
+  return { slug: row.slug, name: row.name, theme: themeOf(row.theme) };
+}
+
 /** The active family with this slug, for the public login page; null otherwise. */
 export async function findActiveFamilyBySlug(
   db: Queryable,
   slug: string,
-): Promise<{ slug: string; name: string } | null> {
-  const result = await db.query<{ slug: string; name: string }>(
-    `SELECT slug, name FROM families WHERE slug = $1 AND status = 'active'`,
+): Promise<PublicFamily | null> {
+  const result = await db.query<{ slug: string; name: string; theme: string }>(
+    `SELECT slug, name, theme FROM families WHERE slug = $1 AND status = 'active'`,
     [slug],
   );
-  return result.rows[0] ?? null;
+  const row = result.rows[0];
+  return row ? toPublicFamily(row) : null;
 }
 
 /** The default family when it is active, for the public `/`; null otherwise. */
-export async function findActiveDefaultFamily(
-  db: Queryable,
-): Promise<{ slug: string; name: string } | null> {
-  const result = await db.query<{ slug: string; name: string }>(
-    `SELECT f.slug, f.name FROM families f
+export async function findActiveDefaultFamily(db: Queryable): Promise<PublicFamily | null> {
+  const result = await db.query<{ slug: string; name: string; theme: string }>(
+    `SELECT f.slug, f.name, f.theme FROM families f
        JOIN system_settings s ON s.key = $1 AND s.value = f.id
       WHERE f.status = 'active'`,
     [DEFAULT_FAMILY_KEY],
   );
-  return result.rows[0] ?? null;
+  const row = result.rows[0];
+  return row ? toPublicFamily(row) : null;
 }
 
 interface MemberRow {

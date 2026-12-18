@@ -225,15 +225,7 @@
       "invite": {
         "open": "Familien-Admin einladen",
         "title": "Familien-Admin einladen",
-        "submit": "Einladen",
-        "sent": "Die Einladung ging per Mail an {email}.",
-        "failed": "Der Mail-Server hat die Einladung an {email} nicht angenommen. Gib den Link unten selbst weiter oder sende sie später erneut.",
-        "notConfigured": "Der Mail-Versand ist nicht eingerichtet. Gib den Link unten selbst weiter.",
-        "serverAnswer": "Antwort des Servers:",
-        "link": "Einladungslink",
-        "linkHint": "Nur jetzt sichtbar – gespeichert wird nur ein Fingerabdruck. Gültig bis {until}, nur einmal verwendbar.",
-        "copy": "Kopieren",
-        "copied": "Link kopiert."
+        "submit": "Einladen"
       },
       "errors": {
         "required": "Bitte ausfüllen.",

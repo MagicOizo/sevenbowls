@@ -1,6 +1,7 @@
 import type { Locale } from './locales.js';
 import type { FamilyRole } from './permissions.js';
 import type { MailSendStatus } from './settings.js';
+import type { FamilyTheme } from './themes.js';
 
 /**
  * Families as the server admin manages them (Notes/sevenbowls-plan.md §2.4,
@@ -180,8 +181,28 @@ export interface FamilyAdminInput {
   locale: Locale;
 }
 
-/** A family as anyone may see it before signing in: the login page's heading. */
+/** A family as anyone may see it before signing in: the login page's heading and colours. */
 export interface PublicFamily {
   slug: string;
   name: string;
+  theme: FamilyTheme;
+}
+
+/**
+ * The family admin's view of their own family (Slice 9): the same people and
+ * open invitations the server admin sees, from `GET /api/v1/family/members`.
+ */
+export interface FamilyMemberList {
+  members: AdminFamilyMember[];
+  invitations: AdminInvitation[];
+}
+
+/** A person a family admin invites: any family role, unlike the server admin's first invitation. */
+export interface MemberInvitationInput extends FamilyAdminInput {
+  role: FamilyRole;
+}
+
+/** The family's own settings, from `GET`/`PATCH /api/v1/family/settings`. */
+export interface FamilySettings {
+  theme: FamilyTheme;
 }

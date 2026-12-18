@@ -66,6 +66,13 @@ export const ERROR_CODES = {
   ADMIN_EMAIL_TAKEN: 'admin_email_taken',
   /** The admin's status does not allow this step; `details.status` is the current one. */
   ADMIN_STATE: 'admin_state',
+  /**
+   * A family admin cannot change their own role, disable or remove
+   * themselves — so the family always keeps an active family admin: the one acting.
+   */
+  MEMBER_SELF: 'member_self',
+  /** The member's status does not allow this step; `details.status` is the current one. */
+  MEMBER_STATE: 'member_state',
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];

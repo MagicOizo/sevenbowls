@@ -28,7 +28,12 @@ export async function describeUser(
     family:
       user.family === null
         ? null
-        : { id: user.family.id, slug: user.family.slug, name: user.family.name },
+        : {
+            id: user.family.id,
+            slug: user.family.slug,
+            name: user.family.name,
+            theme: user.family.theme,
+          },
     permissions: await getEffectivePermissions(deps.pool, user.id),
   };
 }

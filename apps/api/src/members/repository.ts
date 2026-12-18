@@ -1,0 +1,135 @@
+import {
+  type AdminFamilyMember,
+  ERROR_CODES,
+  type FamilyRole,
+  type FamilySettings,
+  type FamilyTheme,
+  type Locale,
+  ROLES,
+  isRole,
+} from '@sevenbowls/shared';
+
+import type { Queryable } from '../db/pool.js';
+import { themeOf } from '../families/repository.js';
+import { ApiError, notFound } from '../lib/api-error.js';
+
+/**
+ * A family's people and settings as its own family admin manages them
+ * (Notes/sevenbowls-plan.md §2.4, Slice 9). `users` is an instance table, not
+ * under row-level security: every query here names the family itself, so a
+ * member of another family is as unknown as one that never existed.
+ */
+
+interface MemberRow {
+  id: string;
+  email: string;
+  display_name: string;
+  role_id: string;
+  status: AdminFamilyMember['status'];
+}
+
+function toMember(row: MemberRow): AdminFamilyMember {
+  if (!isRole(row.role_id) || row.role_id === ROLES.SERVER_ADMIN) {
+    throw new Error(`Unexpected role of a family user: ${row.role_id}`);
+  }
+  return {
+    id: row.id,
+    email: row.email,
+    displayName: row.display_name,
+    role: row.role_id,
+    status: row.status,
+  };
+}
+
+/** The member with this ID in this family; 404 for anyone else. `lock` for a change. */
+export async function getMember(
+  db: Queryable,
+  familyId: string,
+  userId: string,
+  { lock = false }: { lock?: boolean } = {},
+): Promise<AdminFamilyMember> {
+  const result = await db.query<MemberRow>(
+    `SELECT id, email, display_name, role_id, status FROM users
+      WHERE id = $1 AND family_id = $2 ${lock ? 'FOR UPDATE' : ''}`,
+    [userId, familyId],
+  );
+  const row = result.rows[0];
+  if (!row) throw notFound();
+  return toMember(row);
+}
+
+/** A step the member's status does not allow; says what it is now. */
+export function wrongMemberState(status: AdminFamilyMember['status']): ApiError {
+  return new ApiError(409, ERROR_CODES.MEMBER_STATE, `Not possible while the member is ${status}`, {
+    status,
+  });
+}
+
+export async function setMemberRole(
+  db: Queryable,
+  userId: string,
+  role: FamilyRole,
+): Promise<void> {
+  await db.query('UPDATE users SET role_id = $2 WHERE id = $1', [userId, role]);
+}
+
+export async function setMemberStatus(
+  db: Queryable,
+  userId: string,
+  status: 'active' | 'disabled',
+): Promise<void> {
+  await db.query('UPDATE users SET status = $2 WHERE id = $1', [userId, status]);
+}
+
+/**
+ * Burns the sign-in codes of a user that are still open, so a mail sent
+ * before they were disabled cannot bring them back once they are enabled.
+ */
+export async function burnLoginCodes(db: Queryable, userId: string): Promise<void> {
+  await db.query('UPDATE login_codes SET used_at = now() WHERE user_id = $1 AND used_at IS NULL', [
+    userId,
+  ]);
+}
+
+/**
+ * Removes a member's account for good (decided 2026-12-18): passkeys,
+ * sessions, codes and invitations go with it (ON DELETE CASCADE); the audit
+ * trail keeps the fact. The address can be invited again.
+ */
+export async function deleteMember(db: Queryable, userId: string): Promise<void> {
+  await db.query('DELETE FROM users WHERE id = $1', [userId]);
+}
+
+export async function readFamilySettings(db: Queryable, familyId: string): Promise<FamilySettings> {
+  const result = await db.query<{ theme: string }>('SELECT theme FROM families WHERE id = $1', [
+    familyId,
+  ]);
+  const row = result.rows[0];
+  if (!row) throw notFound();
+  return { theme: themeOf(row.theme) };
+}
+
+export async function writeFamilyTheme(
+  db: Queryable,
+  familyId: string,
+  theme: FamilyTheme,
+): Promise<void> {
+  await db.query('UPDATE families SET theme = $2 WHERE id = $1', [familyId, theme]);
+}
+
+/** Changes a user's own name and language; `locale: null` follows the device again. */
+export async function updateProfile(
+  db: Queryable,
+  userId: string,
+  changes: { displayName?: string; locale?: Locale | null },
+): Promise<void> {
+  if (changes.displayName !== undefined) {
+    await db.query('UPDATE users SET display_name = $2 WHERE id = $1', [
+      userId,
+      changes.displayName,
+    ]);
+  }
+  if (changes.locale !== undefined) {
+    await db.query('UPDATE users SET locale = $2 WHERE id = $1', [userId, changes.locale]);
+  }
+}

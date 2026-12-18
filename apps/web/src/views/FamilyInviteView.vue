@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { faKey } from '@fortawesome/free-solid-svg-icons';
-import type { InvitationInfo } from '@sevenbowls/shared';
-import { nextTick, onMounted, ref } from 'vue';
+import { type InvitationInfo, isFamilyTheme } from '@sevenbowls/shared';
+import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 
 import SbButton from '../design-system/components/SbButton.vue';
 import { errorText, isCancelled } from '../lib/error-text';
+import { pageTheme } from '../lib/family-theme';
 import { passkeysSupported } from '../lib/passkeys';
 import { ApiError, acceptInvitation, addPasskey, readInvitation } from '../lib/session';
 import { START_PATH } from '../router/paths';
@@ -40,10 +41,16 @@ onMounted(async () => {
   window.history.replaceState(window.history.state, '', window.location.pathname);
   try {
     info.value = await readInvitation(token);
+    pageTheme.value = isFamilyTheme(info.value.familyTheme) ? info.value.familyTheme : null;
     state.value = 'ready';
   } catch {
     state.value = 'invalid';
   }
+});
+
+// Signed in, the session's family carries the same theme on.
+onBeforeUnmount(() => {
+  pageTheme.value = null;
 });
 
 async function accept(): Promise<void> {

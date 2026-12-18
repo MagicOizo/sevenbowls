@@ -179,42 +179,49 @@ machine, and the Dockerfile deletes it from the image.
 `sevenbowls event=<NAME> level=… key=value …`, carrying IDs and never content or secrets. Filter with
 `docker compose logs app | grep AUTH_`. The catalogue:
 
-| Event                         | Level     | When                                                                 |
-| ----------------------------- | --------- | -------------------------------------------------------------------- |
-| `AUTH_LOGOUT`                 | info      | a session was ended by its owner                                     |
-| `AUTH_UNAUTHENTICATED`        | warn      | a request without a valid access token (an expired one stays silent) |
-| `AUTH_FORBIDDEN`              | warn      | a signed-in user lacked the permission                               |
-| `AUTH_REFRESH_REUSE`          | warn      | a rotated refresh token came back; every session of the user ended   |
-| `ADMIN_SETUP_LINK_CREATED`    | warn      | `admin-create` issued a setup link                                   |
-| `ADMIN_RECOVERY_LINK_CREATED` | warn      | `admin-recover` issued a recovery link (nothing changed yet)         |
-| `ADMIN_SETUP_COMPLETED`       | warn      | a setup, recovery or invitation link was redeemed with a passkey     |
-| `ADMIN_SIGNED_IN`             | info      | a server admin signed in with a passkey                              |
-| `ADMIN_SIGN_IN_FAILED`        | warn      | a passkey sign-in, setup or registration failed; `reason` says why   |
-| `ADMIN_PASSKEY_ADDED`         | warn      | an admin added a passkey to their account                            |
-| `ADMIN_PASSKEY_RENAMED`       | info      | an admin renamed one of their passkeys                               |
-| `ADMIN_PASSKEY_REMOVED`       | warn      | an admin removed one of their passkeys                               |
-| `ADMIN_INVITED`               | warn      | an admin invited another server admin, or sent the link again        |
-| `ADMIN_STATUS_CHANGED`        | warn      | an admin disabled, enabled or withdrew another admin                 |
-| `ADMIN_ACCESS_BLOCKED`        | warn      | a request to `/admin/` from outside `ADMIN_ALLOWED_NETWORKS`         |
-| `ADMIN_SETTINGS_CHANGED`      | warn      | a server admin changed system settings (keys only, never values)     |
-| `ADMIN_FAMILY_CREATED`        | info      | a server admin created a family                                      |
-| `ADMIN_FAMILY_CHANGED`        | info      | a family was renamed or got a new slug (field names only)            |
-| `ADMIN_FAMILY_STATUS_CHANGED` | warn      | a family was locked, unlocked, deleted or restored; sessions ended   |
-| `ADMIN_FAMILY_PURGED`         | warn      | a deleted family was removed for good                                |
-| `ADMIN_DEFAULT_FAMILY_SET`    | info      | the default family behind `/` was set or cleared                     |
-| `ADMIN_INVITATION_CREATED`    | warn      | an invitation link was issued (or issued again)                      |
-| `ADMIN_INVITATION_REVOKED`    | warn      | an invitation was withdrawn, with its pending user                   |
-| `FAMILY_LOGIN_CODE_REQUESTED` | info/warn | a sign-in code was asked for: sent, or why not (no address)          |
-| `FAMILY_SIGNED_IN`            | info      | a member signed in (method: code, link, passkey, invitation)         |
-| `FAMILY_SIGN_IN_FAILED`       | warn      | a family sign-in, invitation or new passkey failed, with the reason  |
-| `FAMILY_INVITATION_ACCEPTED`  | warn      | an invited person accepted: the account is active                    |
-| `FAMILY_PASSKEY_ADDED`        | warn      | a member added a passkey to their own account                        |
-| `FAMILY_PASSKEY_RENAMED`      | info      | a member renamed one of their passkeys                               |
-| `FAMILY_PASSKEY_REMOVED`      | warn      | a member removed one of their passkeys                               |
-| `SETTINGS_SECRET_UNREADABLE`  | error     | a stored secret does not decrypt: `CONFIG_ENCRYPTION_KEY` changed    |
-| `MAIL_SENT`                   | info      | the mail server took a mail (purpose, user ID, server)               |
-| `MAIL_SEND_FAILED`            | error     | the mail server refused or did not answer (codes, no address)        |
-| `MAIL_NOT_CONFIGURED`         | warn      | a mail was due, but mail is off or incomplete; nothing was attempted |
+| Event                              | Level     | When                                                                 |
+| ---------------------------------- | --------- | -------------------------------------------------------------------- |
+| `AUTH_LOGOUT`                      | info      | a session was ended by its owner                                     |
+| `AUTH_UNAUTHENTICATED`             | warn      | a request without a valid access token (an expired one stays silent) |
+| `AUTH_FORBIDDEN`                   | warn      | a signed-in user lacked the permission                               |
+| `AUTH_REFRESH_REUSE`               | warn      | a rotated refresh token came back; every session of the user ended   |
+| `ADMIN_SETUP_LINK_CREATED`         | warn      | `admin-create` issued a setup link                                   |
+| `ADMIN_RECOVERY_LINK_CREATED`      | warn      | `admin-recover` issued a recovery link (nothing changed yet)         |
+| `ADMIN_SETUP_COMPLETED`            | warn      | a setup, recovery or invitation link was redeemed with a passkey     |
+| `ADMIN_SIGNED_IN`                  | info      | a server admin signed in with a passkey                              |
+| `ADMIN_SIGN_IN_FAILED`             | warn      | a passkey sign-in, setup or registration failed; `reason` says why   |
+| `ADMIN_PASSKEY_ADDED`              | warn      | an admin added a passkey to their account                            |
+| `ADMIN_PASSKEY_RENAMED`            | info      | an admin renamed one of their passkeys                               |
+| `ADMIN_PASSKEY_REMOVED`            | warn      | an admin removed one of their passkeys                               |
+| `ADMIN_INVITED`                    | warn      | an admin invited another server admin, or sent the link again        |
+| `ADMIN_STATUS_CHANGED`             | warn      | an admin disabled, enabled or withdrew another admin                 |
+| `ADMIN_ACCESS_BLOCKED`             | warn      | a request to `/admin/` from outside `ADMIN_ALLOWED_NETWORKS`         |
+| `ADMIN_SETTINGS_CHANGED`           | warn      | a server admin changed system settings (keys only, never values)     |
+| `ADMIN_FAMILY_CREATED`             | info      | a server admin created a family                                      |
+| `ADMIN_FAMILY_CHANGED`             | info      | a family was renamed or got a new slug (field names only)            |
+| `ADMIN_FAMILY_STATUS_CHANGED`      | warn      | a family was locked, unlocked, deleted or restored; sessions ended   |
+| `ADMIN_FAMILY_PURGED`              | warn      | a deleted family was removed for good                                |
+| `ADMIN_DEFAULT_FAMILY_SET`         | info      | the default family behind `/` was set or cleared                     |
+| `ADMIN_INVITATION_CREATED`         | warn      | an invitation link was issued (or issued again)                      |
+| `ADMIN_INVITATION_REVOKED`         | warn      | an invitation was withdrawn, with its pending user                   |
+| `FAMILY_LOGIN_CODE_REQUESTED`      | info/warn | a sign-in code was asked for: sent, or why not (no address)          |
+| `FAMILY_SIGNED_IN`                 | info      | a member signed in (method: code, link, passkey, invitation)         |
+| `FAMILY_SIGN_IN_FAILED`            | warn      | a family sign-in, invitation or new passkey failed, with the reason  |
+| `FAMILY_INVITATION_ACCEPTED`       | warn      | an invited person accepted: the account is active                    |
+| `FAMILY_PASSKEY_ADDED`             | warn      | a member added a passkey to their own account                        |
+| `FAMILY_PASSKEY_RENAMED`           | info      | a member renamed one of their passkeys                               |
+| `FAMILY_PASSKEY_REMOVED`           | warn      | a member removed one of their passkeys                               |
+| `FAMILY_MEMBER_INVITED`            | warn      | a family admin issued an invitation link (with the role; `resent`)   |
+| `FAMILY_MEMBER_INVITATION_REVOKED` | warn      | a family admin withdrew an invitation, and the invited person        |
+| `FAMILY_MEMBER_ROLE_CHANGED`       | warn      | a family admin gave a member another role (`from`, `to`)             |
+| `FAMILY_MEMBER_STATUS_CHANGED`     | warn      | a family admin disabled (sessions ended) or enabled a member         |
+| `FAMILY_MEMBER_REMOVED`            | warn      | a family admin deleted a member's account                            |
+| `FAMILY_SETTINGS_CHANGED`          | info      | a family admin changed the family's settings (keys only)             |
+| `FAMILY_PROFILE_CHANGED`           | info      | a member changed their own name or language (field names only)       |
+| `SETTINGS_SECRET_UNREADABLE`       | error     | a stored secret does not decrypt: `CONFIG_ENCRYPTION_KEY` changed    |
+| `MAIL_SENT`                        | info      | the mail server took a mail (purpose, user ID, server)               |
+| `MAIL_SEND_FAILED`                 | error     | the mail server refused or did not answer (codes, no address)        |
+| `MAIL_NOT_CONFIGURED`              | warn      | a mail was due, but mail is off or incomplete; nothing was attempted |
 
 `lib/log.test.ts` fails when an event is missing from this table.
 
@@ -244,8 +251,10 @@ signed in to last (`localStorage` `sevenbowls.family`), else of the default fami
 
 **Texts:** every visible text comes from the catalogues — ESLint refuses text in a template
 (`no-raw-text`), a key without an entry, an entry nothing reads, and a key missing in English.
-German is the source. The language comes from the footer switch (stored in `localStorage` as
-`sevenbowls.locale`), else the browser, else German.
+German is the source. The language comes from the signed-in member's profile, else the footer
+switch (stored in `localStorage` as `sevenbowls.locale`), else the browser, else German. While
+signed in, the switch writes the profile too (`onLocaleChosen` in `lib/locale.ts`, registered by
+the family app's `main.ts` only — the admin bundle loads the same module).
 
 **PWA:** the family app has a web manifest and a service worker (`vite-plugin-pwa`) that caches
 the app shell; only the app's own paths are answered from the cache. The icons in `public/` are
@@ -261,7 +270,11 @@ page out. It switches between the three colour themes a family can choose from; 
 follow the operating system.
 
 - **Colours** come from `tokens.css` only, never as literal values in a component. A theme sets
-  every colour token in both modes.
+  every colour token in both modes. The one exception is the theme picker's sample
+  (`theme-swatches.ts`): it has to show themes that are not in force, so it writes their light
+  colours out, and `theme-swatches.test.ts` holds them against `tokens.css`.
+- **Theme in force** (`lib/family-theme.ts`): the session's family, or — on a family's login and
+  invitation page — that family's; everything else, and the whole admin area, shows the default.
 - **Contrast:** every text and control pair is listed in `contrast.ts` and checked against
   `tokens.css` by `contrast.test.ts`; `CONTRAST.md` writes the numbers out. A new pair goes into
   both.

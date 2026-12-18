@@ -1,0 +1,359 @@
+import {
+  DISPLAY_NAME_MAX_LENGTH,
+  ERROR_CODES,
+  FAMILY_ROLES,
+  FAMILY_THEMES,
+  type FamilyMemberList,
+  type FamilySettings,
+  type InvitationAnswer,
+  LOCALES,
+  PERMISSIONS,
+} from '@sevenbowls/shared';
+import type { Request, Response, Router } from 'express';
+import { z } from 'zod';
+
+import type { ApiDeps } from '../auth/deps.js';
+import { createRequireAuth, createRequirePermission, getAuthUser } from '../auth/middleware.js';
+import { type AuthUser, findUserById, revokeUserRefreshTokens } from '../auth/repository.js';
+import { describeUser } from '../auth/session-routes.js';
+import { withTransaction } from '../db/transaction.js';
+import { deliverInvitation, invitationLink, issueInvitation } from '../families/invitations.js';
+import {
+  getInvitation,
+  insertPendingUser,
+  listMembers,
+  listOpenInvitations,
+  withdrawInvitation,
+} from '../families/repository.js';
+import { ApiError, notFound } from '../lib/api-error.js';
+import {
+  auditFamilySettingsChanged,
+  auditMemberInvitationRevoked,
+  auditMemberInvited,
+  auditMemberRemoved,
+  auditMemberRoleChanged,
+  auditMemberStatusChanged,
+  auditProfileChanged,
+} from '../lib/audit.js';
+import { isEntityId } from '../lib/ids.js';
+import { createMailer } from '../mail/mailer.js';
+import { parseBody } from '../passkeys/shared.js';
+import {
+  burnLoginCodes,
+  deleteMember,
+  getMember,
+  readFamilySettings,
+  setMemberRole,
+  setMemberStatus,
+  updateProfile,
+  writeFamilyTheme,
+  wrongMemberState,
+} from './repository.js';
+
+/**
+ * A family admin manages their own family under /api/v1 (Notes/sevenbowls-plan.md
+ * §2.4, Slice 9): invites people with any family role, changes roles,
+ * disables, enables and removes them; chooses the family's theme. And every
+ * member keeps their own profile. The family is always the caller's own —
+ * from the session, never from the request — and someone of another family
+ * is a 404 like no one at all.
+ *
+ * Nobody acts on themselves (decided 2026-12-18), so a family always keeps an
+ * active family admin: the one acting.
+ */
+
+const inviteSchema = z.object({
+  email: z
+    .email()
+    .max(254)
+    .transform((email) => email.toLowerCase()),
+  displayName: z.string().trim().min(1).max(DISPLAY_NAME_MAX_LENGTH),
+  role: z.enum(FAMILY_ROLES),
+  locale: z.enum(LOCALES),
+});
+
+const roleSchema = z.object({ role: z.enum(FAMILY_ROLES) });
+
+const settingsSchema = z.object({ theme: z.enum(FAMILY_THEMES) });
+
+const profileSchema = z
+  .object({
+    displayName: z.string().trim().min(1).max(DISPLAY_NAME_MAX_LENGTH).optional(),
+    locale: z.enum(LOCALES).nullable().optional(),
+  })
+  .refine((body) => body.displayName !== undefined || body.locale !== undefined);
+
+/** The caller's family; a family session always has one (sessions.ts). */
+function familyOf(user: AuthUser): NonNullable<AuthUser['family']> {
+  if (user.family === null) throw new Error('A family session without a family');
+  return user.family;
+}
+
+function memberIdOf(req: Request, user: AuthUser): string {
+  const id = req.params.id;
+  if (!isEntityId('user', id)) throw notFound();
+  if (id === user.id) {
+    throw new ApiError(409, ERROR_CODES.MEMBER_SELF, 'You cannot do this to your own account');
+  }
+  return id;
+}
+
+function invitationIdOf(req: Request): string {
+  const id = req.params.id;
+  if (!isEntityId('invitation', id)) throw notFound();
+  return id;
+}
+
+const notPending = (): ApiError =>
+  new ApiError(409, ERROR_CODES.INVITATION_NOT_PENDING, 'Accepted or withdrawn');
+
+export function addMemberRoutes(router: Router, deps: ApiDeps): void {
+  const { pool, config } = deps;
+  const requireAuth = createRequireAuth(pool, deps.keys, 'family');
+  const membersGuards = [requireAuth, createRequirePermission(pool, PERMISSIONS.FAMILY_MEMBERS)];
+  const settingsGuards = [requireAuth, createRequirePermission(pool, PERMISSIONS.FAMILY_SETTINGS)];
+  const mailer = createMailer({
+    pool,
+    config,
+    ...(deps.mailTransport ? { createTransport: deps.mailTransport } : {}),
+  });
+
+  async function memberList(familyId: string): Promise<FamilyMemberList> {
+    return {
+      members: await listMembers(pool, familyId),
+      invitations: await listOpenInvitations(pool, familyId),
+    };
+  }
+
+  async function sendList(res: Response, familyId: string): Promise<void> {
+    res.set('Cache-Control', 'no-store');
+    res.json(await memberList(familyId));
+  }
+
+  /** Mails a stored invitation after the commit; the answer carries the link once. */
+  async function answerFor(
+    invitationId: string,
+    token: string,
+    inviter: AuthUser,
+  ): Promise<InvitationAnswer> {
+    const family = familyOf(inviter);
+    const record = await getInvitation(pool, invitationId);
+    const link = invitationLink(config.publicUrl, family.slug, token);
+    const delivery = await deliverInvitation(mailer, {
+      link,
+      to: record.invitation.email,
+      userId: record.invitation.userId,
+      name: record.invitation.displayName,
+      familyName: family.name,
+      locale: record.locale === 'en' ? 'en' : 'de',
+      inviterName: inviter.displayName,
+    });
+    return { invitation: record.invitation, link, delivery };
+  }
+
+  router.get('/family/members', ...membersGuards, async (_req, res) => {
+    await sendList(res, familyOf(getAuthUser(res)).id);
+  });
+
+  router.post('/family/members', ...membersGuards, async (req, res) => {
+    const body = parseBody(inviteSchema, req.body);
+    const user = getAuthUser(res);
+    const family = familyOf(user);
+    const invited = await withTransaction(pool, async (client) => {
+      const userId = await insertPendingUser(client, {
+        familyId: family.id,
+        email: body.email,
+        displayName: body.displayName,
+        role: body.role,
+        locale: body.locale,
+      });
+      const issued = await issueInvitation(client, { userId, createdBy: user.id });
+      return { userId, ...issued };
+    });
+    auditMemberInvited({
+      user: user.id,
+      family: family.id,
+      invitee: invited.userId,
+      invitation: invited.id,
+      role: body.role,
+      resent: false,
+      ip: req.ip,
+    });
+    res.set('Cache-Control', 'no-store');
+    res.status(201).json(await answerFor(invited.id, invited.token, user));
+  });
+
+  router.patch('/family/members/:id', ...membersGuards, async (req, res) => {
+    const user = getAuthUser(res);
+    const id = memberIdOf(req, user);
+    const { role } = parseBody(roleSchema, req.body);
+    const family = familyOf(user);
+    const from = await withTransaction(pool, async (client) => {
+      const member = await getMember(client, family.id, id, { lock: true });
+      if (member.role !== role) await setMemberRole(client, id, role);
+      return member.role;
+    });
+    if (from !== role) {
+      auditMemberRoleChanged({
+        user: user.id,
+        family: family.id,
+        target: id,
+        from,
+        to: role,
+        ip: req.ip,
+      });
+    }
+    await sendList(res, family.id);
+  });
+
+  router.post('/family/members/:id/disable', ...membersGuards, async (req, res) => {
+    const user = getAuthUser(res);
+    const id = memberIdOf(req, user);
+    const family = familyOf(user);
+    const sessionsEnded = await withTransaction(pool, async (client) => {
+      const member = await getMember(client, family.id, id, { lock: true });
+      if (member.status !== 'active') throw wrongMemberState(member.status);
+      await setMemberStatus(client, id, 'disabled');
+      await burnLoginCodes(client, id);
+      // Access tokens die with the next request: it checks the status.
+      return revokeUserRefreshTokens(client, id, 'family');
+    });
+    auditMemberStatusChanged({
+      user: user.id,
+      family: family.id,
+      target: id,
+      status: 'disabled',
+      sessionsEnded,
+      ip: req.ip,
+    });
+    await sendList(res, family.id);
+  });
+
+  router.post('/family/members/:id/enable', ...membersGuards, async (req, res) => {
+    const user = getAuthUser(res);
+    const id = memberIdOf(req, user);
+    const family = familyOf(user);
+    await withTransaction(pool, async (client) => {
+      const member = await getMember(client, family.id, id, { lock: true });
+      if (member.status !== 'disabled') throw wrongMemberState(member.status);
+      await setMemberStatus(client, id, 'active');
+    });
+    auditMemberStatusChanged({
+      user: user.id,
+      family: family.id,
+      target: id,
+      status: 'active',
+      sessionsEnded: 0,
+      ip: req.ip,
+    });
+    await sendList(res, family.id);
+  });
+
+  // An invited person is withdrawn through their invitation, not here.
+  router.delete('/family/members/:id', ...membersGuards, async (req, res) => {
+    const user = getAuthUser(res);
+    const id = memberIdOf(req, user);
+    const family = familyOf(user);
+    await withTransaction(pool, async (client) => {
+      const member = await getMember(client, family.id, id, { lock: true });
+      if (member.status === 'pending') throw wrongMemberState(member.status);
+      await deleteMember(client, id);
+    });
+    auditMemberRemoved({ user: user.id, family: family.id, target: id, ip: req.ip });
+    await sendList(res, family.id);
+  });
+
+  router.post('/family/invitations/:id/resend', ...membersGuards, async (req, res) => {
+    const id = invitationIdOf(req);
+    const user = getAuthUser(res);
+    const family = familyOf(user);
+    const { record, issued } = await withTransaction(pool, async (client) => {
+      const current = await getInvitation(client, id, { lock: true });
+      if (current.familyId !== family.id) throw notFound();
+      if (!current.open) throw notPending();
+      return {
+        record: current,
+        issued: await issueInvitation(client, {
+          userId: current.invitation.userId,
+          createdBy: user.id,
+        }),
+      };
+    });
+    auditMemberInvited({
+      user: user.id,
+      family: family.id,
+      invitee: record.invitation.userId,
+      invitation: issued.id,
+      role: record.invitation.role,
+      resent: true,
+      ip: req.ip,
+    });
+    res.set('Cache-Control', 'no-store');
+    res.status(201).json(await answerFor(issued.id, issued.token, user));
+  });
+
+  router.post('/family/invitations/:id/revoke', ...membersGuards, async (req, res) => {
+    const id = invitationIdOf(req);
+    const user = getAuthUser(res);
+    const family = familyOf(user);
+    const record = await withTransaction(pool, async (client) => {
+      const current = await getInvitation(client, id, { lock: true });
+      if (current.familyId !== family.id) throw notFound();
+      if (!current.open) throw notPending();
+      await withdrawInvitation(client, current);
+      return current;
+    });
+    auditMemberInvitationRevoked({
+      user: user.id,
+      family: family.id,
+      invitee: record.invitation.userId,
+      invitation: id,
+      ip: req.ip,
+    });
+    await sendList(res, family.id);
+  });
+
+  router.get('/family/settings', ...settingsGuards, async (_req, res) => {
+    const settings: FamilySettings = await readFamilySettings(pool, familyOf(getAuthUser(res)).id);
+    res.set('Cache-Control', 'no-store');
+    res.json(settings);
+  });
+
+  router.patch('/family/settings', ...settingsGuards, async (req, res) => {
+    const body = parseBody(settingsSchema, req.body);
+    const user = getAuthUser(res);
+    const family = familyOf(user);
+    await writeFamilyTheme(pool, family.id, body.theme);
+    auditFamilySettingsChanged({
+      user: user.id,
+      family: family.id,
+      changed: ['theme'],
+      ip: req.ip,
+    });
+    const settings: FamilySettings = await readFamilySettings(pool, family.id);
+    res.set('Cache-Control', 'no-store');
+    res.json(settings);
+  });
+
+  // Every member's own: no permission beyond the session.
+  router.patch('/me', requireAuth, async (req, res) => {
+    const body = parseBody(profileSchema, req.body);
+    const user = getAuthUser(res);
+    await updateProfile(pool, user.id, {
+      ...(body.displayName !== undefined ? { displayName: body.displayName } : {}),
+      ...(body.locale !== undefined ? { locale: body.locale } : {}),
+    });
+    auditProfileChanged({
+      user: user.id,
+      changed: [
+        ...(body.displayName !== undefined ? ['displayName'] : []),
+        ...(body.locale !== undefined ? ['locale'] : []),
+      ],
+      ip: req.ip,
+    });
+    const updated = await findUserById(pool, user.id);
+    if (!updated) throw notFound();
+    res.set('Cache-Control', 'no-store');
+    res.json(await describeUser(deps, updated));
+  });
+}

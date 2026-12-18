@@ -6,11 +6,15 @@ import { createPinia } from 'pinia';
 import { createApp } from 'vue';
 
 import App from './App.vue';
+import { followFamilyTheme } from './lib/family-theme';
 import { i18n } from './lib/i18n';
-import { initLocale } from './lib/locale';
+import { initLocale, onLocaleChosen } from './lib/locale';
+import { saveProfileLocale } from './lib/session';
 import { followPageTitle, router } from './router';
 
 initLocale();
+onLocaleChosen((locale) => void saveProfileLocale(locale));
+followFamilyTheme();
 followPageTitle(router);
 
 const app = createApp(App);

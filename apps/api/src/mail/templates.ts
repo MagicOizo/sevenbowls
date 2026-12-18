@@ -162,10 +162,23 @@ export function adminInvitationMail(
  */
 export function invitationMail(
   locale: Locale,
-  fields: { name: string; familyName: string; link: string; validDays: number },
+  fields: {
+    name: string;
+    familyName: string;
+    link: string;
+    validDays: number;
+    /** Set when a family admin invites (Slice 9); the server admin's invitation names nobody. */
+    inviterName?: string;
+  },
 ): MailContent {
-  const { name, familyName, link, validDays } = fields;
+  const { name, familyName, link, validDays, inviterName } = fields;
   const de = locale === 'de';
+  const invitedBy =
+    inviterName === undefined
+      ? null
+      : de
+        ? `${inviterName} lädt dich ein, bei „${familyName}“ auf Sevenbowls mitzumachen — Gerichte, Wochenplan und Einkaufsliste eurer Familie.`
+        : `${inviterName} invites you to join “${familyName}” on Sevenbowls — your family's dishes, week plan and shopping list.`;
   return {
     subject: de
       ? `Sevenbowls: Einladung zu „${familyName}“`
@@ -174,9 +187,11 @@ export function invitationMail(
       { kind: 'paragraph', text: de ? `Hallo ${name},` : `Hello ${name},` },
       {
         kind: 'paragraph',
-        text: de
-          ? `du bist eingeladen, „${familyName}“ auf Sevenbowls zu verwalten — Gerichte, Wochenplan und Einkaufsliste eurer Familie.`
-          : `you are invited to look after “${familyName}” on Sevenbowls — your family's dishes, week plan and shopping list.`,
+        text:
+          invitedBy ??
+          (de
+            ? `du bist eingeladen, „${familyName}“ auf Sevenbowls zu verwalten — Gerichte, Wochenplan und Einkaufsliste eurer Familie.`
+            : `you are invited to look after “${familyName}” on Sevenbowls — your family's dishes, week plan and shopping list.`),
       },
       { kind: 'link', label: de ? 'Einladung annehmen' : 'Accept the invitation', href: link },
       {

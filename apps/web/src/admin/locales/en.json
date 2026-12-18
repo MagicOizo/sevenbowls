@@ -225,15 +225,7 @@
       "invite": {
         "open": "Invite family admin",
         "title": "Invite family admin",
-        "submit": "Invite",
-        "sent": "The invitation went by mail to {email}.",
-        "failed": "The mail server did not take the invitation to {email}. Hand over the link below yourself, or send it again later.",
-        "notConfigured": "Mail is not set up. Hand over the link below yourself.",
-        "serverAnswer": "The server's answer:",
-        "link": "Invitation link",
-        "linkHint": "Visible only now – only a fingerprint is stored. Valid until {until}, usable once.",
-        "copy": "Copy",
-        "copied": "Link copied."
+        "submit": "Invite"
       },
       "errors": {
         "required": "Please fill this in.",

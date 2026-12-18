@@ -2,6 +2,7 @@ import { Router } from 'express';
 
 import { addPublicFamilyRoutes } from '../families/routes.js';
 import { addLegalRoutes } from '../legal/routes.js';
+import { addMemberRoutes } from '../members/routes.js';
 import { createCeremonyStore } from '../passkeys/ceremonies.js';
 import { addFamilyPasskeyAuthRoutes, addFamilyPasskeyRoutes } from '../passkeys/family-routes.js';
 import type { ApiDeps } from './deps.js';
@@ -27,6 +28,7 @@ export function createFamilyRouter(deps: ApiDeps): Router {
   const ceremonies = createCeremonyStore();
   addFamilyPasskeyAuthRoutes(router, deps, ceremonies);
   addFamilyPasskeyRoutes(router, deps, ceremonies);
+  addMemberRoutes(router, deps);
   addLegalRoutes(router, deps);
   addPublicFamilyRoutes(router, deps);
   return router;

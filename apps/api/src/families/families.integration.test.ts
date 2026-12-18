@@ -394,7 +394,11 @@ describe('families', () => {
       [FAMILY_B.id],
     );
     const publicDefault = await request(app).get('/api/v1/families/default');
-    assert.deepEqual(publicDefault.body, { slug: FAMILY_B.slug, name: FAMILY_B.name });
+    assert.deepEqual(publicDefault.body, {
+      slug: FAMILY_B.slug,
+      name: FAMILY_B.name,
+      theme: 'paprika',
+    });
 
     // Locked: kept, but `/` skips it.
     await asAdmin('post', `/families/${FAMILY_B.id}/lock`);
@@ -421,7 +425,12 @@ describe('families', () => {
     assert.equal((await request(app).get('/api/v1/families/default')).status, 404);
 
     const bySlug = await request(app).get(`/api/v1/families/by-slug/${FAMILY_A.slug}`);
-    assert.deepEqual(bySlug.body, { slug: FAMILY_A.slug, name: FAMILY_A.name, mailSignIn: true });
+    assert.deepEqual(bySlug.body, {
+      slug: FAMILY_A.slug,
+      name: FAMILY_A.name,
+      theme: 'paprika',
+      mailSignIn: true,
+    });
     assert.equal((await request(app).get('/api/v1/families/by-slug/nobody')).status, 404);
     assert.equal((await request(app).get('/api/v1/families/by-slug/%20x')).status, 404);
   });

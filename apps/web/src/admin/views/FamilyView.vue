@@ -22,7 +22,7 @@ import SbTextField from '../../design-system/components/SbTextField.vue';
 import { AdminApiError, adminApi } from '../api';
 import AdminFields from '../families/AdminFields.vue';
 import { familyErrorText } from '../families/error-text';
-import InvitationResult from '../families/InvitationResult.vue';
+import InvitationResult from '../../components/InvitationResult.vue';
 import { statusTone } from '../families/status';
 
 /**

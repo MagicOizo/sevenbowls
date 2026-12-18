@@ -1,4 +1,6 @@
+import type { Locale } from './locales.js';
 import type { Role } from './permissions.js';
+import type { FamilyTheme } from './themes.js';
 
 /**
  * Signing in to a family (Notes/sevenbowls-plan.md §2.5, Slice 8): passwordless,
@@ -29,6 +31,8 @@ export function isLoginCode(value: unknown): value is string {
 export interface FamilyLoginInfo {
   slug: string;
   name: string;
+  /** The family's colour theme: its login page looks like its app (Slice 9). */
+  theme: FamilyTheme;
   /** Whether mail is set up, so a code can be sent; without it only passkeys. */
   mailSignIn: boolean;
 }
@@ -37,9 +41,13 @@ export interface FamilyLoginInfo {
 export interface InvitationInfo {
   familyName: string;
   familySlug: string;
+  familyTheme: FamilyTheme;
   email: string;
   displayName: string;
 }
+
+/** The longest display name of a user (CHECK of `users.display_name`). */
+export const DISPLAY_NAME_MAX_LENGTH = 100;
 
 /** A signed-in family member as the app sees them. */
 export interface SessionUser {
@@ -55,6 +63,7 @@ export interface SessionFamily {
   id: string;
   slug: string;
   name: string;
+  theme: FamilyTheme;
 }
 
 /** The answer of `/me`, and — with the access token — of every sign-in and refresh. */
@@ -62,6 +71,15 @@ export interface SessionDescription {
   user: SessionUser;
   family: SessionFamily | null;
   permissions: string[];
+}
+
+/**
+ * What `PATCH /api/v1/me` takes (Slice 9): the member's own name and
+ * language. `locale: null` follows the device again (footer choice, browser).
+ */
+export interface ProfileInput {
+  displayName?: string;
+  locale?: Locale | null;
 }
 
 /** A sign-in or refresh answer. */

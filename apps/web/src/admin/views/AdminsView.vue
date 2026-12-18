@@ -23,7 +23,7 @@ import SbDialog from '../../design-system/components/SbDialog.vue';
 import SbTextField from '../../design-system/components/SbTextField.vue';
 import { accountErrorText } from '../account/error-text';
 import { adminApi, currentAdmin } from '../api';
-import InvitationResult from '../families/InvitationResult.vue';
+import InvitationResult from '../../components/InvitationResult.vue';
 import { adminPageName } from '../router';
 
 /**

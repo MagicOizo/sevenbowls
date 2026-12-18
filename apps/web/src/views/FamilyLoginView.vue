@@ -13,6 +13,7 @@ import SbButton from '../design-system/components/SbButton.vue';
 import SbTextField from '../design-system/components/SbTextField.vue';
 import { errorText, isCancelled } from '../lib/error-text';
 import { fetchFamilyBySlug } from '../lib/families';
+import { pageTheme } from '../lib/family-theme';
 import {
   requestLoginCode,
   signInWithCode,
@@ -51,6 +52,8 @@ watch(
   async (slug) => {
     family.value = undefined;
     family.value = await fetchFamilyBySlug(slug.toLowerCase());
+    // The family's door in the family's colours (Slice 9).
+    pageTheme.value = family.value?.theme ?? null;
   },
   { immediate: true },
 );
@@ -99,7 +102,10 @@ onMounted(() => {
   void redeemFragment();
 });
 
-onBeforeUnmount(() => window.removeEventListener('hashchange', redeemFragment));
+onBeforeUnmount(() => {
+  window.removeEventListener('hashchange', redeemFragment);
+  pageTheme.value = null;
+});
 
 async function passkey(): Promise<void> {
   message.value = null;

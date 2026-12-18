@@ -266,6 +266,7 @@ describe('family sign-in', () => {
     assert.deepEqual(withMail.body as FamilyLoginInfo, {
       slug: FAMILY_A.slug,
       name: FAMILY_A.name,
+      theme: 'paprika',
       mailSignIn: true,
     });
     await owner.query(`DELETE FROM system_settings WHERE key = 'mail.enabled'`);
@@ -299,6 +300,7 @@ describe('family sign-in', () => {
       assert.deepEqual(shown.body as InvitationInfo, {
         familyName: FAMILY_A.name,
         familySlug: FAMILY_A.slug,
+        familyTheme: 'paprika',
         email: `${INVITEE.id.toLowerCase()}@test.example`,
         displayName: INVITEE.id,
       });

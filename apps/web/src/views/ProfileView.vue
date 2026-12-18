@@ -1,7 +1,15 @@
 <script setup lang="ts">
 import { faPen, faPlus, faRightFromBracket, faTrashCan } from '@fortawesome/free-solid-svg-icons';
-import { PASSKEY_NAME_MAX_LENGTH, type PasskeyInfo, type PasskeyList } from '@sevenbowls/shared';
-import { onMounted, ref } from 'vue';
+import {
+  DISPLAY_NAME_MAX_LENGTH,
+  LOCALES,
+  type Locale,
+  PASSKEY_NAME_MAX_LENGTH,
+  type PasskeyInfo,
+  type PasskeyList,
+  isLocale,
+} from '@sevenbowls/shared';
+import { onMounted, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 
@@ -10,19 +18,64 @@ import SbDialog from '../design-system/components/SbDialog.vue';
 import SbTextField from '../design-system/components/SbTextField.vue';
 import { errorText, isCancelled } from '../lib/error-text';
 import { suggestPasskeyName } from '../lib/passkeys';
-import { addPasskey, api, session, signOut } from '../lib/session';
+import { addPasskey, api, saveProfile, session, signOut } from '../lib/session';
 import { familyPath, WELCOME_PATH } from '../router/paths';
 
 /**
  * The signed-in member's own page (Notes/sevenbowls-plan.md §2.5, Slice 8):
- * who they are, their passkeys — add, rename, remove — and signing out. Name
- * and language follow in Slice 9. Unlike an admin, a member may give up the
+ * who they are, their passkeys — add, rename, remove — and signing out. Since
+ * Slice 9 also their name and language; "like this device" leaves the
+ * language to the footer's switch and the browser. Unlike an admin, a member may give up the
  * last passkey: a code by mail is their other way in (the API refuses it only
  * while the instance cannot mail). A list rather than a table: it is read on
  * a phone.
  */
 const { t, locale } = useI18n();
 const router = useRouter();
+
+/** The profile form: name, and a language or `device` for none. */
+const localeGroup = useId();
+const ownName = ref('');
+const ownLocale = ref<Locale | 'device'>('device');
+const ownNameError = ref<string | undefined>(undefined);
+const profileMessage = ref<string | null>(null);
+const profileFailed = ref(false);
+const profileSaving = ref(false);
+
+watch(
+  () => session.value?.user,
+  (user) => {
+    ownName.value = user?.displayName ?? '';
+    ownLocale.value = isLocale(user?.locale) ? user.locale : 'device';
+  },
+  { immediate: true },
+);
+
+async function saveOwn(): Promise<void> {
+  profileMessage.value = null;
+  profileFailed.value = false;
+  const trimmed = ownName.value.trim();
+  ownNameError.value =
+    trimmed === ''
+      ? t('profile.nameRequired')
+      : trimmed.length > DISPLAY_NAME_MAX_LENGTH
+        ? t('profile.nameTooLong', { max: DISPLAY_NAME_MAX_LENGTH })
+        : undefined;
+  if (ownNameError.value !== undefined) return;
+  profileSaving.value = true;
+  try {
+    await saveProfile({
+      displayName: trimmed,
+      locale: ownLocale.value === 'device' ? null : ownLocale.value,
+    });
+    profileMessage.value = t('profile.saved');
+  } catch (error) {
+    profileFailed.value = true;
+    profileMessage.value = errorText(t, error);
+  } finally {
+    profileSaving.value = false;
+  }
+}
 
 const passkeys = ref<PasskeyInfo[] | null>(null);
 const loadFailed = ref(false);
@@ -142,10 +195,6 @@ const dialogTitle = (current: Dialog): string =>
     <h1 tabindex="-1">{{ t('profile.title') }}</h1>
     <dl v-if="session" class="sb-profile__facts">
       <div>
-        <dt>{{ t('profile.name') }}</dt>
-        <dd>{{ session.user.displayName }}</dd>
-      </div>
-      <div>
         <dt>{{ t('profile.email') }}</dt>
         <dd>{{ session.user.email }}</dd>
       </div>
@@ -154,6 +203,42 @@ const dialogTitle = (current: Dialog): string =>
         <dd>{{ session.family.name }}</dd>
       </div>
     </dl>
+
+    <section class="sb-profile__section" aria-labelledby="about-title">
+      <h2 id="about-title">{{ t('profile.about') }}</h2>
+      <form class="sb-profile__form" novalidate @submit.prevent="saveOwn">
+        <SbTextField
+          v-model="ownName"
+          required
+          autocomplete="name"
+          :label="t('profile.name')"
+          :hint="t('profile.nameHint')"
+          :error="ownNameError"
+        />
+        <fieldset class="sb-profile__choice">
+          <legend>{{ t('profile.language') }}</legend>
+          <label v-for="code in LOCALES" :key="code" class="sb-profile__radio">
+            <input v-model="ownLocale" type="radio" :name="localeGroup" :value="code" />
+            <span :lang="code">{{ t(`locales.${code}`) }}</span>
+          </label>
+          <label class="sb-profile__radio">
+            <input v-model="ownLocale" type="radio" :name="localeGroup" value="device" />
+            <span>{{ t('profile.languageDevice') }}</span>
+          </label>
+          <p class="sb-profile__muted">{{ t('profile.languageHint') }}</p>
+        </fieldset>
+        <div>
+          <SbButton type="submit" :disabled="profileSaving">{{ t('profile.save') }}</SbButton>
+        </div>
+        <p
+          class="sb-profile__status"
+          :class="{ 'sb-profile__error': profileFailed && profileMessage }"
+          :role="profileFailed ? 'alert' : 'status'"
+        >
+          {{ profileMessage }}
+        </p>
+      </form>
+    </section>
 
     <section class="sb-profile__section" aria-labelledby="passkeys-title">
       <h2 id="passkeys-title">{{ t('profile.passkeys') }}</h2>
@@ -346,6 +431,43 @@ p {
   display: flex;
   flex-direction: column;
   gap: 1rem;
+}
+
+.sb-profile__choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.sb-profile__choice legend {
+  margin-bottom: 0.25rem;
+  padding: 0;
+  font-weight: 600;
+}
+
+.sb-profile__choice p {
+  width: 100%;
+}
+
+.sb-profile__radio {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: var(--sb-touch-target);
+}
+
+.sb-profile__radio input {
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: var(--sb-color-primary);
+}
+
+.sb-profile__status {
+  min-height: 1.25rem;
+  font-size: 0.9rem;
 }
 
 .sb-profile__muted {

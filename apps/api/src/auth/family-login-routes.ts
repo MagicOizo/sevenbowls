@@ -208,6 +208,7 @@ export function addFamilyLoginRoutes(router: Router, deps: ApiDeps): void {
     const info: InvitationInfo = {
       familyName: invitation.familyName,
       familySlug: invitation.familySlug,
+      familyTheme: invitation.familyTheme,
       email: invitation.email,
       displayName: invitation.displayName,
     };

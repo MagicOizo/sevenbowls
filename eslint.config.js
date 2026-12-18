@@ -100,6 +100,10 @@ export default tseslint.config(
             // The family app's sentence for a passkey problem or an error
             // code (lib/error-text.ts, Slice 8).
             '/^errors\\./',
+            // Members and the family's look (Slice 9): a role, its hint and a
+            // theme by name.
+            '/^members\\.(roles|roleHints)\\./',
+            '/^familySettings\\.themes\\./',
           ],
         },
       ],

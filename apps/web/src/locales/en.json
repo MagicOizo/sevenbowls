@@ -164,7 +164,13 @@
     "save": "Save",
     "cancel": "Cancel",
     "signOut": "Sign out",
-    "signOutHint": "Signs you out on this device. Other devices stay signed in."
+    "signOutHint": "Signs you out on this device. Other devices stay signed in.",
+    "about": "About you",
+    "nameHint": "This is how your family sees you in Sevenbowls.",
+    "language": "Language",
+    "languageDevice": "Like this device",
+    "languageHint": "Sevenbowls shows itself in this language on all your devices and writes your mails in it. “Like this device” follows the switch below and the browser.",
+    "saved": "Saved."
   },
   "errors": {
     "passkey": {
@@ -182,6 +188,87 @@
     "unauthenticated": "Your session has expired. Please sign in again.",
     "rate_limited": "Too many attempts. Please wait a few minutes.",
     "maintenance": "Sevenbowls is under maintenance. Please try again shortly.",
-    "other": "That did not work. Please try again."
+    "other": "That did not work. Please try again.",
+    "invitation_not_pending": "This invitation was accepted or withdrawn already.",
+    "email_taken": "Someone in your family has this address already.",
+    "member_self": "You cannot do this to yourself.",
+    "member_state": "This no longer fits the member's state. Reload the page.",
+    "forbidden": "You do not have the right to do this."
+  },
+  "invitationResult": {
+    "sent": "The invitation went by mail to {email}.",
+    "failed": "The mail server did not take the invitation to {email}. Hand over the link below yourself, or send it again later.",
+    "notConfigured": "Mail is not set up. Hand over the link below yourself.",
+    "serverAnswer": "The server's answer:",
+    "link": "Invitation link",
+    "linkHint": "Visible only now – only a fingerprint is stored. Valid until {until}, usable once.",
+    "copy": "Copy",
+    "copied": "Link copied."
+  },
+  "members": {
+    "title": "Members",
+    "intro": "Who belongs to your family and what they may do. Nobody can change you here – not even you.",
+    "noRight": "Members and settings are managed by the family admins.",
+    "loadFailed": "The members could not be loaded.",
+    "you": "You",
+    "disabled": "Disabled",
+    "invitations": "Open invitations",
+    "linkUntil": "Link valid until {until}",
+    "linkExpired": "Link expired – send it again",
+    "roles": {
+      "family_admin": "Family admin",
+      "member": "Member",
+      "child": "Child"
+    },
+    "roleHints": {
+      "family_admin": "Everything a member can, plus members, settings and the trash.",
+      "member": "Add and change dishes, the week plan and the shopping list.",
+      "child": "See everything and tick off the shopping list."
+    },
+    "invite": "Invite",
+    "inviteTitle": "Invite someone",
+    "inviteIntro": "They get a link by mail, valid for 7 days. With it they join your family.",
+    "fieldName": "Name",
+    "fieldEmail": "E-mail",
+    "fieldRole": "Role",
+    "fieldLocale": "Language of the invitation",
+    "emailInvalid": "Please enter a valid e-mail address.",
+    "required": "Please fill this in.",
+    "inviteSubmit": "Invite",
+    "inviting": "Inviting …",
+    "invitedTitle": "Invited",
+    "resentTitle": "Sent again",
+    "changeRole": "Change role",
+    "roleLabel": "Change the role of {name}",
+    "roleTitle": "Role of {name}",
+    "disable": "Disable",
+    "disableLabel": "Disable {name}",
+    "disableTitle": "Disable member",
+    "disableConfirm": "Disable {name}? They are signed out everywhere at once and cannot sign in until you enable them again.",
+    "enable": "Enable",
+    "enableLabel": "Enable {name}",
+    "remove": "Remove",
+    "removeLabel": "Remove {name}",
+    "removeTitle": "Remove member",
+    "removeConfirm": "Remove {name} for good? The account and its passkeys are deleted; this cannot be undone. You can invite them again later.",
+    "resend": "Send again",
+    "resendLabel": "Send the invitation to {name} again",
+    "withdraw": "Withdraw",
+    "withdrawLabel": "Withdraw the invitation to {name}",
+    "withdrawTitle": "Withdraw invitation",
+    "withdrawConfirm": "Withdraw the invitation to {name}? The link stops working.",
+    "save": "Save",
+    "cancel": "Cancel",
+    "done": "Done"
+  },
+  "familySettings": {
+    "title": "Look",
+    "intro": "Your family's colours – for every member, and on your sign-in page too.",
+    "themes": {
+      "paprika": "Paprika & sage",
+      "terrakotta": "Terracotta & cream",
+      "olive": "Olive grove"
+    },
+    "saved": "{theme} now applies to the whole family."
   }
 }

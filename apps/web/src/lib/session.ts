@@ -4,6 +4,8 @@ import {
   type ErrorCode,
   type ErrorDetails,
   type InvitationInfo,
+  type Locale,
+  type ProfileInput,
   type SessionAnswer,
   type SessionDescription,
 } from '@sevenbowls/shared';
@@ -14,6 +16,7 @@ import type {
 import { computed, ref } from 'vue';
 
 import { rememberFamily } from './last-family';
+import { applyProfileLocale } from './locale';
 import { createPasskey, suggestPasskeyName, usePasskey } from './passkeys';
 
 /**
@@ -83,6 +86,7 @@ function startSession(body: unknown): void {
   session.value = { user: body.user, family: body.family, permissions: body.permissions };
   sessionState.value = 'signedIn';
   if (body.family) rememberFamily(body.family.slug);
+  applyProfileLocale(body.user.locale);
 }
 
 function forgetSession(): void {
@@ -222,6 +226,31 @@ export async function addPasskey<T>(name: string = suggestPasskeyName()): Promis
     method: 'POST',
     body: { ceremonyId: ceremony.ceremonyId, name, response },
   });
+}
+
+/**
+ * Changes the member's own name or language (Slice 9); the answer is the
+ * session as it is now. A profile language is shown at once.
+ */
+export async function saveProfile(input: ProfileInput): Promise<void> {
+  const answer = await api<SessionDescription>('/me', { method: 'PATCH', body: input });
+  session.value = answer;
+  applyProfileLocale(answer.user.locale);
+}
+
+/**
+ * The footer's language switch while signed in: the choice goes to the
+ * profile too (decided 2026-12-18), so mails and other devices follow it.
+ * Quietly: the switch has already worked on this device, and a failure here
+ * (offline, say) is no reason to bother anyone.
+ */
+export async function saveProfileLocale(locale: Locale): Promise<void> {
+  if (sessionState.value !== 'signedIn' || session.value?.user.locale === locale) return;
+  try {
+    await saveProfile({ locale });
+  } catch {
+    // The device keeps the choice; the profile catches up with the next one.
+  }
 }
 
 /** Ends the session: the cookie is revoked on the server, the token forgotten here. */

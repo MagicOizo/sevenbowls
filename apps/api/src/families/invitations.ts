@@ -1,11 +1,16 @@
-import { INVITATION_TTL_DAYS, type InvitationDelivery, type Locale } from '@sevenbowls/shared';
+import {
+  type FamilyTheme,
+  INVITATION_TTL_DAYS,
+  type InvitationDelivery,
+  type Locale,
+} from '@sevenbowls/shared';
 
 import { generateOpaqueToken, hashToken } from '../auth/tokens.js';
 import type { Queryable } from '../db/pool.js';
 import { deliveryOf } from '../mail/delivery.js';
 import type { Mailer } from '../mail/mailer.js';
 import { invitationMail, mailLink } from '../mail/templates.js';
-import { insertInvitation } from './repository.js';
+import { insertInvitation, themeOf } from './repository.js';
 
 /**
  * Invitations to a family (Notes/sevenbowls-plan.md §2.5, Slice 6): a pending
@@ -54,6 +59,7 @@ export async function deliverInvitation(
     name: string;
     familyName: string;
     locale: Locale;
+    inviterName?: string;
   },
 ): Promise<InvitationDelivery> {
   return deliveryOf(() =>
@@ -67,6 +73,7 @@ export async function deliverInvitation(
         familyName: fields.familyName,
         link: fields.link,
         validDays: INVITATION_TTL_DAYS,
+        ...(fields.inviterName !== undefined ? { inviterName: fields.inviterName } : {}),
       }),
     }),
   );
@@ -79,6 +86,7 @@ export interface AcceptableInvitation {
   familyId: string;
   familySlug: string;
   familyName: string;
+  familyTheme: FamilyTheme;
   email: string;
   displayName: string;
 }
@@ -103,10 +111,11 @@ export async function findAcceptableInvitation(
     family_id: string;
     slug: string;
     name: string;
+    theme: string;
     email: string;
     display_name: string;
   }>(
-    `SELECT i.id, i.user_id, f.id AS family_id, f.slug, f.name, u.email, u.display_name
+    `SELECT i.id, i.user_id, f.id AS family_id, f.slug, f.name, f.theme, u.email, u.display_name
        FROM invitations i
        JOIN users u ON u.id = i.user_id
        JOIN families f ON f.id = u.family_id
@@ -123,6 +132,7 @@ export async function findAcceptableInvitation(
     familyId: row.family_id,
     familySlug: row.slug,
     familyName: row.name,
+    familyTheme: themeOf(row.theme),
     email: row.email,
     displayName: row.display_name,
   };

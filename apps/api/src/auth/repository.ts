@@ -1,4 +1,10 @@
-import { type Role, isRole } from '@sevenbowls/shared';
+import {
+  DEFAULT_FAMILY_THEME,
+  type FamilyTheme,
+  type Role,
+  isFamilyTheme,
+  isRole,
+} from '@sevenbowls/shared';
 
 import type { Queryable } from '../db/pool.js';
 import { generateId } from '../lib/ids.js';
@@ -19,6 +25,7 @@ export interface UserFamily {
   slug: string;
   name: string;
   status: FamilyStatus;
+  theme: FamilyTheme;
 }
 
 /** A user as the request sees it after sign-in. */
@@ -44,11 +51,13 @@ interface UserRow {
   family_slug: string | null;
   family_name: string | null;
   family_status: FamilyStatus | null;
+  family_theme: string | null;
 }
 
 const USER_COLUMNS = `
   u.id, u.email, u.display_name, u.role_id, u.locale, u.status,
-  f.id AS family_id, f.slug AS family_slug, f.name AS family_name, f.status AS family_status`;
+  f.id AS family_id, f.slug AS family_slug, f.name AS family_name, f.status AS family_status,
+  f.theme AS family_theme`;
 
 const USER_FROM = 'users u LEFT JOIN families f ON f.id = u.family_id';
 
@@ -71,6 +80,7 @@ function toAuthUser(row: UserRow): AuthUser {
             slug: row.family_slug ?? '',
             name: row.family_name ?? '',
             status: row.family_status ?? 'deleted',
+            theme: isFamilyTheme(row.family_theme) ? row.family_theme : DEFAULT_FAMILY_THEME,
           },
   };
 }

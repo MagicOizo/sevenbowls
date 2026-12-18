@@ -20,6 +20,7 @@ import { ensureSession, session } from '../lib/session';
 import AreaView from '../views/AreaView.vue';
 import FamilyInviteView from '../views/FamilyInviteView.vue';
 import FamilyLoginView from '../views/FamilyLoginView.vue';
+import FamilyView from '../views/FamilyView.vue';
 import LegalView from '../views/LegalView.vue';
 import ProfileView from '../views/ProfileView.vue';
 import WelcomeView from '../views/WelcomeView.vue';
@@ -65,14 +66,26 @@ const devRoutes: RouteRecordRaw[] = import.meta.env.DEV
     ]
   : [];
 
-/** Until each area's package arrives, its page is the empty AreaView. */
-const areaRoutes: RouteRecordRaw[] = AREAS.map((area) => ({
-  path: areaPath(area).slice(1),
-  name: area,
-  component: AreaView,
-  props: { area },
-  meta: { area, requiresSession: true },
-}));
+/**
+ * Until each area's package arrives, its page is the empty AreaView. The
+ * family's page came with Slice 9.
+ */
+const areaRoutes: RouteRecordRaw[] = AREAS.map((area) =>
+  area === 'family'
+    ? {
+        path: areaPath(area).slice(1),
+        name: area,
+        component: FamilyView,
+        meta: { area, requiresSession: true },
+      }
+    : {
+        path: areaPath(area).slice(1),
+        name: area,
+        component: AreaView,
+        props: { area },
+        meta: { area, requiresSession: true },
+      },
+);
 
 /**
  * Where a visitor without a session signs in (decided 2026-12-18): at the

@@ -113,7 +113,7 @@ Vorgang um), Datumsfelder als `DATE`, Zeitstempel als `timestamptz`.
 
 **Instanzweite Tabellen** (ohne RLS, nur die Anmelde- und Verwaltungsschicht liest sie):
 
-- `families` — Kennung (Pfad-Slug, eindeutig), Name, Status, Anmeldemethode (zentral / lokal / OIDC),
+- `families` — Kennung (Pfad-Slug, eindeutig), Name, Status, Theme (seit Slice 9), Anmeldemethode (zentral / lokal / OIDC),
   OIDC-Konfiguration (Secret verschlüsselt), Aufbewahrungsfrist, `deletedAt`
 - `users` — `family_id` (NULL für Server-Admins), E-Mail (eindeutig **je Familie** bzw. unter den
   Server-Admins), Anzeigename, Rolle, Sprache, Status
@@ -366,8 +366,9 @@ das Fehlende auf die Einkaufsliste setzen.
   - **Themes je Familie:** drei Farb-Themes — `paprika` (Paprika & Salbei, **Standard**),
     `terrakotta` (Terrakotta & Creme), `olive` (Olivgarten) —, jedes mit Hell- und Dunkel-Satz.
     Namen in `@sevenbowls/shared` (`FAMILY_THEMES`), Werte in `apps/web/src/design-system/tokens.css`,
-    gesetzt als `data-theme` auf `<html>`. Die Auswahl speichern die Familien-Einstellungen (Paket
-    Familien & Anmeldung, Slice 9); bis dahin, unter `/admin/` und vor der Anmeldung gilt der Standard.
+    gesetzt als `data-theme` auf `<html>`. Die Auswahl speichert der Familien-Admin auf der Familienseite
+    (`families.theme`, Slice 9). Sie gilt in der App und schon auf Anmelde- und Einladungsseite der
+    Familie; unter `/admin/`, auf `/welcome` und den Rechtsseiten ohne Sitzung gilt der Standard.
   - **Schriften:** Lora (Überschriften, Wortmarke) und Nunito Sans (Text), OFL, über Fontsource
     selbst ausgeliefert.
   - **Logo:** eine Schale mit zwei Blättern (Essen, gesund, abwechslungsreich — statt der Herdflamme
@@ -386,7 +387,7 @@ das Fehlende auf die Einkaufsliste setzen.
   Logo, breit am Fuß der Seitenleiste mit Namen (2026-12-18).
 - **Sprache** (Slice 4): Wahl im Fußbereich per Umschalter (zweiteilige Pille mit Flagge und
   Kürzel je Sprache, Englisch mit US-Flagge; ersetzt am 2026-12-18 die Auswahlliste; gespeichert in `localStorage`, `sevenbowls.locale`) →
-  Browser → Deutsch; ab Slice 9 geht die Profileinstellung vor. Im Dev-Build zusätzlich `?lang=en`. Der Server-Admin hat eine eigene, getrennte Oberfläche unter `/admin/` mit eigenem
+  Browser → Deutsch; seit Slice 9 geht die Sprache des Profils vor (oder „wie dieses Gerät“), und der Umschalter speichert angemeldet ins Profil. Im Dev-Build zusätzlich `?lang=en`. Der Server-Admin hat eine eigene, getrennte Oberfläche unter `/admin/` mit eigenem
   Bundle (2.5.1); sie nutzt dieselben Design-Komponenten, aber keine Navigation der Familien-App.
 
 ## 2.10 Dokumentations- und Namenskonventionen (von eunomia übernommen)
@@ -656,6 +657,20 @@ im Dev-Stack und im Produktions-Image gegen eine frische Datenbank, Veröffentli
   Anmeldeseiten nutzen einen eigenen, mittigen Rahmen wie die Admin-Anmeldung.
 - **Slice 9 — Mitglieder verwalten:** Familien-Admin lädt ein, vergibt Rollen, deaktiviert, entfernt;
   Profilseite (Name, Sprache); Theme der Familie wählen (§2.9).
+  **Umgesetzt (0.2.0-slice.7, 2026-12-18).** Entscheidungen des Autors: **Entfernen löscht das
+  Konto** (Passkeys, Sitzungen, Codes per Kaskade; der Audit-Trail behält es; die Adresse ist wieder
+  einladbar) — Deaktivieren ist der umkehrbare Weg und beendet sofort alle Sitzungen. **Nie auf sich
+  selbst** (Rolle, deaktivieren, entfernen; `409 member_self`), so bleibt immer ein aktiver
+  Familien-Admin. Der **Sprachumschalter speichert angemeldet ins Profil**; das Profil kennt auch
+  „wie dieses Gerät“ (NULL). Das **Theme gilt schon auf Anmelde- und Einladungsseite** der Familie.
+  Weitere Festlegungen: Der Familien-Admin lädt mit jeder Familienrolle ein (Mail nennt die
+  einladende Person, Link einmalig sichtbar), ändert nur die Rolle — auch offener Einladungen —, nie
+  Name oder Adresse; den Namen pflegt jeder im Profil, die Adresse ändert man durch Entfernen und neu
+  Einladen. Rechte werden je Anfrage gelesen: eine neue Rolle wirkt in der API sofort, die Navigation
+  beim nächsten Refresh. Routen unter `/api/v1/family/…` nehmen die Familie aus der Sitzung; eine
+  Person einer anderen Familie ist ein `404`. Das Theme liegt auf `families` (Migration 007), weil die
+  Anmeldeseite es vor jeder Sitzung braucht. Kein eigenes Rate-Limit fürs Einladen (angemeldete
+  Familien-Admins, globales Limit).
 - **Slice 10 — Selbstregistrierung:** abschaltbar, Bestätigung per Code, Rate-Limits; Verweis auf die
   Datenschutzerklärung (§2.5.2).
 

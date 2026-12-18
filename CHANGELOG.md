@@ -6,6 +6,41 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.2.0-slice.7 — 2026-12-18
+
+Family admins look after their own family; everyone keeps their own profile; a family chooses its
+colours.
+
+- **Members** on the family page `/family` (family admins only): invite someone with any family
+  role — family admin, member or child — and the language of the invitation; the mail names who
+  invites, and the link is shown once to hand over when no mail goes out. Change a role (it takes
+  effect with the next request), disable a member (signed out everywhere at once, open sign-in
+  codes burnt), enable them again, or remove them: the account goes for good, with its passkeys
+  and sessions, and the address can be invited again. Open invitations can be sent again or
+  withdrawn, and their role changed before they are accepted. Nobody acts on themselves, so a
+  family always keeps an active family admin. People of another family are out of reach.
+- **The family's look:** three colour themes, paprika & sage (default), terracotta & cream and olive
+  grove, chosen on the family page and saved at once. It applies to every member and already on the
+  family's login and invitation pages; the welcome page, legal pages without a session and the
+  admin area keep the default.
+- **Profile:** your name, and your language — German, English, or “like this device”. The
+  profile language goes ahead of the device and the browser on every device you sign in on, and
+  your mails follow it. While signed in, the language switch in the footer saves to the profile
+  too.
+- The invitation result (mail status, the link to copy) is now one shared component of the admin
+  area and the family app.
+- **API:** `GET`/`POST /api/v1/family/members`, `PATCH`/`DELETE /api/v1/family/members/:id`,
+  `POST /api/v1/family/members/:id/disable|enable`, `POST
+/api/v1/family/invitations/:id/resend|revoke` (all `family.members`), `GET`/`PATCH
+/api/v1/family/settings` (`family.settings`), `PATCH /api/v1/me`. The session, the public family
+  lookups and the invitation info carry the family's `theme`. New error codes `member_self` and
+  `member_state`.
+- **Log events** `FAMILY_MEMBER_INVITED`, `FAMILY_MEMBER_INVITATION_REVOKED`,
+  `FAMILY_MEMBER_ROLE_CHANGED`, `FAMILY_MEMBER_STATUS_CHANGED`, `FAMILY_MEMBER_REMOVED`,
+  `FAMILY_SETTINGS_CHANGED` and `FAMILY_PROFILE_CHANGED` (IDs and field names only).
+
+**Upgrade:** migration 007 adds `families.theme` (default `paprika`); it runs on start.
+
 ## 0.2.0-slice.6 — 2026-12-18
 
 Family members sign in: with a code by mail, with the link in that mail, or with a passkey.

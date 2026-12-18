@@ -16,7 +16,7 @@ import SbTextField from '../../design-system/components/SbTextField.vue';
 import { AdminApiError, adminApi } from '../api';
 import AdminFields from './AdminFields.vue';
 import { familyErrorText } from './error-text';
-import InvitationResult from './InvitationResult.vue';
+import InvitationResult from '../../components/InvitationResult.vue';
 
 /**
  * Creates a family together with the invitation of its first admin (Slice 6),

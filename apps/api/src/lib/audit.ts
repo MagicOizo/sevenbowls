@@ -1,4 +1,5 @@
 import type {
+  FamilyRole,
   FamilyStatus,
   MailPurpose,
   Permission,
@@ -60,6 +61,13 @@ export const AUDIT_EVENTS = [
   'FAMILY_PASSKEY_ADDED',
   'FAMILY_PASSKEY_RENAMED',
   'FAMILY_PASSKEY_REMOVED',
+  'FAMILY_MEMBER_INVITED',
+  'FAMILY_MEMBER_INVITATION_REVOKED',
+  'FAMILY_MEMBER_ROLE_CHANGED',
+  'FAMILY_MEMBER_STATUS_CHANGED',
+  'FAMILY_MEMBER_REMOVED',
+  'FAMILY_SETTINGS_CHANGED',
+  'FAMILY_PROFILE_CHANGED',
   'SETTINGS_SECRET_UNREADABLE',
   'MAIL_SENT',
   'MAIL_SEND_FAILED',
@@ -556,6 +564,129 @@ export function auditFamilyPasskeyChanged(fields: {
   logEvent(fields.change === 'renamed' ? 'info' : 'warn', event[fields.change], {
     user: fields.user,
     passkey: fields.passkey,
+    ip: fields.ip,
+  });
+}
+
+/**
+ * A family admin issued an invitation link to their family (Slice 9):
+ * whoever holds it joins with `role`. `resent` tells a new link for the same
+ * person from a first one.
+ */
+export function auditMemberInvited(fields: {
+  user: string;
+  family: string;
+  invitee: string;
+  invitation: string;
+  role: FamilyRole;
+  resent: boolean;
+  ip: SourceIp;
+}): void {
+  logEvent('warn', 'FAMILY_MEMBER_INVITED', {
+    user: fields.user,
+    family: fields.family,
+    invitee: fields.invitee,
+    invitation: fields.invitation,
+    role: fields.role,
+    resent: fields.resent,
+    ip: fields.ip,
+  });
+}
+
+/** A family admin withdrew an invitation, and the pending user with it. */
+export function auditMemberInvitationRevoked(fields: {
+  user: string;
+  family: string;
+  invitee: string;
+  invitation: string;
+  ip: SourceIp;
+}): void {
+  logEvent('warn', 'FAMILY_MEMBER_INVITATION_REVOKED', {
+    user: fields.user,
+    family: fields.family,
+    invitee: fields.invitee,
+    invitation: fields.invitation,
+    ip: fields.ip,
+  });
+}
+
+/** A family admin gave a member another role: their rights change with the next request. */
+export function auditMemberRoleChanged(fields: {
+  user: string;
+  family: string;
+  target: string;
+  from: FamilyRole;
+  to: FamilyRole;
+  ip: SourceIp;
+}): void {
+  logEvent('warn', 'FAMILY_MEMBER_ROLE_CHANGED', {
+    user: fields.user,
+    family: fields.family,
+    target: fields.target,
+    from: fields.from,
+    to: fields.to,
+    ip: fields.ip,
+  });
+}
+
+/** A family admin disabled a member (whose sessions ended) or enabled them again. */
+export function auditMemberStatusChanged(fields: {
+  user: string;
+  family: string;
+  target: string;
+  status: 'active' | 'disabled';
+  sessionsEnded: number;
+  ip: SourceIp;
+}): void {
+  logEvent('warn', 'FAMILY_MEMBER_STATUS_CHANGED', {
+    user: fields.user,
+    family: fields.family,
+    target: fields.target,
+    status: fields.status,
+    sessionsEnded: fields.sessionsEnded,
+    ip: fields.ip,
+  });
+}
+
+/** A family admin removed a member's account, with its passkeys and sessions. */
+export function auditMemberRemoved(fields: {
+  user: string;
+  family: string;
+  target: string;
+  ip: SourceIp;
+}): void {
+  logEvent('warn', 'FAMILY_MEMBER_REMOVED', {
+    user: fields.user,
+    family: fields.family,
+    target: fields.target,
+    ip: fields.ip,
+  });
+}
+
+/** A family admin changed the family's settings. Keys only, like the system settings. */
+export function auditFamilySettingsChanged(fields: {
+  user: string;
+  family: string;
+  changed: string[];
+  ip: SourceIp;
+}): void {
+  logEvent('info', 'FAMILY_SETTINGS_CHANGED', {
+    user: fields.user,
+    family: fields.family,
+    changed: fields.changed.join(','),
+    ip: fields.ip,
+  });
+}
+
+/** A member changed their own profile. Field names only: a name is content (rule 1). */
+export function auditProfileChanged(fields: {
+  user: string;
+  changed: string[];
+  ip: SourceIp;
+}): void {
+  logEvent('info', 'FAMILY_PROFILE_CHANGED', {
+    user: fields.user,
+    changed: fields.changed.join(','),
     ip: fields.ip,
   });
 }

@@ -15,7 +15,7 @@ export const TEST_SESSION: SessionDescription = {
     role: ROLES.FAMILY_ADMIN,
     locale: null,
   },
-  family: { id: 'fAAAAAAAAAAA', slug: 'mueller', name: 'Familie mueller' },
+  family: { id: 'fAAAAAAAAAAA', slug: 'mueller', name: 'Familie mueller', theme: 'paprika' },
   permissions: [...ROLE_PERMISSIONS[ROLES.FAMILY_ADMIN]],
 };
 
@@ -36,6 +36,8 @@ export interface FamilyApiOptions {
   active?: string[];
   /** Whether the login pages offer a code by mail. */
   mailSignIn?: boolean;
+  /** The theme the login pages name; paprika when omitted. */
+  theme?: string;
   /** Answers the rest; undefined falls through to the defaults below. */
   handler?: Handler;
 }
@@ -80,7 +82,12 @@ export function stubFamilyApi(options: FamilyApiOptions = {}): Call[] {
       if (bySlug) {
         const slug = bySlug[1]!;
         return (options.active ?? []).includes(slug)
-          ? Response.json({ slug, name: `Familie ${slug}`, mailSignIn: options.mailSignIn ?? true })
+          ? Response.json({
+              slug,
+              name: `Familie ${slug}`,
+              theme: options.theme ?? 'paprika',
+              mailSignIn: options.mailSignIn ?? true,
+            })
           : notFound();
       }
       if (input === '/api/v1/legal') return Response.json({ imprint: {}, privacy: {} });
