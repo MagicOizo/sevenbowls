@@ -16,10 +16,13 @@ import PublicLayout from '../layouts/PublicLayout.vue';
 import { fetchDefaultFamily } from '../lib/families';
 import { i18n } from '../lib/i18n';
 import { lastFamily } from '../lib/last-family';
+import { pageSubject } from '../lib/page-subject';
 import { ensureSession, session, sessionLost } from '../lib/session';
 import AreaView from '../views/AreaView.vue';
 import CategoriesView from '../views/dishes/CategoriesView.vue';
 import DishesLayout from '../views/dishes/DishesLayout.vue';
+import DishesView from '../views/dishes/DishesView.vue';
+import DishView from '../views/dishes/DishView.vue';
 import IngredientsView from '../views/dishes/IngredientsView.vue';
 import FamilyInviteView from '../views/FamilyInviteView.vue';
 import FamilyLoginView from '../views/FamilyLoginView.vue';
@@ -75,8 +78,8 @@ const devRoutes: RouteRecordRaw[] = import.meta.env.DEV
   : [];
 
 /**
- * The dishes area (Slice 11): tabs over the dishes — still the empty page
- * until Slice 12 —, the ingredient catalogue and the categories.
+ * The dishes area (Slice 11): tabs over the dishes (Slice 12), the
+ * ingredient catalogue and the categories.
  */
 const dishesRoute: RouteRecordRaw = {
   path: areaPath('dishes').slice(1),
@@ -86,8 +89,7 @@ const dishesRoute: RouteRecordRaw = {
     {
       path: '',
       name: 'dishes',
-      component: AreaView,
-      props: { area: 'dishes' },
+      component: DishesView,
       meta: { area: 'dishes', requiresSession: true },
     },
     {
@@ -109,6 +111,19 @@ const dishesRoute: RouteRecordRaw = {
  * Until each area's package arrives, its page is the empty AreaView. The
  * family's page came with Slice 9.
  */
+/**
+ * A dish (Slice 12): a page of its own, without the tabs. The pattern of a
+ * dish ID keeps the catalogue's paths apart; the dish's name becomes the
+ * window title once it is loaded.
+ */
+const dishRoute: RouteRecordRaw = {
+  path: `${areaPath('dishes').slice(1)}/:id(d[2-9A-HJ-NP-Za-km-z]{11})`,
+  name: 'dish',
+  component: DishView,
+  props: true,
+  meta: { area: 'dishes', requiresSession: true },
+};
+
 const areaRoutes: RouteRecordRaw[] = AREAS.map((area): RouteRecordRaw => {
   if (area === 'dishes') return dishesRoute;
   return area === 'family'
@@ -169,6 +184,7 @@ export const routes: RouteRecordRaw[] = [
     component: AppLayout,
     children: [
       ...areaRoutes,
+      dishRoute,
       {
         path: PROFILE_PATH.slice(1),
         name: 'profile',
@@ -266,14 +282,18 @@ guardSession(router);
 followSessionEnd(router);
 
 /** The window title names the page, so tabs, history and screen readers can tell them apart. */
-export function pageTitle(meta: {
-  area?: Area;
-  dishesTab?: Exclude<DishesTab, 'dishes'>;
-  legal?: LegalPage;
-  familyPage?: FamilyPage;
-  page?: 'profile' | 'welcome' | 'register';
-}): string {
+export function pageTitle(
+  meta: {
+    area?: Area;
+    dishesTab?: Exclude<DishesTab, 'dishes'>;
+    legal?: LegalPage;
+    familyPage?: FamilyPage;
+    page?: 'profile' | 'welcome' | 'register';
+  },
+  subject: string | null = pageSubject.value,
+): string {
   const { t } = i18n.global;
+  if (subject !== null) return t('app.pageTitle', { page: subject });
   if (meta.page) {
     const page = {
       profile: t('profile.title'),
@@ -304,7 +324,7 @@ export function followPageTitle(target: Router): () => void {
   const removeHook = target.afterEach((to) => {
     document.title = pageTitle(to.meta);
   });
-  const stopWatch = watch(i18n.global.locale, () => {
+  const stopWatch = watch([i18n.global.locale, pageSubject], () => {
     document.title = pageTitle(target.currentRoute.value.meta);
   });
   return () => {

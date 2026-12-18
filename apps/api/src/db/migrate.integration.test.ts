@@ -8,6 +8,9 @@ import { createMigrator } from './umzug.js';
 const EXPECTED_TABLES = [
   'admin_setup_tokens',
   'categories',
+  'dish_ingredients',
+  'dish_tags',
+  'dishes',
   'families',
   'ingredients',
   'invitations',
@@ -20,6 +23,7 @@ const EXPECTED_TABLES = [
   'roles',
   'schema_migrations',
   'system_settings',
+  'tags',
   'users',
 ];
 

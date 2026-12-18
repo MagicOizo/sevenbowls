@@ -82,7 +82,7 @@ const ingredientChangeSchema = z
   );
 
 /** The `:id` of the path when it is an ID of this entity; anything else is a 404, not a query. */
-function idOf(req: Request, entity: EntityName): string {
+export function idOf(req: Request, entity: EntityName): string {
   const value = req.params.id;
   if (!isEntityId(entity, value)) throw notFound();
   return value;

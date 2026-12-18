@@ -31,6 +31,14 @@ export function dishesTabPath(tab: DishesTab): string {
   return tab === 'dishes' ? areaPath('dishes') : `${areaPath('dishes')}/${tab}`;
 }
 
+/**
+ * A dish's own page (Slice 12), below the area but outside its tabs.
+ * `?edit=1` opens it in the form, as right after creating it.
+ */
+export function dishPath(id: string): string {
+  return `${areaPath('dishes')}/${id}`;
+}
+
 /** The first page after `/` — the week plan is the start (§2.9). */
 export const START_PATH = areaPath('plan');
 

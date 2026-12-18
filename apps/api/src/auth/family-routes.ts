@@ -1,6 +1,7 @@
 import { Router } from 'express';
 
 import { addCatalogRoutes } from '../catalog/routes.js';
+import { addDishRoutes } from '../dishes/routes.js';
 import { addPublicFamilyRoutes } from '../families/routes.js';
 import { addLegalRoutes } from '../legal/routes.js';
 import { addMemberRoutes } from '../members/routes.js';
@@ -34,6 +35,7 @@ export function createFamilyRouter(deps: ApiDeps): Router {
   addFamilyPasskeyRoutes(router, deps, ceremonies);
   addMemberRoutes(router, deps);
   addCatalogRoutes(router, deps);
+  addDishRoutes(router, deps);
   addLegalRoutes(router, deps);
   addPublicFamilyRoutes(router, deps);
   addRegistrationRoutes(router, deps);

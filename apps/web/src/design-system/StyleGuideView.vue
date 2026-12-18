@@ -13,9 +13,11 @@ import SbBadge from './components/SbBadge.vue';
 import SbButton from './components/SbButton.vue';
 import SbCategoryChip from './components/SbCategoryChip.vue';
 import SbCheckItem from './components/SbCheckItem.vue';
+import SbChoiceChips from './components/SbChoiceChips.vue';
 import SbDialog from './components/SbDialog.vue';
 import SbDishCard from './components/SbDishCard.vue';
 import SbLogo from './components/SbLogo.vue';
+import SbTextArea from './components/SbTextArea.vue';
 import SbTextField from './components/SbTextField.vue';
 import SbToggle from './components/SbToggle.vue';
 import SbTypeahead, { type TypeaheadOption } from './components/SbTypeahead.vue';
@@ -66,6 +68,9 @@ const name = ref('Linsensuppe');
 const servings = ref('');
 const kidFriendly = ref(true);
 const archived = ref(false);
+const method = ref('Linsen waschen.\nMit Möhren 25 Minuten kochen.');
+const seasons = ref<string[] | string>(['10', '11', '12']);
+const frequency = ref<string[] | string>('normal');
 
 const ingredients = ref<TypeaheadOption[]>([
   { value: 'i-1', label: 'Möhren', hint: 'Obst und Gemüse' },
@@ -211,6 +216,28 @@ const sampleImage = `data:image/svg+xml,${encodeURIComponent(
         />
         <SbToggle v-model="kidFriendly" label="Für Kinder geeignet" />
         <SbToggle v-model="archived" label="Archiviert (nicht änderbar)" disabled />
+        <SbTextArea v-model="method" label="Zubereitung" :rows="3" />
+        <SbChoiceChips
+          v-model="seasons"
+          multiple
+          legend="Monate (Mehrfachwahl)"
+          hint="Keiner gewählt: das ganze Jahr."
+          :options="[
+            { value: '9', label: 'Sep', longLabel: 'September' },
+            { value: '10', label: 'Okt', longLabel: 'Oktober' },
+            { value: '11', label: 'Nov', longLabel: 'November' },
+            { value: '12', label: 'Dez', longLabel: 'Dezember' },
+          ]"
+        />
+        <SbChoiceChips
+          v-model="frequency"
+          legend="Häufigkeit (Einfachwahl)"
+          :options="[
+            { value: 'often', label: 'Häufig' },
+            { value: 'normal', label: 'Normal' },
+            { value: 'rare', label: 'Selten' },
+          ]"
+        />
       </div>
     </section>
 

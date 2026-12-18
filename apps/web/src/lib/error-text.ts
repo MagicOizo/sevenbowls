@@ -24,6 +24,8 @@ const KNOWN = [
   'category_name_taken',
   'category_protected',
   'category_order_mismatch',
+  'dish_name_taken',
+  'ingredient_deleted',
   'forbidden',
   'not_found',
   'unauthenticated',

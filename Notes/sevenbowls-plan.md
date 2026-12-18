@@ -139,10 +139,17 @@ Vorgang um), Datumsfelder als `DATE`, Zeitstempel als `timestamptz`.
 - `ingredients` (seit Slice 11) — Zutaten-Katalog: Name (je Familie eindeutig unter den aktiven),
   Warengruppe (Pflicht), Standardeinheit (optional), **weich gelöscht** (`status`, `deleted_at`):
   danach nicht mehr auswählbar, in Gerichten weiter angezeigt, der Name ist wieder frei
-- `dishes` — Name, Beschreibung, Rezept-Link oder Rezept-Datei, Bild, Bewertung (1–5),
-  Kindertauglichkeit (1–3), Frequenz (`often`, `normal`, `rare`, `special`), bevorzugte Monate,
-  Wochentage und Mahlzeiten (jeweils leer = egal), Portionen
-- `dish_ingredients` — Menge, Einheit, Zutat, Notiz
+- `dishes` (seit Slice 12) — Name (je Familie eindeutig unter den aktiven), Beschreibung,
+  Zubereitung (Rezepttext), Rezept-Link (nur http/https) oder Rezept-Datei und Bild (Slice 13),
+  Bewertung (1–5), Kindertauglichkeit (1–3), Frequenz (`often`, `normal`, `rare`, `special`),
+  bevorzugte Monate und Wochentage (ISO 1–7; jeweils leer = egal), Portionen, Zubereitungszeit
+  (Minuten); **weich gelöscht** wie Zutaten. Die bevorzugten Mahlzeiten kommen mit den
+  `meal_slots` (Slice 16).
+- `dish_ingredients` (seit Slice 12) — Position, Menge (optional, `numeric(10,3)`), Einheit
+  (optional), Zutat (über den zusammengesetzten Schlüssel nur aus der eigenen Familie), Notiz
+- `tags`, `dish_tags` (seit Slice 12) — freie Schlagwörter je Familie, beim Gericht angelegt
+  (Groß-/Kleinschreibung egal); ein Tag, den kein Gericht mehr trägt (gelöschte mitgezählt),
+  verschwindet
 - `meal_slots` — Mahlzeiten der Familie (Name, Reihenfolge, an welchen Wochentagen geplant)
 - `plan_entries` — Datum, Mahlzeit, Gericht **oder** Freitext („Reste", „Essen gehen"), Herkunft
   (von Hand / Vorschlag); die vergangenen Einträge sind zugleich die Koch-Historie
@@ -747,6 +754,26 @@ Veröffentlichung durch den Autor.
   Grundstock nachträglich (z. B. per Knopf „Vorgaben ergänzen“, ohne Dubletten) übernehmen können.
 - **Slice 12 — Gerichte:** Liste als Karten mit Suche und Filtern, Anzeige-/Bearbeiten-Maske,
   Zutatenliste, Bewertung, Kindertauglichkeit, Frequenz, Monate/Wochentage/Mahlzeiten.
+  **Umgesetzt (0.3.0-slice.3, 2026-12-18).** Entscheidungen des Autors: die **Mahlzeiten-Vorliebe
+  kommt mit Slice 16**, wenn es die Slots gibt. Ein Gericht hat eine **eigene Seite**
+  `/dishes/:id` (ohne die Reiter, „Alle Gerichte“ führt zur Liste samt Filtern zurück); „Bearbeiten“
+  macht dieselbe Seite zum Formular, Anlegen fragt per Dialog nur den Namen und öffnet danach das
+  Formular (`?edit=1`). **Zutatenzeile:** Menge und Einheit optional („nach Geschmack“), die
+  Standardeinheit der Zutat kommt mit, Notiz je Zeile, Reihenfolge per Hoch/Runter; eine neue
+  Zutat aus der Zeile landet in „Sonstiges“ ohne Einheit. **Zusätzlich:** Zubereitungszeit,
+  Rezepttext (Zubereitung) und **Tags** (beim Gericht per Typeahead angelegt, ohne eigenen Reiter).
+  **Filter:** Tags (alle), Zeit bis, Bewertung ab, Kinder ab, Frequenz, „passt in diesen Monat“;
+  die Suche findet auch Zutaten. **Sortierung:** Name (Standard), Bewertung, Neueste. **Löschen
+  weich**, wiederherstellen mit Slice 15. Weitere Festlegungen: die ganze Liste kommt auf einmal und
+  wird im Browser gefiltert; Suche, Filter und Sortierung stehen in der Adresse. Gespeichert wird das
+  Gericht als Ganzes (`PUT` mit Zeilen und Tags in einer Transaktion). Eine Zeile behält eine
+  inzwischen gelöschte Zutat (markiert), neu wählen lässt sie sich nicht (`ingredient_deleted`).
+  Monats- und Wochentagsnamen kommen aus `Intl`. Verlassen des Formulars mit Änderungen fragt nach.
+- **Backlog — Rezept teilen** (2026-12-18): die installierte PWA meldet sich als Teilen-Ziel an
+  (`share_target` im Web-App-Manifest); teilt man im Browser eine Rezeptseite mit Sevenbowls, nimmt
+  die App den Link an und legt damit ein neues Gericht mit diesem Rezept-Link an — nach Slice 14
+  gleich mit importiertem Titel und Bild. Offen: direkt zum neuen Gericht im Formular oder erst ein
+  kurzer Bestätigungsdialog; was ohne Sitzung passiert (anmelden, danach weiter).
 - **Slice 13 — Dateien:** Speicher-Schnittstelle, Bild- und PDF-Upload, Auslieferung. Datei-Volume
   mit `FILES_DATA` wählbar wie `DB_DATA` (§2.14 Punkt 5).
 - **Slice 14 — Import von Rezeptseiten:** Titel und Bild per Link, SSRF-Schutz — auch IPv6 (ULA
@@ -757,7 +784,8 @@ Veröffentlichung durch den Autor.
 
 ## Paket Wochenplan (→ 0.4.0)
 
-- **Slice 16 — Mahlzeiten der Familie:** Slots und Wochentage einstellen.
+- **Slice 16 — Mahlzeiten der Familie:** Slots und Wochentage einstellen; dazu die
+  **Mahlzeiten-Vorliebe der Gerichte** (aus Slice 12 hierher verschoben, 2026-12-18).
 - **Slice 17 — Wochenplan:** Wochenansicht, Slots von Hand belegen, Freitext-Einträge, verschieben.
 - **Slice 18 — Vorschlag:** Vorschlagsregeln (2.7), Entwurf mit Neu-Würfeln/Sperren, Übernahme.
 

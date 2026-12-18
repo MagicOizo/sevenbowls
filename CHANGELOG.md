@@ -6,6 +6,31 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.3.0-slice.3 — 2026-12-18
+
+Dishes — the heart of the app.
+
+- **Dishes** are cards now: search by name **or ingredient** ("leek" finds every dish with leek),
+  filter by tags, preparation time, rating, how well the children take it, frequency and "only
+  what suits this month", and sort by name, rating or newest. Search and filters stay in the
+  address, so going back from a dish finds the list as you left it.
+- **A dish's page** shows everything at a glance: rating, children, frequency, preparation time,
+  servings, preferred months and weekdays, tags, a short description, the link to the recipe, the
+  ingredients and the method. **Edit** turns the same page into the form; leaving it with unsaved
+  changes asks first.
+- **Ingredient lines:** amount (also "1/2" or "1,5") and unit are optional, for "salt to taste";
+  a note per line ("finely chopped"); lines move up and down. Choosing an ingredient brings its
+  default unit; a new one can be created right there (it goes to "other"). A line keeps an
+  ingredient deleted from the catalogue, marked as such, but no dish can take it on anew.
+- **Tags** are your own words, created as you type them; one no dish uses any more disappears.
+- Adding a dish asks only for its name, then opens its form. Deleting moves it out of the list; the
+  trash to bring it back comes with a later preview. Members and family admins change dishes;
+  children look only.
+- Pictures and recipe PDFs come with the next preview; the preferred meal (lunch, dinner …) comes
+  with the meal slots of 0.4.0.
+
+**Upgrading from 0.3.0-slice.2:** migration 012 runs on start and adds the dish tables.
+
 ## 0.3.0-slice.2 — 2026-12-18
 
 The ingredient catalogue and its categories — what dishes will be made of.

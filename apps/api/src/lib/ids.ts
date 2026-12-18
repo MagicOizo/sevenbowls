@@ -25,6 +25,10 @@ export const ENTITY_PREFIX = {
   category: 'w',
   /** An ingredient ("Zutat"). */
   ingredient: 'z',
+  /** A dish ("Gericht"). */
+  dish: 'd',
+  /** A tag of dishes. */
+  tag: 't',
 } as const;
 
 export type EntityName = keyof typeof ENTITY_PREFIX;

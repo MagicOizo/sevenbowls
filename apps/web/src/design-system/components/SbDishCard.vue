@@ -27,8 +27,17 @@ const props = withDefaults(
     /** A short extra line, e.g. the cooking time. */
     meta?: string;
     to?: string;
+    /** The level of the name's heading, after the page's own (a list under the h1 wants 2). */
+    headingLevel?: 2 | 3;
   }>(),
-  { imageUrl: undefined, rating: null, kids: null, meta: undefined, to: undefined },
+  {
+    imageUrl: undefined,
+    rating: null,
+    kids: null,
+    meta: undefined,
+    to: undefined,
+    headingLevel: 3,
+  },
 );
 
 const { t } = useI18n();
@@ -51,10 +60,10 @@ const kidsText = computed(() =>
       </div>
     </div>
     <div class="sb-dish-card__body">
-      <h3 class="sb-dish-card__title">
+      <component :is="`h${headingLevel}`" class="sb-dish-card__title">
         <RouterLink v-if="to" :to="to" class="sb-dish-card__link">{{ title }}</RouterLink>
         <template v-else>{{ title }}</template>
-      </h3>
+      </component>
       <p v-if="rating !== null || kidsText || meta" class="sb-dish-card__facts">
         <span v-if="rating !== null" class="sb-dish-card__rating">
           <span class="sb-dish-card__stars" aria-hidden="true">

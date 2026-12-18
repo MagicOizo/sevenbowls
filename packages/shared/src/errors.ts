@@ -92,6 +92,13 @@ export const ERROR_CODES = {
   CATEGORY_PROTECTED: 'category_protected',
   /** A new order must name every category of the family exactly once. */
   CATEGORY_ORDER_MISMATCH: 'category_order_mismatch',
+  /** The family has an active dish of this name (case ignored). */
+  DISH_NAME_TAKEN: 'dish_name_taken',
+  /**
+   * A line names an ingredient that was deleted from the catalogue. A dish
+   * may keep one it had; adding one is refused. `details.ingredientId` names it.
+   */
+  INGREDIENT_DELETED: 'ingredient_deleted',
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
