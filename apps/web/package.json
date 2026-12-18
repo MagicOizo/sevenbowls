@@ -1,6 +1,6 @@
 {
   "name": "@sevenbowls/web",
-  "version": "0.2.0-slice.9",
+  "version": "0.2.0",
   "private": true,
   "description": "Sevenbowls frontend SPA.",
   "type": "module",

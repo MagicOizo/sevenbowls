@@ -6,6 +6,52 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.2.0 — 2026-12-18
+
+Families and sign-in, released as the nine previews below: a server admin sets up the instance and
+its families, and families sign in and look after their members. There is nothing to plan or cook
+yet — dishes come with 0.3.0.
+
+- **Server admins sign in with passkeys** at `/admin/`, never by mail. The first one is created
+  from the host (`admin-create.sh`); further admins are invited on the admins page; a lost passkey
+  is replaced with a one-time link from `admin-recover.sh`. `PUBLIC_URL` is required: passkeys are
+  bound to its host name.
+- **Families:** the server admin creates, renames, locks, deletes, restores and finally removes
+  them, invites each family's first family admin (by mail, and the link shown once for an instance
+  without mail), and can pick a default family for `/`. The admin sees who a family is, never what
+  it plans or cooks.
+- **Family members sign in** at `/f/<slug>/login` with a passkey, a six-digit code by mail, or the
+  link in that mail. The page tells nobody who belongs to a family. After accepting an invitation
+  the app offers a passkey once.
+- **Family admins look after their family** on `/family`: invite with a role, change roles,
+  disable, enable, remove — never themselves — and choose one of three colour themes, which already
+  shows on the family's login page. Everyone keeps a **profile** with name, language and passkeys.
+- **Signed-in devices:** everyone sees the devices they are signed in on and signs out one or all
+  others; signing out, disabling and a stolen token take effect with the next request.
+- **Self-registration** of families at `/register`, off by default; offered only with working mail
+  and a privacy policy, with a daily limit and the server admins told of each new family.
+- **Mail:** an SMTP account on the settings page, TLS (465) or STARTTLS (587) only, a test mail
+  with the server's answer, every mail to one recipient with a plain-text part, links from
+  `PUBLIC_URL` only. Secrets are stored encrypted with `CONFIG_ENCRYPTION_KEY`, now required.
+- **Imprint and privacy policy** per language, as Markdown or a link, public at `/impressum` and
+  `/datenschutz` and linked in the footer; a template for the privacy policy; the admin area points
+  out what is missing.
+- **Behind a reverse proxy:** `TRUST_PROXY` trusts proxies by address or network only, never by hop
+  count, and works out of the box for a proxy on the same host (fixed compose subnet
+  `172.30.247.0/24`). `DB_DATA` puts the database on a host path of your choice.
+
+**Upgrading from 0.1.0:**
+
+- Set `CONFIG_ENCRYPTION_KEY` (`openssl rand -base64 32`, keep it with your backups) and
+  `PUBLIC_URL` (the bare address, e.g. `https://sevenbowls.example`) in `.env` first; the app does
+  not start without them.
+- A hop count such as `TRUST_PROXY=1` now stops the start: remove the line or set your proxy's
+  address or network.
+- The compose network moves to a fixed subnet: run `docker compose down` and `docker compose up -d`
+  once. Your data stays in its volume; migrations 003–009 run on start.
+- Admins created under 0.1.0 have no passkey yet: give them one with
+  `docker compose exec app /app/scripts/admin-recover.sh <e-mail>`.
+
 ## 0.2.0-slice.9 — 2026-12-18
 
 Families can register themselves, where the server admin allows it.

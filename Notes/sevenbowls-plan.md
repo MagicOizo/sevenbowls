@@ -713,6 +713,12 @@ im Dev-Stack und im Produktions-Image gegen eine frische Datenbank, Veröffentli
   Bestätigung ist die Person angemeldet (Anmeldeart `registration`) und bekommt einmal das
   Passkey-Angebot. Unbestätigte Anfragen werden einen Tag nach Ablauf gelöscht.
 
+**Release 0.2.0** — die neun Vorschauen als volles Release; Release-Commit 2026-12-18 nach Prüfung
+im Dev-Stack und im Produktions-Image gegen eine frische Datenbank. Die Prüfung im Image fand einen
+Fehler, den der Dev-Server nicht zeigt (FontAwesome fügte sein CSS als `<style>` ein, die strengere
+CSP des Admin-Bereichs blockierte es); behoben vor dem Release, das CSS kommt jetzt gebündelt.
+Veröffentlichung durch den Autor.
+
 ## Paket Gerichte (→ 0.3.0)
 
 - **Slice 11 — Zutaten & Abteilungen:** Katalog mit Abteilungen, Einheiten aus `@sevenbowls/shared`.
