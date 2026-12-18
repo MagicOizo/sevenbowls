@@ -136,6 +136,18 @@ describe('registration', () => {
     return { id: (response.body as RegistrationRequested).id, ...codeOf(mail) };
   }
 
+  test('the person who registers chooses the family language (Slice 11a)', async (t) => {
+    if (!pool) return t.skip('no test database');
+    const { id, code } = await requested({ ...INPUT, locale: 'en' });
+    const response = await request(app).post('/api/v1/registration/verify').send({ id, code });
+    assert.equal(response.status, 200, JSON.stringify(response.body));
+    assert.equal((response.body as SessionAnswer).family?.locale, 'en');
+    const family = await owner!.query<{ locale: string }>(
+      `SELECT locale FROM families WHERE slug = 'neu-haus'`,
+    );
+    assert.equal(family.rows[0]?.locale, 'en');
+  });
+
   test('is offered only when switched on, with mail and a privacy policy', async (t) => {
     if (!pool) return t.skip('no test database');
     const available = async () =>
@@ -204,6 +216,7 @@ describe('registration', () => {
       `SELECT status, locale FROM users WHERE email = 'nora@neu.example'`,
     );
     assert.deepEqual(user.rows[0], { status: 'active', locale: 'de' });
+    assert.equal(session.family?.locale, 'de');
     const method = await owner!.query<{ sign_in_method: string }>(
       'SELECT sign_in_method FROM refresh_tokens WHERE user_id = $1',
       [session.user.id],

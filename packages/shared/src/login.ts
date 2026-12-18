@@ -33,6 +33,8 @@ export interface FamilyLoginInfo {
   name: string;
   /** The family's colour theme: its login page looks like its app (Slice 9). */
   theme: FamilyTheme;
+  /** The family's language, the page's start when this device has chosen none (Slice 11a). */
+  locale: Locale;
   /** Whether mail is set up, so a code can be sent; without it only passkeys. */
   mailSignIn: boolean;
 }
@@ -42,6 +44,8 @@ export interface InvitationInfo {
   familyName: string;
   familySlug: string;
   familyTheme: FamilyTheme;
+  /** The invited person's language, as the inviter chose it (Slice 11a). */
+  locale: Locale;
   email: string;
   displayName: string;
 }
@@ -64,6 +68,8 @@ export interface SessionFamily {
   slug: string;
   name: string;
   theme: FamilyTheme;
+  /** The family's language: the member's when their profile follows the device (Slice 11a). */
+  locale: Locale;
 }
 
 /** The answer of `/me`, and — with the access token — of every sign-in and refresh. */

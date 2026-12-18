@@ -15,7 +15,13 @@ export const TEST_SESSION: SessionDescription = {
     role: ROLES.FAMILY_ADMIN,
     locale: null,
   },
-  family: { id: 'fAAAAAAAAAAA', slug: 'mueller', name: 'Familie mueller', theme: 'paprika' },
+  family: {
+    id: 'fAAAAAAAAAAA',
+    slug: 'mueller',
+    name: 'Familie mueller',
+    theme: 'paprika',
+    locale: 'de',
+  },
   permissions: [...ROLE_PERMISSIONS[ROLES.FAMILY_ADMIN]],
 };
 

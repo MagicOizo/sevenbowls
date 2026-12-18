@@ -3,7 +3,10 @@ import { afterEach, describe, expect, test } from 'vitest';
 
 import { i18n } from './i18n';
 import {
+  applyFamilyLocale,
   applyProfileLocale,
+  applySessionLocale,
+  FAMILY_LOCALE_STORAGE_KEY,
   initLocale,
   LOCALE_STORAGE_KEY,
   onLocaleChosen,
@@ -45,6 +48,42 @@ describe('setLocale', () => {
     window.localStorage.setItem(LOCALE_STORAGE_KEY, 'en');
     initLocale();
     expect(i18n.global.locale.value).toBe('en');
+  });
+});
+
+describe('the family language (Slice 11a)', () => {
+  afterEach(() => {
+    window.localStorage.clear();
+    i18n.global.locale.value = 'de';
+  });
+
+  test('comes after the stored choice and before the browser', () => {
+    expect(resolveLocale({ stored: null, family: 'en', browser: ['de-DE'] })).toBe('en');
+    expect(resolveLocale({ stored: 'de', family: 'en', browser: [] })).toBe('de');
+    expect(resolveLocale({ stored: null, family: 'fr', browser: ['en'] })).toBe('en');
+  });
+
+  test('applies where this device has chosen nothing, and is kept only as a hint', () => {
+    applyFamilyLocale('en');
+    expect(i18n.global.locale.value).toBe('en');
+    expect(window.localStorage.getItem(LOCALE_STORAGE_KEY)).toBeNull();
+    expect(window.localStorage.getItem(FAMILY_LOCALE_STORAGE_KEY)).toBe('en');
+    i18n.global.locale.value = 'de';
+    initLocale();
+    expect(i18n.global.locale.value).toBe('en');
+  });
+
+  test('never overrides a choice made on this device', () => {
+    setLocale('de');
+    applyFamilyLocale('en');
+    expect(i18n.global.locale.value).toBe('de');
+  });
+
+  test('a session: the profile language first, else the family language', () => {
+    applySessionLocale(null, 'en');
+    expect(i18n.global.locale.value).toBe('en');
+    applySessionLocale('de', 'en');
+    expect(i18n.global.locale.value).toBe('de');
   });
 });
 

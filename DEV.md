@@ -262,7 +262,9 @@ signed in to last (`localStorage` `sevenbowls.family`), else of the default fami
 **Texts:** every visible text comes from the catalogues — ESLint refuses text in a template
 (`no-raw-text`), a key without an entry, an entry nothing reads, and a key missing in English.
 German is the source. The language comes from the signed-in member's profile, else the footer
-switch (stored in `localStorage` as `sevenbowls.locale`), else the browser, else German. While
+switch (stored in `localStorage` as `sevenbowls.locale`), else the family's language (from the
+session, the family's login page or an invitation; remembered only as a hint in
+`sevenbowls.familyLocale`), else the browser, else German. While
 signed in, the switch writes the profile too (`onLocaleChosen` in `lib/locale.ts`, registered by
 the family app's `main.ts` only — the admin bundle loads the same module).
 

@@ -10,6 +10,7 @@ import {
   ROLES,
   familySlugProblem,
   isLocale,
+  type Locale,
 } from '@sevenbowls/shared';
 import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -23,6 +24,7 @@ import { AdminApiError, adminApi } from '../api';
 import AdminFields from '../families/AdminFields.vue';
 import { familyErrorText } from '../families/error-text';
 import InvitationResult from '../../components/InvitationResult.vue';
+import LocaleChoice from '../../components/LocaleChoice.vue';
 import { statusTone } from '../families/status';
 
 /**
@@ -78,12 +80,14 @@ async function run(call: () => Promise<AdminFamilyDetail | void>, done?: string)
 
 const name = ref('');
 const slug = ref('');
+const familyLocale = ref<Locale>('de');
 const fieldErrors = ref<{ name?: string; slug?: string }>({});
 
 watch(family, (current) => {
   if (!current) return;
   name.value = current.name;
   slug.value = current.slug;
+  familyLocale.value = current.locale;
 });
 
 const slugChanged = computed(
@@ -104,9 +108,10 @@ async function saveFields(): Promise<void> {
   fieldErrors.value = errors;
   if (Object.keys(errors).length > 0) return;
 
-  const body: { name?: string; slug?: string } = {};
+  const body: { name?: string; slug?: string; locale?: Locale } = {};
   if (trimmed !== family.value.name) body.name = trimmed;
   if (slugChanged.value) body.slug = slug.value.trim().toLowerCase();
+  if (familyLocale.value !== family.value.locale) body.locale = familyLocale.value;
   if (Object.keys(body).length === 0) return;
 
   busy.value = true;
@@ -228,7 +233,7 @@ function openInvite(): void {
   invitee.value = {
     email: '',
     displayName: '',
-    locale: isLocale(locale.value) ? locale.value : 'de',
+    locale: family.value?.locale ?? (isLocale(locale.value) ? locale.value : 'de'),
   };
   inviteErrors.value = {};
   inviteError.value = null;
@@ -362,6 +367,11 @@ const confirmTitle = computed(() =>
           <p v-if="slugChanged" class="sb-family__warning">
             {{ t('admin.families.slugChangeWarning', { old: `/f/${family.slug}/` }) }}
           </p>
+          <LocaleChoice
+            v-model="familyLocale"
+            :legend="t('admin.families.fields.locale')"
+            :hint="t('admin.families.fields.localeHint')"
+          />
           <div>
             <SbButton type="submit" :disabled="busy">{{ t('admin.settings.save') }}</SbButton>
           </div>

@@ -74,6 +74,7 @@ describe('session endpoints', () => {
       slug: FAMILY_A.slug,
       name: FAMILY_A.name,
       theme: 'paprika',
+      locale: 'de',
     });
     assert.deepEqual(response.body.permissions, [...ROLE_PERMISSIONS[ROLES.CHILD]].sort());
   });

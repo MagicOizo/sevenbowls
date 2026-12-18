@@ -1,4 +1,5 @@
 import {
+  DEFAULT_LOCALE,
   ERROR_CODES,
   type InvitationInfo,
   type Locale,
@@ -75,9 +76,10 @@ const invitationInvalid = (): ApiError =>
     'This invitation is unknown, accepted, withdrawn or expired',
   );
 
-/** The language of a mail to a member: theirs, else German (§2.9). */
+/** The language of a mail to a member: theirs, else their family's (Slice 11a), else German. */
 function mailLocale(user: AuthUser): Locale {
-  return isLocale(user.locale) ? user.locale : 'de';
+  if (isLocale(user.locale)) return user.locale;
+  return user.family?.locale ?? DEFAULT_LOCALE;
 }
 
 export function addFamilyLoginRoutes(router: Router, deps: ApiDeps): void {
@@ -209,6 +211,7 @@ export function addFamilyLoginRoutes(router: Router, deps: ApiDeps): void {
       familyName: invitation.familyName,
       familySlug: invitation.familySlug,
       familyTheme: invitation.familyTheme,
+      locale: invitation.locale,
       email: invitation.email,
       displayName: invitation.displayName,
     };

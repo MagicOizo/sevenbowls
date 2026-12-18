@@ -45,6 +45,7 @@ import {
   listFamilies,
   listMembers,
   listOpenInvitations,
+  localeOf,
   purgeFamily,
   revokeFamilySessions,
   setFamilyStatus,
@@ -75,11 +76,31 @@ const adminSchema = z.object({
   locale: z.enum(LOCALES),
 });
 
-const createSchema = z.object({ name: nameSchema, slug: slugSchema, admin: adminSchema });
+/**
+ * The family's language comes first (Slice 11a); the first admin's mail
+ * follows it unless the form names another.
+ */
+const createSchema = z
+  .object({
+    name: nameSchema,
+    slug: slugSchema,
+    locale: z.enum(LOCALES),
+    admin: adminSchema.extend({ locale: z.enum(LOCALES).optional() }),
+  })
+  .transform((body) => ({
+    ...body,
+    admin: { ...body.admin, locale: body.admin.locale ?? body.locale },
+  }));
 
 const updateSchema = z
-  .object({ name: nameSchema.optional(), slug: slugSchema.optional() })
-  .refine((body) => body.name !== undefined || body.slug !== undefined);
+  .object({
+    name: nameSchema.optional(),
+    slug: slugSchema.optional(),
+    locale: z.enum(LOCALES).optional(),
+  })
+  .refine(
+    (body) => body.name !== undefined || body.slug !== undefined || body.locale !== undefined,
+  );
 
 const purgeSchema = z.object({ confirmSlug: z.string() });
 
@@ -186,7 +207,7 @@ export function addFamilyAdminRoutes(router: Router, deps: ApiDeps): void {
   ): Promise<InvitationAnswer> {
     const record = await getInvitation(pool, invitationId);
     const link = invitationLink(config.publicUrl, family.slug, token);
-    const locale = record.locale === 'en' ? 'en' : 'de';
+    const locale = localeOf(record.locale);
     const delivery = await deliverInvitation(mailer, {
       link,
       to: record.invitation.email,
@@ -213,7 +234,11 @@ export function addFamilyAdminRoutes(router: Router, deps: ApiDeps): void {
     const body = parse(createSchema, req.body);
     const user = getAuthUser(res);
     const created = await withTransaction(pool, async (client) => {
-      const family = await insertFamily(client, { name: body.name, slug: body.slug });
+      const family = await insertFamily(client, {
+        name: body.name,
+        slug: body.slug,
+        locale: body.locale,
+      });
       const invited = await inviteFamilyAdmin(client, {
         familyId: family.id,
         admin: body.admin,
@@ -266,13 +291,15 @@ export function addFamilyAdminRoutes(router: Router, deps: ApiDeps): void {
     const changed = await withTransaction(pool, async (client) => {
       const family = await getFamily(client, id, { lock: true });
       if (family.status === 'deleted') throw wrongState(family.status);
-      const fields: Array<'name' | 'slug'> = [];
+      const fields: Array<'name' | 'slug' | 'locale'> = [];
       if (body.name !== undefined && body.name !== family.name) fields.push('name');
       if (body.slug !== undefined && body.slug !== family.slug) fields.push('slug');
+      if (body.locale !== undefined && body.locale !== family.locale) fields.push('locale');
       if (fields.length > 0) {
         await updateFamily(client, id, {
           ...(fields.includes('name') ? { name: body.name } : {}),
           ...(fields.includes('slug') ? { slug: body.slug } : {}),
+          ...(fields.includes('locale') ? { locale: body.locale } : {}),
         });
       }
       return fields;

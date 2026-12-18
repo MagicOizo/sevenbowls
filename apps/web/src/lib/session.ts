@@ -18,7 +18,7 @@ import type {
 import { computed, ref } from 'vue';
 
 import { rememberFamily } from './last-family';
-import { applyProfileLocale } from './locale';
+import { applySessionLocale } from './locale';
 import { createPasskey, suggestPasskeyName, usePasskey } from './passkeys';
 
 /**
@@ -96,7 +96,7 @@ function startSession(body: unknown): void {
   sessionState.value = 'signedIn';
   sessionLost.value = false;
   if (body.family) rememberFamily(body.family.slug);
-  applyProfileLocale(body.user.locale);
+  applySessionLocale(body.user.locale, body.family?.locale ?? null);
 }
 
 function forgetSession(): void {
@@ -261,7 +261,7 @@ export async function addPasskey<T>(name: string = suggestPasskeyName()): Promis
 export async function saveProfile(input: ProfileInput): Promise<void> {
   const answer = await api<SessionDescription>('/me', { method: 'PATCH', body: input });
   session.value = answer;
-  applyProfileLocale(answer.user.locale);
+  applySessionLocale(answer.user.locale, answer.family?.locale ?? null);
 }
 
 /**

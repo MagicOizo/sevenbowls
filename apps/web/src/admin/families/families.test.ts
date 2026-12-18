@@ -20,6 +20,7 @@ const FAMILY: AdminFamily = {
   name: 'Familie Müller',
   status: 'active',
   origin: 'admin',
+  locale: 'de',
   isDefault: true,
   createdAt: '2026-12-17T10:00:00Z',
   deletedAt: null,
@@ -146,7 +147,7 @@ describe('admin families', () => {
     await flushPromises();
 
     const dialog = wrapper.get('dialog');
-    const inputs = dialog.findAll('input');
+    const inputs = dialog.findAll('input:not([type="radio"])');
     await inputs[0]!.setValue('Familie Müller');
     expect((inputs[1]!.element as HTMLInputElement).value).toBe('familie-mueller');
     await inputs[1]!.setValue('Mueller');
@@ -167,12 +168,43 @@ describe('admin families', () => {
     expect(created?.body).toEqual({
       name: 'Familie Müller-Lüdenscheidt',
       slug: 'mueller',
+      locale: 'de',
       admin: { email: 'chef@mueller.example', displayName: 'Chris Müller', locale: 'de' },
     });
     expect(dialog.text()).toContain('Familie angelegt');
     expect(dialog.text()).toContain('Der Mail-Versand ist nicht eingerichtet.');
     const link = dialog.find<HTMLInputElement>('input[readonly]');
     expect(link.element.value).toBe(ANSWER.link);
+    wrapper.unmount();
+  });
+
+  test('the family language is chosen first; the first admin follows it (Slice 11a)', async () => {
+    let created: Call | undefined;
+    stubApi({
+      signedIn: true,
+      handler: (call) => {
+        if (call.method === 'POST' && call.path === '/admin/api/v1/families') {
+          created = call;
+          return json({ family: { ...FAMILY, locale: 'en' }, ...ANSWER }, 201);
+        }
+        return undefined;
+      },
+    });
+    const wrapper = await mountAdmin('/families');
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'Familie anlegen')!
+      .trigger('click');
+    const dialog = wrapper.get('dialog');
+    const inputs = dialog.findAll('input:not([type="radio"])');
+    await inputs[0]!.setValue('Family Miller');
+    await inputs[2]!.setValue('chef@miller.example');
+    await inputs[3]!.setValue('Chris');
+    // The first radio group is the family's, the second the invitation's.
+    await dialog.findAll('input[type="radio"][value="en"]')[0]!.setValue(true);
+    await dialog.get('form').trigger('submit');
+    await flushPromises();
+    expect(created?.body).toMatchObject({ locale: 'en', admin: { locale: 'en' } });
     wrapper.unmount();
   });
 
@@ -194,7 +226,7 @@ describe('admin families', () => {
       .find((b) => b.text() === 'Familie anlegen')!
       .trigger('click');
     const dialog = wrapper.get('dialog');
-    const inputs = dialog.findAll('input');
+    const inputs = dialog.findAll('input:not([type="radio"])');
     await inputs[0]!.setValue('Admin');
     await inputs[2]!.setValue('a@b.example');
     await inputs[3]!.setValue('A');

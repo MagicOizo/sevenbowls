@@ -5,6 +5,7 @@ import {
   FAMILY_NAME_MAX_LENGTH,
   familySlugProblem,
   isLocale,
+  type Locale,
   suggestFamilySlug,
 } from '@sevenbowls/shared';
 import { ref, watch } from 'vue';
@@ -17,6 +18,7 @@ import { AdminApiError, adminApi } from '../api';
 import AdminFields from './AdminFields.vue';
 import { familyErrorText } from './error-text';
 import InvitationResult from '../../components/InvitationResult.vue';
+import LocaleChoice from '../../components/LocaleChoice.vue';
 
 /**
  * Creates a family together with the invitation of its first admin (Slice 6),
@@ -30,15 +32,25 @@ const name = ref('');
 const slug = ref('');
 /** The slug follows the name until the admin types one of their own. */
 const slugTouched = ref(false);
+const familyLocale = ref<Locale>(uiLocale());
 const admin = ref<FamilyAdminInput>(emptyAdmin());
 const errors = ref<{ name?: string; slug?: string; email?: string; displayName?: string }>({});
 const formError = ref<string | null>(null);
 const saving = ref(false);
 const result = ref<CreatedFamilyAnswer | null>(null);
 
-function emptyAdmin(): FamilyAdminInput {
-  return { email: '', displayName: '', locale: isLocale(locale.value) ? locale.value : 'de' };
+function uiLocale(): Locale {
+  return isLocale(locale.value) ? locale.value : 'de';
 }
+
+function emptyAdmin(): FamilyAdminInput {
+  return { email: '', displayName: '', locale: familyLocale.value };
+}
+
+// The first admin's mail follows the family's language; the form can still pick another.
+watch(familyLocale, (value) => {
+  admin.value = { ...admin.value, locale: value };
+});
 
 // Every opening starts empty.
 watch(
@@ -48,6 +60,7 @@ watch(
     name.value = '';
     slug.value = '';
     slugTouched.value = false;
+    familyLocale.value = uiLocale();
     admin.value = emptyAdmin();
     errors.value = {};
     formError.value = null;
@@ -100,6 +113,7 @@ async function submit(): Promise<void> {
       body: {
         name: name.value.trim(),
         slug: slug.value.trim().toLowerCase(),
+        locale: familyLocale.value,
         admin: { ...admin.value, email: admin.value.email.trim() },
       },
     });
@@ -148,6 +162,11 @@ async function submit(): Promise<void> {
         :hint="t('admin.families.fields.slugHint', { path: `/f/${slug || '…'}/login` })"
         :error="errors.slug"
         @update:model-value="onSlugInput"
+      />
+      <LocaleChoice
+        v-model="familyLocale"
+        :legend="t('admin.families.fields.locale')"
+        :hint="t('admin.families.fields.localeHint')"
       />
       <AdminFields v-model="admin" :errors="errors" />
       <p v-if="formError" class="sb-create-family__error" role="alert">{{ formError }}</p>

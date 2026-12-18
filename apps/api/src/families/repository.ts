@@ -3,14 +3,17 @@ import {
   type AdminFamilyMember,
   type AdminInvitation,
   DEFAULT_FAMILY_THEME,
+  DEFAULT_LOCALE,
   ERROR_CODES,
   type FamilyOrigin,
   type FamilyRole,
   type FamilyStatus,
   type FamilyTheme,
+  type Locale,
   type PublicFamily,
   ROLES,
   isFamilyTheme,
+  isLocale,
   isRole,
 } from '@sevenbowls/shared';
 
@@ -37,13 +40,14 @@ interface FamilyRow {
   name: string;
   status: FamilyStatus;
   origin: FamilyOrigin;
+  locale: string;
   is_default: boolean;
   created_at: Date;
   deleted_at: Date | null;
 }
 
 const FAMILY_COLUMNS = `
-  f.id, f.slug, f.name, f.status, f.origin, f.created_at, f.deleted_at,
+  f.id, f.slug, f.name, f.status, f.origin, f.locale, f.created_at, f.deleted_at,
   (f.id = (SELECT value FROM system_settings WHERE key = '${DEFAULT_FAMILY_KEY}')) IS TRUE AS is_default`;
 
 function toFamily(row: FamilyRow): AdminFamily {
@@ -53,6 +57,7 @@ function toFamily(row: FamilyRow): AdminFamily {
     name: row.name,
     status: row.status,
     origin: row.origin,
+    locale: localeOf(row.locale),
     isDefault: row.is_default,
     createdAt: row.created_at.toISOString(),
     deletedAt: row.deleted_at?.toISOString() ?? null,
@@ -167,16 +172,14 @@ export async function getFamily(
 /** Creates an active family; 409 when the slug is taken. */
 export async function insertFamily(
   db: Queryable,
-  family: { name: string; slug: string; origin?: FamilyOrigin },
+  family: { name: string; slug: string; locale: Locale; origin?: FamilyOrigin },
 ): Promise<AdminFamily> {
   const id = generateId('family');
   try {
-    await db.query('INSERT INTO families (id, slug, name, origin) VALUES ($1, $2, $3, $4)', [
-      id,
-      family.slug,
-      family.name,
-      family.origin ?? 'admin',
-    ]);
+    await db.query(
+      'INSERT INTO families (id, slug, name, locale, origin) VALUES ($1, $2, $3, $4, $5)',
+      [id, family.slug, family.name, family.locale, family.origin ?? 'admin'],
+    );
   } catch (error) {
     if (isUniqueViolation(error, SLUG_CONSTRAINT)) throw slugTaken(family.slug);
     throw error;
@@ -184,16 +187,18 @@ export async function insertFamily(
   return getFamily(db, id);
 }
 
-/** Renames a family or moves its slug; 409 when the slug is taken. */
+/** Renames a family, moves its slug or changes its language; 409 when the slug is taken. */
 export async function updateFamily(
   db: Queryable,
   id: string,
-  changes: { name?: string; slug?: string },
+  changes: { name?: string; slug?: string; locale?: Locale },
 ): Promise<void> {
   try {
     await db.query(
-      `UPDATE families SET name = COALESCE($2, name), slug = COALESCE($3, slug) WHERE id = $1`,
-      [id, changes.name ?? null, changes.slug ?? null],
+      `UPDATE families
+          SET name = COALESCE($2, name), slug = COALESCE($3, slug), locale = COALESCE($4, locale)
+        WHERE id = $1`,
+      [id, changes.name ?? null, changes.slug ?? null, changes.locale ?? null],
     );
   } catch (error) {
     if (isUniqueViolation(error, SLUG_CONSTRAINT)) throw slugTaken(changes.slug ?? '');
@@ -276,8 +281,25 @@ export function themeOf(value: string): FamilyTheme {
   return isFamilyTheme(value) ? value : DEFAULT_FAMILY_THEME;
 }
 
-function toPublicFamily(row: { slug: string; name: string; theme: string }): PublicFamily {
-  return { slug: row.slug, name: row.name, theme: themeOf(row.theme) };
+/** A family's language as stored; the CHECK of migration 010 keeps it to the known ones. */
+export function localeOf(value: string | null): Locale {
+  return isLocale(value) ? value : DEFAULT_LOCALE;
+}
+
+interface PublicFamilyRow {
+  slug: string;
+  name: string;
+  theme: string;
+  locale: string;
+}
+
+function toPublicFamily(row: PublicFamilyRow): PublicFamily {
+  return {
+    slug: row.slug,
+    name: row.name,
+    theme: themeOf(row.theme),
+    locale: localeOf(row.locale),
+  };
 }
 
 /** The active family with this slug, for the public login page; null otherwise. */
@@ -285,8 +307,8 @@ export async function findActiveFamilyBySlug(
   db: Queryable,
   slug: string,
 ): Promise<PublicFamily | null> {
-  const result = await db.query<{ slug: string; name: string; theme: string }>(
-    `SELECT slug, name, theme FROM families WHERE slug = $1 AND status = 'active'`,
+  const result = await db.query<PublicFamilyRow>(
+    `SELECT slug, name, theme, locale FROM families WHERE slug = $1 AND status = 'active'`,
     [slug],
   );
   const row = result.rows[0];
@@ -295,8 +317,8 @@ export async function findActiveFamilyBySlug(
 
 /** The default family when it is active, for the public `/`; null otherwise. */
 export async function findActiveDefaultFamily(db: Queryable): Promise<PublicFamily | null> {
-  const result = await db.query<{ slug: string; name: string; theme: string }>(
-    `SELECT f.slug, f.name, f.theme FROM families f
+  const result = await db.query<PublicFamilyRow>(
+    `SELECT f.slug, f.name, f.theme, f.locale FROM families f
        JOIN system_settings s ON s.key = $1 AND s.value = f.id
       WHERE f.status = 'active'`,
     [DEFAULT_FAMILY_KEY],

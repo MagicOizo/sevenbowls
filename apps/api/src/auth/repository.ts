@@ -1,8 +1,11 @@
 import {
   DEFAULT_FAMILY_THEME,
+  DEFAULT_LOCALE,
   type FamilyTheme,
+  type Locale,
   type Role,
   isFamilyTheme,
+  isLocale,
   isRole,
   type SessionInfo,
   type SignInMethod,
@@ -28,6 +31,7 @@ export interface UserFamily {
   name: string;
   status: FamilyStatus;
   theme: FamilyTheme;
+  locale: Locale;
 }
 
 /** A user as the request sees it after sign-in. */
@@ -54,12 +58,13 @@ interface UserRow {
   family_name: string | null;
   family_status: FamilyStatus | null;
   family_theme: string | null;
+  family_locale: string | null;
 }
 
 const USER_COLUMNS = `
   u.id, u.email, u.display_name, u.role_id, u.locale, u.status,
   f.id AS family_id, f.slug AS family_slug, f.name AS family_name, f.status AS family_status,
-  f.theme AS family_theme`;
+  f.theme AS family_theme, f.locale AS family_locale`;
 
 const USER_FROM = 'users u LEFT JOIN families f ON f.id = u.family_id';
 
@@ -83,6 +88,7 @@ function toAuthUser(row: UserRow): AuthUser {
             name: row.family_name ?? '',
             status: row.family_status ?? 'deleted',
             theme: isFamilyTheme(row.family_theme) ? row.family_theme : DEFAULT_FAMILY_THEME,
+            locale: isLocale(row.family_locale) ? row.family_locale : DEFAULT_LOCALE,
           },
   };
 }

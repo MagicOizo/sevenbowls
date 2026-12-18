@@ -205,7 +205,7 @@
     "nameHint": "This is how your family sees you in Sevenbowls.",
     "language": "Language",
     "languageDevice": "Like this device",
-    "languageHint": "Sevenbowls shows itself in this language on all your devices and writes your mails in it. “Like this device” follows the switch below and the browser.",
+    "languageHint": "Sevenbowls shows itself in this language on all your devices and writes your mails in it. “Like this device” follows the switch below, else your family's language, else the browser.",
     "saved": "Saved."
   },
   "errors": {
@@ -338,6 +338,9 @@
       "terrakotta": "Terracotta & cream",
       "olive": "Olive grove"
     },
-    "saved": "{theme} now applies to the whole family."
+    "saved": "{theme} now applies to the whole family.",
+    "localeTitle": "Language",
+    "localeIntro": "Your family's language – for everyone whose profile says “like this device”, and on your sign-in page.",
+    "localeSaved": "{locale} is now your family's language."
   }
 }

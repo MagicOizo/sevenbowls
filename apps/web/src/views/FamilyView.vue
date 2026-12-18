@@ -18,6 +18,7 @@ import {
   type FamilyTheme,
   type InvitationAnswer,
   LOCALES,
+  type Locale,
   type MemberInvitationInput,
   PERMISSIONS,
   ROLES,
@@ -57,6 +58,11 @@ const theme = computed<FamilyTheme | null>(() => session.value?.family?.theme ??
 const themeSaving = ref(false);
 const themeMessage = ref<string | null>(null);
 const themeFailed = ref(false);
+const familyLocaleGroup = useId();
+const familyLocale = computed<Locale | null>(() => session.value?.family?.locale ?? null);
+const localeSaving = ref(false);
+const localeMessage = ref<string | null>(null);
+const localeFailed = ref(false);
 
 /** A member or an invited person, as the role dialog needs them. */
 interface Person {
@@ -83,7 +89,8 @@ function emptyForm(): MemberInvitationInput {
     email: '',
     displayName: '',
     role: ROLES.MEMBER,
-    locale: isLocale(locale.value) ? locale.value : 'de',
+    // The family's language first (Slice 11a): most invitees speak it.
+    locale: familyLocale.value ?? (isLocale(locale.value) ? locale.value : 'de'),
   };
 }
 
@@ -238,6 +245,32 @@ async function chooseTheme(next: FamilyTheme): Promise<void> {
     themeMessage.value = errorText(t, error);
   } finally {
     themeSaving.value = false;
+  }
+}
+
+/**
+ * Saves the family's language at once (Slice 11a). It changes no one's
+ * screen here: a member who follows their device sees it on the next start.
+ */
+async function chooseLocale(next: Locale): Promise<void> {
+  if (next === familyLocale.value || localeSaving.value) return;
+  localeSaving.value = true;
+  localeMessage.value = null;
+  localeFailed.value = false;
+  try {
+    const saved = await api<FamilySettings>('/family/settings', {
+      method: 'PATCH',
+      body: { locale: next },
+    });
+    if (session.value?.family) session.value.family.locale = saved.locale;
+    localeMessage.value = t('familySettings.localeSaved', {
+      locale: t(`locales.${saved.locale}`),
+    });
+  } catch (error) {
+    localeFailed.value = true;
+    localeMessage.value = errorText(t, error);
+  } finally {
+    localeSaving.value = false;
   }
 }
 
@@ -445,6 +478,30 @@ function confirmLabel(current: Dialog): string {
         :role="themeFailed ? 'alert' : 'status'"
       >
         {{ themeMessage }}
+      </p>
+    </section>
+
+    <section v-if="mayChooseTheme" class="sb-family__section" aria-labelledby="locale-title">
+      <h2 id="locale-title">{{ t('familySettings.localeTitle') }}</h2>
+      <fieldset class="sb-family__choice" :disabled="localeSaving">
+        <legend class="sb-family__muted">{{ t('familySettings.localeIntro') }}</legend>
+        <label v-for="code in LOCALES" :key="code" class="sb-family__radio">
+          <input
+            type="radio"
+            :name="familyLocaleGroup"
+            :value="code"
+            :checked="code === familyLocale"
+            @change="chooseLocale(code)"
+          />
+          <span :lang="code">{{ t(`locales.${code}`) }}</span>
+        </label>
+      </fieldset>
+      <p
+        class="sb-family__status"
+        :class="{ 'sb-family__error': localeFailed && localeMessage }"
+        :role="localeFailed ? 'alert' : 'status'"
+      >
+        {{ localeMessage }}
       </p>
     </section>
 

@@ -10,29 +10,52 @@ import { i18n } from './i18n';
 export const LOCALE_STORAGE_KEY = 'sevenbowls.locale';
 
 /**
+ * The language of the family last seen on this device (Slice 11a). Kept apart
+ * from the device's own choice: it is only a hint, so the next start begins
+ * in the family's language before the session is known, and it never stands
+ * in front of a choice made here.
+ */
+export const FAMILY_LOCALE_STORAGE_KEY = 'sevenbowls.familyLocale';
+
+/**
  * The language at startup, from the first source that names one Sevenbowls
- * supports: the choice stored on this device → the browser's languages (by
- * primary subtag, so `en-AU` reads as `en`) → German. Once a session is
- * there, its profile language goes in front ({@link applyProfileLocale}).
+ * supports: the choice stored on this device → the language of the family
+ * (Slice 11a) → the browser's languages (by primary subtag, so `en-AU` reads
+ * as `en`) → German. Once a session is there, its profile language goes in
+ * front ({@link applySessionLocale}).
  */
 export function resolveLocale(input: {
   stored: string | null;
+  family?: string | null;
   browser: readonly string[];
 }): Locale {
   const candidates = [
     input.stored,
+    input.family,
     ...input.browser.map((tag) => tag.split('-')[0]?.toLowerCase()),
   ];
   return candidates.find(isLocale) ?? DEFAULT_LOCALE;
 }
 
-/** The stored choice; null when there is none or storage is unavailable (private mode). */
-function readStoredLocale(): string | null {
+/** A stored value; null when there is none or storage is unavailable (private mode). */
+function readStored(key: string): string | null {
   try {
-    return window.localStorage.getItem(LOCALE_STORAGE_KEY);
+    return window.localStorage.getItem(key);
   } catch {
     return null;
   }
+}
+
+function writeStored(key: string, value: string): void {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    // Without storage the value lasts until the page is reloaded; nothing else breaks.
+  }
+}
+
+function readStoredLocale(): string | null {
+  return readStored(LOCALE_STORAGE_KEY);
 }
 
 /**
@@ -50,16 +73,16 @@ function devOverride(): Locale | null {
 export function initLocale(): void {
   i18n.global.locale.value =
     devOverride() ??
-    resolveLocale({ stored: readStoredLocale(), browser: window.navigator.languages ?? [] });
+    resolveLocale({
+      stored: readStoredLocale(),
+      family: readStored(FAMILY_LOCALE_STORAGE_KEY),
+      browser: window.navigator.languages ?? [],
+    });
 }
 
 function show(locale: Locale): void {
   i18n.global.locale.value = locale;
-  try {
-    window.localStorage.setItem(LOCALE_STORAGE_KEY, locale);
-  } catch {
-    // Without storage the choice lasts until the page is reloaded; nothing else breaks.
-  }
+  writeStored(LOCALE_STORAGE_KEY, locale);
 }
 
 type LocaleListener = (locale: Locale) => void;
@@ -89,4 +112,26 @@ export function setLocale(locale: Locale): void {
 export function applyProfileLocale(locale: string | null): void {
   if (!isLocale(locale) || devOverride() !== null) return;
   if (i18n.global.locale.value !== locale) show(locale);
+}
+
+/**
+ * Takes over the language of a family (Slice 11a) — from the session, the
+ * family's login page or an invitation — where nothing closer names one: no
+ * choice stored on this device and no dev `?lang=`. It is remembered only as
+ * the family hint, never as this device's choice.
+ */
+export function applyFamilyLocale(locale: string | null | undefined): void {
+  if (!isLocale(locale)) return;
+  writeStored(FAMILY_LOCALE_STORAGE_KEY, locale);
+  if (devOverride() !== null || isLocale(readStoredLocale())) return;
+  i18n.global.locale.value = locale;
+}
+
+/**
+ * The language of a session: the profile's when it names one, else the
+ * family's ({@link applyFamilyLocale}).
+ */
+export function applySessionLocale(profile: string | null, family: string | null): void {
+  if (isLocale(profile)) applyProfileLocale(profile);
+  else applyFamilyLocale(family);
 }

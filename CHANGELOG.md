@@ -6,6 +6,20 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.3.0-slice.1 — 2026-12-18
+
+The first preview of 0.3.0 (dishes): every family has a language of its own.
+
+- **Family language:** German or English. Members whose profile says "like this device" and who
+  have not picked a language on their device see the app in it; the family's sign-in page starts in
+  it too, and an invitation page in the language the inviter chose for that person. Mails to
+  members without a language of their own follow it as well.
+- Whoever **registers** a family sets its language; the **server admin** chooses it when creating
+  a family (the first family admin's invitation follows it) and can change it on the family's page;
+  the **family admin** changes it on `/family`, next to the theme. Invitations there start in it.
+
+**Upgrading from 0.2.0:** migration 010 runs on start; existing families get German.
+
 ## 0.2.0 — 2026-12-18
 
 Families and sign-in, released as the nine previews below: a server admin sets up the instance and

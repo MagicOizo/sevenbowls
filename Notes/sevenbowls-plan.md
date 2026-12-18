@@ -44,7 +44,7 @@ Arbeitsweise, Struktur und Versionierung ist das Parallelprojekt eunomia
 | Import von Rezeptseiten | **nur Bild und Titel** |
 | Einkaufsliste | **Live-Abgleich, offline im Laden, nach Abteilungen sortiert, freie Einträge** |
 | Kühlschrank-Vorschlag | Zutaten **ad hoc eingeben**, kein gepflegter Vorrat |
-| Sprachen | **Deutsch und Englisch ab Start**, Deutsch ist Quelle und Schema |
+| Sprachen | **Deutsch und Englisch ab Start**, Deutsch ist Quelle und Schema; jede Familie hat eine **Familiensprache** (2026-12-18, Slice 11a) |
 | Dateien | **Docker-Volume**, Speicher hinter einer Schnittstelle, S3 später möglich |
 | Löschen | **Papierkorb je Familie + Aufbewahrungsfrist** (Vorgabe aus), wie eunomia |
 | Home-Lab | Server-Admin kann eine **Standard-Familie** setzen; `/` führt zu ihr |
@@ -113,7 +113,7 @@ Vorgang um), Datumsfelder als `DATE`, Zeitstempel als `timestamptz`.
 
 **Instanzweite Tabellen** (ohne RLS, nur die Anmelde- und Verwaltungsschicht liest sie):
 
-- `families` — Kennung (Pfad-Slug, eindeutig), Name, Status, Theme (seit Slice 9), Anmeldemethode (zentral / lokal / OIDC),
+- `families` — Kennung (Pfad-Slug, eindeutig), Name, Status, Theme (seit Slice 9), Sprache (seit Slice 11a), Anmeldemethode (zentral / lokal / OIDC),
   OIDC-Konfiguration (Secret verschlüsselt), Aufbewahrungsfrist, `deletedAt`
 - `users` — `family_id` (NULL für Server-Admins), E-Mail (eindeutig **je Familie** bzw. unter den
   Server-Admins), Anzeigename, Rolle, Sprache, Status
@@ -394,7 +394,7 @@ das Fehlende auf die Einkaufsliste setzen.
   Logo, breit am Fuß der Seitenleiste mit Namen (2026-12-18).
 - **Sprache** (Slice 4): Wahl im Fußbereich per Umschalter (zweiteilige Pille mit Flagge und
   Kürzel je Sprache, Englisch mit US-Flagge; ersetzt am 2026-12-18 die Auswahlliste; gespeichert in `localStorage`, `sevenbowls.locale`) →
-  Browser → Deutsch; seit Slice 9 geht die Sprache des Profils vor (oder „wie dieses Gerät“), und der Umschalter speichert angemeldet ins Profil. Im Dev-Build zusätzlich `?lang=en`. Der Server-Admin hat eine eigene, getrennte Oberfläche unter `/admin/` mit eigenem
+  Browser → Deutsch; seit Slice 9 geht die Sprache des Profils vor (oder „wie dieses Gerät“), und der Umschalter speichert angemeldet ins Profil. Seit Slice 11a steht die **Familiensprache** zwischen Gerätewahl und Browser: Profil → Gerätewahl → Familie → Browser → Deutsch. Sie kommt aus der Sitzung, auf der Anmeldeseite aus der Familie und auf der Einladungsseite aus der Sprache, die der Einladende für die Person gewählt hat; gemerkt wird sie nur als Hinweis (`sevenbowls.familyLocale`), nie als Wahl des Geräts. Gesetzt wird sie bei der Selbstregistrierung von der registrierenden Person, beim Anlegen vom Server-Admin (die erste Einladung folgt ihr); ändern können sie Server-Admin und Familien-Admin. Mails an Mitglieder ohne eigene Sprache folgen ihr. Im Dev-Build zusätzlich `?lang=en`. Der Server-Admin hat eine eigene, getrennte Oberfläche unter `/admin/` mit eigenem
   Bundle (2.5.1); sie nutzt dieselben Design-Komponenten, aber keine Navigation der Familien-App.
 
 ## 2.10 Dokumentations- und Namenskonventionen (von eunomia übernommen)
@@ -721,6 +721,8 @@ Veröffentlichung durch den Autor.
 
 ## Paket Gerichte (→ 0.3.0)
 
+- **Slice 11a — Sprache der Familie** (eingeschoben 2026-12-18): `families.locale`, siehe §2.9.
+  **Umgesetzt (0.3.0-slice.1, 2026-12-18).**
 - **Slice 11 — Zutaten & Abteilungen:** Katalog mit Abteilungen, Einheiten aus `@sevenbowls/shared`.
 - **Slice 12 — Gerichte:** Liste als Karten mit Suche und Filtern, Anzeige-/Bearbeiten-Maske,
   Zutatenliste, Bewertung, Kindertauglichkeit, Frequenz, Monate/Wochentage/Mahlzeiten.

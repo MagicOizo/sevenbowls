@@ -387,7 +387,7 @@ export function auditFamilyCreated(fields: { user: string; family: string; ip: S
 export function auditFamilyChanged(fields: {
   user: string;
   family: string;
-  changed: Array<'name' | 'slug'>;
+  changed: Array<'name' | 'slug' | 'locale'>;
   ip: SourceIp;
 }): void {
   logEvent('info', 'ADMIN_FAMILY_CHANGED', {

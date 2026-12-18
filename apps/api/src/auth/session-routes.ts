@@ -33,6 +33,7 @@ export async function describeUser(
             slug: user.family.slug,
             name: user.family.name,
             theme: user.family.theme,
+            locale: user.family.locale,
           },
     permissions: await getEffectivePermissions(deps.pool, user.id),
   };

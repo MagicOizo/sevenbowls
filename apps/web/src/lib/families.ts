@@ -1,10 +1,13 @@
 import {
   DEFAULT_FAMILY_THEME,
   type FamilyLoginInfo,
+  DEFAULT_LOCALE,
   type FamilyTheme,
+  type Locale,
   type PublicFamily,
   isFamilySlug,
   isFamilyTheme,
+  isLocale,
 } from '@sevenbowls/shared';
 
 /**
@@ -25,6 +28,11 @@ function isPublicFamily(body: unknown): body is PublicFamily {
 function themeIn(body: unknown): FamilyTheme {
   const { theme } = body as Partial<Record<string, unknown>>;
   return isFamilyTheme(theme) ? theme : DEFAULT_FAMILY_THEME;
+}
+
+function localeIn(body: unknown): Locale {
+  const { locale } = body as Partial<Record<string, unknown>>;
+  return isLocale(locale) ? locale : DEFAULT_LOCALE;
 }
 
 /** The family could not be asked about: offline, a server error, a proxy's page. */
@@ -48,7 +56,9 @@ async function ask(path: string): Promise<unknown> {
 /** The default family of the instance (the home-lab case), or null. */
 export async function fetchDefaultFamily(): Promise<PublicFamily | null> {
   const body = await ask('/api/v1/families/default');
-  return isPublicFamily(body) ? { slug: body.slug, name: body.name, theme: themeIn(body) } : null;
+  return isPublicFamily(body)
+    ? { slug: body.slug, name: body.name, theme: themeIn(body), locale: localeIn(body) }
+    : null;
 }
 
 /**
@@ -70,6 +80,7 @@ export async function fetchFamilyBySlug(
     slug: body.slug,
     name: body.name,
     theme: themeIn(body),
+    locale: localeIn(body),
     mailSignIn: mailSignIn === true,
   };
 }

@@ -115,6 +115,8 @@ export interface AdminFamily {
   name: string;
   status: FamilyStatus;
   origin: FamilyOrigin;
+  /** The family's language (Slice 11a): the default of members who follow their device. */
+  locale: Locale;
   /** Whether `/` leads to this family (the home-lab default). */
   isDefault: boolean;
   createdAt: string;
@@ -183,7 +185,7 @@ export interface CreatedFamilyAnswer extends InvitationAnswer {
   family: AdminFamily;
 }
 
-/** The first family admin, as the create form sends them. */
+/** A person invited by mail, as a form sends them. */
 export interface FamilyAdminInput {
   email: string;
   displayName: string;
@@ -195,6 +197,8 @@ export interface PublicFamily {
   slug: string;
   name: string;
   theme: FamilyTheme;
+  /** The language the login page starts in when this device has chosen none (Slice 11a). */
+  locale: Locale;
 }
 
 /**
@@ -214,4 +218,6 @@ export interface MemberInvitationInput extends FamilyAdminInput {
 /** The family's own settings, from `GET`/`PATCH /api/v1/family/settings`. */
 export interface FamilySettings {
   theme: FamilyTheme;
+  /** The family's language (Slice 11a). */
+  locale: Locale;
 }

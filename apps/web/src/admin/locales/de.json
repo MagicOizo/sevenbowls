@@ -136,7 +136,9 @@
         "name": "Name",
         "slug": "Kennung",
         "slugHint": "Kleinbuchstaben, Ziffern und Bindestriche. Die Anmeldeseite ist dann {path}.",
-        "status": "Status"
+        "status": "Status",
+        "locale": "Sprache der Familie",
+        "localeHint": "Mitglieder, die im Profil keine eigene Sprache wählen, und die Anmeldeseite der Familie starten in dieser Sprache. Der Familien-Admin kann sie ändern."
       },
       "status": {
         "active": "Aktiv",
@@ -154,7 +156,7 @@
         "child": "Kind"
       },
       "sections": {
-        "fields": "Name und Kennung",
+        "fields": "Name, Kennung und Sprache",
         "default": "Standard-Familie",
         "status": "Status",
         "members": "Mitglieder",

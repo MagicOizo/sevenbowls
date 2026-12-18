@@ -136,7 +136,9 @@
         "name": "Name",
         "slug": "Slug",
         "slugHint": "Lower-case letters, digits and hyphens. The sign-in page will be {path}.",
-        "status": "Status"
+        "status": "Status",
+        "locale": "Family language",
+        "localeHint": "Members who choose no language of their own, and the family's sign-in page, start in this language. The family admin can change it."
       },
       "status": {
         "active": "Active",
@@ -154,7 +156,7 @@
         "child": "Child"
       },
       "sections": {
-        "fields": "Name and slug",
+        "fields": "Name, slug and language",
         "default": "Default family",
         "status": "Status",
         "members": "Members",

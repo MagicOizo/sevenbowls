@@ -63,6 +63,7 @@ const MAIL_SETTINGS: Array<[string, string]> = [
 const NEW_FAMILY = {
   name: 'Familie Müller',
   slug: 'mueller',
+  locale: 'de',
   admin: { email: 'Chef@Mueller.Example', displayName: 'Chris Müller', locale: 'de' },
 };
 
@@ -227,6 +228,41 @@ describe('families', () => {
     assert.equal(detail.invitations.length, 1);
     assert.equal(detail.invitations[0]?.valid, true);
     assert.equal(JSON.stringify(detail).includes(tokenPart), false);
+  });
+
+  test('the family language: chosen at creation, the first mail follows it, changed later', async (t) => {
+    if (!pool) return t.skip('no database');
+    const withoutLocale: Partial<typeof NEW_FAMILY> = { ...NEW_FAMILY };
+    delete withoutLocale.locale;
+    assert.equal((await asAdmin('post', '/families', withoutLocale)).status, 400);
+
+    const created = await asAdmin('post', '/families', {
+      ...NEW_FAMILY,
+      locale: 'en',
+      admin: { email: 'chef@mueller.example', displayName: 'Chris' },
+    });
+    assert.equal(created.status, 201, JSON.stringify(created.body));
+    const answer = created.body as CreatedFamilyAnswer;
+    assert.equal(answer.family.locale, 'en');
+    const invitee = await owner!.query<{ locale: string }>(
+      'SELECT locale FROM users WHERE id = $1',
+      [answer.invitation.userId],
+    );
+    assert.equal(invitee.rows[0]?.locale, 'en', 'the first admin follows the family');
+    assert.match(sent.at(-1)?.subject ?? '', /invit/i);
+
+    const log = await captureLog(async () => {
+      const changed = await asAdmin('patch', `/families/${answer.family.id}`, { locale: 'de' });
+      assert.equal(changed.status, 200);
+      assert.equal((changed.body as AdminFamilyDetail).family.locale, 'de');
+    });
+    assert.match(log, /event=ADMIN_FAMILY_CHANGED.*changed=locale/);
+    const public_ = await request(app).get('/api/v1/families/by-slug/mueller');
+    assert.equal((public_.body as { locale: string }).locale, 'de');
+    assert.equal(
+      (await asAdmin('patch', `/families/${answer.family.id}`, { locale: 'fr' })).status,
+      400,
+    );
   });
 
   test('a slug must be well-formed, free and not reserved', async (t) => {
@@ -398,6 +434,7 @@ describe('families', () => {
       slug: FAMILY_B.slug,
       name: FAMILY_B.name,
       theme: 'paprika',
+      locale: 'de',
     });
 
     // Locked: kept, but `/` skips it.
@@ -429,6 +466,7 @@ describe('families', () => {
       slug: FAMILY_A.slug,
       name: FAMILY_A.name,
       theme: 'paprika',
+      locale: 'de',
       mailSignIn: true,
     });
     assert.equal((await request(app).get('/api/v1/families/by-slug/nobody')).status, 404);

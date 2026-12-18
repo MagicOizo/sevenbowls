@@ -14,6 +14,7 @@ import SbTextField from '../design-system/components/SbTextField.vue';
 import { errorText, isCancelled } from '../lib/error-text';
 import { fetchFamilyBySlug, UNAVAILABLE } from '../lib/families';
 import { pageTheme } from '../lib/family-theme';
+import { applyFamilyLocale } from '../lib/locale';
 import {
   requestLoginCode,
   signInWithCode,
@@ -53,6 +54,8 @@ async function lookUp(slug: string): Promise<void> {
   // The family's door in the family's colours (Slice 9).
   pageTheme.value =
     family.value === null || family.value === UNAVAILABLE ? null : family.value.theme;
+  // And in the family's language, unless this device has chosen one (Slice 11a).
+  if (family.value !== null && family.value !== UNAVAILABLE) applyFamilyLocale(family.value.locale);
 }
 
 watch(() => props.slug, lookUp, { immediate: true });

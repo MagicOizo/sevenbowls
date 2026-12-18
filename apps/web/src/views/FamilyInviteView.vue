@@ -8,6 +8,7 @@ import { useRouter } from 'vue-router';
 import SbButton from '../design-system/components/SbButton.vue';
 import { errorText, isCancelled } from '../lib/error-text';
 import { pageTheme } from '../lib/family-theme';
+import { applyFamilyLocale } from '../lib/locale';
 import { passkeysSupported } from '../lib/passkeys';
 import { ApiError, acceptInvitation, addPasskey, readInvitation } from '../lib/session';
 import { START_PATH } from '../router/paths';
@@ -52,6 +53,8 @@ async function lookUp(): Promise<void> {
   try {
     info.value = await readInvitation(token);
     pageTheme.value = isFamilyTheme(info.value.familyTheme) ? info.value.familyTheme : null;
+    // The language the inviter chose for this person, unless this device has one (Slice 11a).
+    applyFamilyLocale(info.value.locale);
     state.value = 'ready';
   } catch (error) {
     state.value =

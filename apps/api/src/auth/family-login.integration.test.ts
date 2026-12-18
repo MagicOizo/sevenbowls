@@ -267,6 +267,7 @@ describe('family sign-in', () => {
       slug: FAMILY_A.slug,
       name: FAMILY_A.name,
       theme: 'paprika',
+      locale: 'de',
       mailSignIn: true,
     });
     await owner.query(`DELETE FROM system_settings WHERE key = 'mail.enabled'`);
@@ -301,6 +302,7 @@ describe('family sign-in', () => {
         familyName: FAMILY_A.name,
         familySlug: FAMILY_A.slug,
         familyTheme: 'paprika',
+        locale: 'de',
         email: `${INVITEE.id.toLowerCase()}@test.example`,
         displayName: INVITEE.id,
       });

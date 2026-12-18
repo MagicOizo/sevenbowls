@@ -212,6 +212,8 @@ export function addRegistrationRoutes(router: Router, deps: ApiDeps): void {
     const family = await insertFamily(client, {
       name: registration.familyName,
       slug: registration.slug,
+      // The person who registers chooses the family's language (Slice 11a).
+      locale: registration.locale,
       origin: 'self',
     });
     const userId = await insertActiveUser(client, {

@@ -8,6 +8,7 @@ import {
   type InvitationAnswer,
   LOCALES,
   PERMISSIONS,
+  isLocale,
 } from '@sevenbowls/shared';
 import type { Request, Response, Router } from 'express';
 import { z } from 'zod';
@@ -46,7 +47,7 @@ import {
   setMemberRole,
   setMemberStatus,
   updateProfile,
-  writeFamilyTheme,
+  writeFamilySettings,
   wrongMemberState,
 } from './repository.js';
 
@@ -74,7 +75,9 @@ const inviteSchema = z.object({
 
 const roleSchema = z.object({ role: z.enum(FAMILY_ROLES) });
 
-const settingsSchema = z.object({ theme: z.enum(FAMILY_THEMES) });
+const settingsSchema = z
+  .object({ theme: z.enum(FAMILY_THEMES).optional(), locale: z.enum(LOCALES).optional() })
+  .refine((body) => body.theme !== undefined || body.locale !== undefined);
 
 const profileSchema = z
   .object({
@@ -145,7 +148,7 @@ export function addMemberRoutes(router: Router, deps: ApiDeps): void {
       userId: record.invitation.userId,
       name: record.invitation.displayName,
       familyName: family.name,
-      locale: record.locale === 'en' ? 'en' : 'de',
+      locale: isLocale(record.locale) ? record.locale : family.locale,
       inviterName: inviter.displayName,
     });
     return { invitation: record.invitation, link, delivery };
@@ -323,11 +326,17 @@ export function addMemberRoutes(router: Router, deps: ApiDeps): void {
     const body = parseBody(settingsSchema, req.body);
     const user = getAuthUser(res);
     const family = familyOf(user);
-    await writeFamilyTheme(pool, family.id, body.theme);
+    await writeFamilySettings(pool, family.id, {
+      ...(body.theme !== undefined ? { theme: body.theme } : {}),
+      ...(body.locale !== undefined ? { locale: body.locale } : {}),
+    });
     auditFamilySettingsChanged({
       user: user.id,
       family: family.id,
-      changed: ['theme'],
+      changed: [
+        ...(body.theme !== undefined ? ['theme'] : []),
+        ...(body.locale !== undefined ? ['locale'] : []),
+      ],
       ip: req.ip,
     });
     const settings: FamilySettings = await readFamilySettings(pool, family.id);

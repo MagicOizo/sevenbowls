@@ -205,7 +205,7 @@
     "nameHint": "So sieht dich deine Familie in Sevenbowls.",
     "language": "Sprache",
     "languageDevice": "Wie dieses Gerät",
-    "languageHint": "In dieser Sprache zeigt Sevenbowls sich auf allen deinen Geräten und schreibt dir Mails. „Wie dieses Gerät“ folgt dem Umschalter unten und dem Browser.",
+    "languageHint": "In dieser Sprache zeigt Sevenbowls sich auf allen deinen Geräten und schreibt dir Mails. „Wie dieses Gerät“ folgt dem Umschalter unten, sonst der Sprache deiner Familie, sonst dem Browser.",
     "saved": "Gespeichert."
   },
   "errors": {
@@ -338,6 +338,9 @@
       "terrakotta": "Terrakotta & Creme",
       "olive": "Olivgarten"
     },
-    "saved": "{theme} gilt jetzt für die ganze Familie."
+    "saved": "{theme} gilt jetzt für die ganze Familie.",
+    "localeTitle": "Sprache",
+    "localeIntro": "Die Sprache eurer Familie – für alle, die in ihrem Profil „wie dieses Gerät“ gewählt haben, und auf eurer Anmeldeseite.",
+    "localeSaved": "{locale} ist jetzt die Sprache eurer Familie."
   }
 }

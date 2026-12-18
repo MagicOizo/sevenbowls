@@ -83,7 +83,7 @@ function stubMembers(sessionDescription: SessionDescription = TEST_SESSION): Cal
       }
       if (call.path.startsWith('/api/v1/family/members/')) return json(LIST);
       if (call.path === '/api/v1/family/settings') {
-        return json({ theme: (call.body as { theme: string }).theme });
+        return json({ theme: 'paprika', locale: 'de', ...(call.body as object) });
       }
       return undefined;
     },
@@ -177,6 +177,40 @@ describe('the family page', () => {
     expect(wrapper.get<HTMLInputElement>('dialog input[readonly]').element.value).toBe(
       'https://sevenbowls.example/f/mueller/invite#token',
     );
+    wrapper.unmount();
+  });
+
+  test('an invitation starts in the family language (Slice 11a)', async () => {
+    const calls = stubMembers({
+      ...TEST_SESSION,
+      family: { ...TEST_SESSION.family!, locale: 'en' },
+    });
+    const wrapper = await mountFamily();
+    await wrapper.get('button.sb-button--primary').trigger('click');
+    const dialog = wrapper.get('dialog');
+    await dialog.get('input[autocomplete="off"]').setValue('Eva');
+    await dialog.get('input[type="email"]').setValue('eva@mueller.test');
+    await dialog.get('form').trigger('submit');
+    await flushPromises();
+    const sent = calls.filter((c) => c.path === '/api/v1/family/members' && c.method === 'POST');
+    expect(sent.at(-1)?.body).toMatchObject({ locale: 'en' });
+    wrapper.unmount();
+  });
+
+  test('the family language is saved at once (Slice 11a)', async () => {
+    const calls = stubMembers();
+    const wrapper = await mountFamily();
+    const section = wrapper.get('section[aria-labelledby="locale-title"]');
+    expect(section.get<HTMLInputElement>('input[value="de"]').element.checked).toBe(true);
+    await section.get('input[value="en"]').setValue(true);
+    await flushPromises();
+    expect(calls.at(-1)).toMatchObject({
+      method: 'PATCH',
+      path: '/api/v1/family/settings',
+      body: { locale: 'en' },
+    });
+    expect(session.value?.family?.locale).toBe('en');
+    expect(section.text()).toContain('ist jetzt die Sprache eurer Familie.');
     wrapper.unmount();
   });
 

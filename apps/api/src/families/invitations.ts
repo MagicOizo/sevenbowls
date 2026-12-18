@@ -10,7 +10,7 @@ import type { Queryable } from '../db/pool.js';
 import { deliveryOf } from '../mail/delivery.js';
 import type { Mailer } from '../mail/mailer.js';
 import { invitationMail, mailLink } from '../mail/templates.js';
-import { insertInvitation, themeOf } from './repository.js';
+import { insertInvitation, localeOf, themeOf } from './repository.js';
 
 /**
  * Invitations to a family (Notes/sevenbowls-plan.md §2.5, Slice 6): a pending
@@ -87,6 +87,8 @@ export interface AcceptableInvitation {
   familySlug: string;
   familyName: string;
   familyTheme: FamilyTheme;
+  /** The invited person's language, else their family's. */
+  locale: Locale;
   email: string;
   displayName: string;
 }
@@ -112,10 +114,12 @@ export async function findAcceptableInvitation(
     slug: string;
     name: string;
     theme: string;
+    locale: string | null;
     email: string;
     display_name: string;
   }>(
-    `SELECT i.id, i.user_id, f.id AS family_id, f.slug, f.name, f.theme, u.email, u.display_name
+    `SELECT i.id, i.user_id, f.id AS family_id, f.slug, f.name, f.theme,
+            COALESCE(u.locale, f.locale) AS locale, u.email, u.display_name
        FROM invitations i
        JOIN users u ON u.id = i.user_id
        JOIN families f ON f.id = u.family_id
@@ -133,6 +137,7 @@ export async function findAcceptableInvitation(
     familySlug: row.slug,
     familyName: row.name,
     familyTheme: themeOf(row.theme),
+    locale: localeOf(row.locale),
     email: row.email,
     displayName: row.display_name,
   };

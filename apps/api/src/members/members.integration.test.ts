@@ -9,6 +9,7 @@ import {
   type FamilyMemberList,
   type InvitationAnswer,
   type InvitationInfo,
+  LOCALES,
   ROLES,
   type SessionDescription,
 } from '@sevenbowls/shared';
@@ -331,12 +332,16 @@ describe('family members', () => {
   test('the theme is the family setting; session and login page carry it', async (t) => {
     if (!pool || !owner) return t.skip('no test database');
     const admin = await as(USERS.familyAdmin.id);
-    assert.deepEqual((await admin.get('/family/settings')).body, { theme: 'paprika' });
+    assert.deepEqual((await admin.get('/family/settings')).body, {
+      theme: 'paprika',
+      locale: 'de',
+    });
     assert.equal((await admin.patch('/family/settings', { theme: 'lila' })).status, 400);
+    assert.equal((await admin.patch('/family/settings', {})).status, 400);
 
     const changed = await admin.patch('/family/settings', { theme: 'olive' });
     assert.equal(changed.status, 200);
-    assert.deepEqual(changed.body, { theme: 'olive' });
+    assert.deepEqual(changed.body, { theme: 'olive', locale: 'de' });
 
     const me = (await (await as(USERS.child.id)).get('/me')).body as SessionDescription;
     assert.equal(me.family?.theme, 'olive');
@@ -344,6 +349,33 @@ describe('family members', () => {
     assert.equal((login.body as FamilyLoginInfo).theme, 'olive');
     const other = await request(app).get(`/api/v1/families/by-slug/${FAMILY_B.slug}`);
     assert.equal((other.body as FamilyLoginInfo).theme, 'paprika');
+  });
+
+  test('the family language is a family setting; session and login page carry it', async (t) => {
+    if (!pool || !owner) return t.skip('no test database');
+    const admin = await as(USERS.familyAdmin.id);
+    assert.equal((await admin.patch('/family/settings', { locale: 'fr' })).status, 400);
+    const changed = await admin.patch('/family/settings', { locale: 'en' });
+    assert.equal(changed.status, 200);
+    assert.deepEqual(changed.body, { theme: 'paprika', locale: 'en' });
+    const me = (await (await as(USERS.child.id)).get('/me')).body as SessionDescription;
+    assert.equal(me.family?.locale, 'en');
+    const login = await request(app).get(`/api/v1/families/by-slug/${FAMILY_A.slug}`);
+    assert.equal((login.body as FamilyLoginInfo).locale, 'en');
+    // Children may not.
+    const child = await as(USERS.child.id);
+    assert.equal((await child.patch('/family/settings', { locale: 'de' })).status, 403);
+  });
+
+  test('the CHECK of migration 010 knows exactly the shared languages', async (t) => {
+    if (!owner) return t.skip('no test database');
+    const result = await owner.query<{ definition: string }>(
+      `SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint
+        WHERE conrelid = 'families'::regclass AND pg_get_constraintdef(oid) LIKE '%locale%'`,
+    );
+    const definition = result.rows[0]?.definition ?? '';
+    const named = [...definition.matchAll(/'([a-z]+)'::text/g)].map((match) => match[1]);
+    assert.deepEqual(named.sort(), [...LOCALES].sort());
   });
 
   test('the CHECK of migration 007 knows exactly the shared themes', async (t) => {

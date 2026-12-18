@@ -10,7 +10,7 @@ import {
 } from '@sevenbowls/shared';
 
 import type { Queryable } from '../db/pool.js';
-import { themeOf } from '../families/repository.js';
+import { localeOf, themeOf } from '../families/repository.js';
 import { ApiError, notFound } from '../lib/api-error.js';
 
 /**
@@ -101,20 +101,25 @@ export async function deleteMember(db: Queryable, userId: string): Promise<void>
 }
 
 export async function readFamilySettings(db: Queryable, familyId: string): Promise<FamilySettings> {
-  const result = await db.query<{ theme: string }>('SELECT theme FROM families WHERE id = $1', [
-    familyId,
-  ]);
+  const result = await db.query<{ theme: string; locale: string }>(
+    'SELECT theme, locale FROM families WHERE id = $1',
+    [familyId],
+  );
   const row = result.rows[0];
   if (!row) throw notFound();
-  return { theme: themeOf(row.theme) };
+  return { theme: themeOf(row.theme), locale: localeOf(row.locale) };
 }
 
-export async function writeFamilyTheme(
+/** Changes the family's theme and/or language; what is left out stays. */
+export async function writeFamilySettings(
   db: Queryable,
   familyId: string,
-  theme: FamilyTheme,
+  changes: { theme?: FamilyTheme; locale?: Locale },
 ): Promise<void> {
-  await db.query('UPDATE families SET theme = $2 WHERE id = $1', [familyId, theme]);
+  await db.query(
+    'UPDATE families SET theme = COALESCE($2, theme), locale = COALESCE($3, locale) WHERE id = $1',
+    [familyId, changes.theme ?? null, changes.locale ?? null],
+  );
 }
 
 /** Changes a user's own name and language; `locale: null` follows the device again. */
