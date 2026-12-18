@@ -38,6 +38,8 @@ export interface FamilyApiOptions {
   mailSignIn?: boolean;
   /** The theme the login pages name; paprika when omitted. */
   theme?: string;
+  /** Whether the instance offers self-registration; no when omitted. */
+  registration?: boolean;
   /** Answers the rest; undefined falls through to the defaults below. */
   handler?: Handler;
 }
@@ -89,6 +91,9 @@ export function stubFamilyApi(options: FamilyApiOptions = {}): Call[] {
               mailSignIn: options.mailSignIn ?? true,
             })
           : notFound();
+      }
+      if (input === '/api/v1/registration') {
+        return Response.json({ available: options.registration ?? false });
       }
       if (input === '/api/v1/legal') return Response.json({ imprint: {}, privacy: {} });
       if (input === '/api/v1/passkeys') return Response.json({ passkeys: [] });

@@ -17,6 +17,11 @@ loaded; everything comes from this server.
 **Account:** e-mail address, display name, role and language of a family's members – to make
 signing in and working together as a family possible (Art. 6(1)(b) GDPR).
 
+**Registration:** whoever creates a family themselves enters the family's name, its slug, their own
+name and e-mail address. Until a code confirms the address these details are kept in a table of
+their own; unconfirmed requests are deleted after a day. The operators of the instance learn the
+name and slug of every new family by mail (Art. 6(1)(b) GDPR).
+
 **The family's content:** dishes, week plans and shopping lists you enter yourselves. Only the
 members of your family can see them; the database keeps families apart, and the app's server
 administration shows no family's content.
@@ -28,7 +33,7 @@ stored only as a hash and expire after a few minutes.
 session, the chosen language and – if you install the app – the app's files for working offline.
 There is no tracking, no analytics and no advertising.
 
-**E-mail:** invitations and sign-in codes are sent through the mail server of [provider].
+**E-mail:** invitations, sign-in and confirmation codes are sent through the mail server of [provider].
 
 **Server logs:** each request logs the IP address, the time and the address requested, to detect
 and fend off abuse (Art. 6(1)(f) GDPR). The logs are deleted after [number] days.

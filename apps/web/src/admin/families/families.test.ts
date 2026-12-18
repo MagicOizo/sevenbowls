@@ -19,6 +19,7 @@ const FAMILY: AdminFamily = {
   slug: 'mueller',
   name: 'Familie Müller',
   status: 'active',
+  origin: 'admin',
   isDefault: true,
   createdAt: '2026-12-17T10:00:00Z',
   deletedAt: null,

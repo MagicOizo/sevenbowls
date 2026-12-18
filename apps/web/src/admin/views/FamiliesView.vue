@@ -100,6 +100,9 @@ onMounted(load);
               <SbBadge v-if="family.isDefault" tone="secondary" :icon="faHouse">
                 {{ t('admin.families.default.badge') }}
               </SbBadge>
+              <SbBadge v-if="family.origin === 'self'" tone="secondary">
+                {{ t('admin.families.selfRegistered') }}
+              </SbBadge>
             </span>
           </th>
           <td>

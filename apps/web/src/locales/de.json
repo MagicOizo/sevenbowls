@@ -131,7 +131,40 @@
     "page": "Willkommen",
     "title": "Willkommen bei Sevenbowls",
     "text": "Zum Anmelden brauchst du den Link deiner Familie, etwa aus der Einladung oder von einem Familienmitglied.",
-    "invited": "Eingeladen? Öffne den Link aus der Einladungsmail."
+    "invited": "Eingeladen? Öffne den Link aus der Einladungsmail.",
+    "newFamily": "Neu hier und noch ohne Familie?",
+    "register": "Familie anlegen"
+  },
+  "register": {
+    "page": "Familie anlegen",
+    "title": "Neue Familie anlegen",
+    "intro": "Leg eure Familie auf Sevenbowls an. Du wirst ihr erster Familien-Admin und lädst danach die anderen ein.",
+    "familyName": "Name der Familie",
+    "familyNameHint": "So heißt eure Familie in der App, z. B. „Familie Müller“.",
+    "slug": "Kennung",
+    "slugHint": "Steht im Link zu eurer Anmeldung: {path}. Kleinbuchstaben, Ziffern und Bindestriche.",
+    "slugFormat": "Nur Kleinbuchstaben, Ziffern und Bindestriche, höchstens 40 Zeichen, nicht am Anfang oder Ende ein Bindestrich.",
+    "slugReserved": "Diese Kennung ist für Sevenbowls reserviert. Bitte wähle eine andere.",
+    "slugTaken": "Diese Kennung ist schon vergeben. Bitte wähle eine andere.",
+    "displayName": "Dein Name",
+    "emailHint": "Hierher kommt ein Code, mit dem du die Adresse bestätigst.",
+    "required": "Bitte ausfüllen.",
+    "tooLong": "Höchstens {max} Zeichen.",
+    "privacyBefore": "Was mit deinen Angaben geschieht, steht in der ",
+    "privacyLink": "Datenschutzerklärung",
+    "privacyAfter": ".",
+    "submit": "Code per Mail senden",
+    "codeTitle": "Adresse bestätigen",
+    "codeSent": "Ein Code ist an {email} unterwegs. Er gilt {minutes} Minuten; die Mail enthält auch einen Link, der direkt bestätigt. Erst danach wird die Familie angelegt.",
+    "confirm": "Familie anlegen",
+    "creating": "Familie wird angelegt …",
+    "changeDetails": "Angaben ändern",
+    "linkWorking": "Familie wird über den Link aus der Mail angelegt …",
+    "doneTitle": "Eure Familie ist angelegt",
+    "unavailableTitle": "Registrierung nicht möglich",
+    "unavailable": "Auf dieser Instanz kann man gerade keine neue Familie anlegen. Wenn du zu einer Familie gehörst, bitte um ihren Link.",
+    "back": "Zur Startseite",
+    "trap": "Webseite"
   },
   "profile": {
     "title": "Profil",
@@ -196,7 +229,12 @@
     "email_taken": "Mit dieser Adresse gibt es schon jemanden in eurer Familie.",
     "member_self": "Das geht nicht bei dir selbst.",
     "member_state": "Das passt nicht mehr zum Stand dieses Mitglieds. Lade die Seite neu.",
-    "forbidden": "Dafür fehlt dir das Recht."
+    "forbidden": "Dafür fehlt dir das Recht.",
+    "registration_unavailable": "Auf dieser Instanz kann man gerade keine neue Familie anlegen.",
+    "registration_throttled": "Für diese Adresse wurden gerade zu viele Codes angefordert. Bitte warte eine Viertelstunde.",
+    "registration_closed": "Heute können keine weiteren Familien angelegt werden. Bitte versuch es morgen wieder.",
+    "registration_code_invalid": "Der Code oder Link stimmt nicht oder ist abgelaufen. Fordere einen neuen Code an.",
+    "family_slug_taken": "Diese Kennung ist schon vergeben."
   },
   "invitationResult": {
     "sent": "Die Einladung ging per Mail an {email}.",
@@ -223,7 +261,8 @@
       "passkey": "per Passkey",
       "invitation": "per Einladung",
       "setup": "per Einrichtungslink",
-      "recovery": "per Wiederherstellungslink"
+      "recovery": "per Wiederherstellungslink",
+      "registration": "per Registrierung"
     },
     "signOut": "Abmelden",
     "signOutDevice": "Gerät abmelden",

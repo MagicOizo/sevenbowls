@@ -1,6 +1,8 @@
 import {
   ERROR_CODES,
   MAIL_SECURITY,
+  REGISTRATION_DAILY_LIMIT_DEFAULT,
+  REGISTRATION_DAILY_LIMIT_MAX,
   type SettingKey,
   SETTING_KEYS,
   type SettingValue,
@@ -132,6 +134,18 @@ export const SETTINGS = {
    * active, never through the settings page.
    */
   'families.defaultId': { type: 'string', fallback: null, maxLength: 12, readonly: true },
+  /*
+   * Self-registration (Slice 10): off by default. Offered only while mail
+   * works and a privacy policy exists (registration/availability.ts).
+   */
+  'registration.enabled': { type: 'bool', fallback: false },
+  /** New families a day by self-registration, counted per UTC day. */
+  'registration.dailyLimit': {
+    type: 'int',
+    fallback: REGISTRATION_DAILY_LIMIT_DEFAULT,
+    min: 1,
+    max: REGISTRATION_DAILY_LIMIT_MAX,
+  },
 } as const satisfies Record<SettingKey, SettingDefinition>;
 
 /** The value a `type` resolves to. */

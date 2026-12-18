@@ -44,6 +44,12 @@ export interface RateLimitConfig {
   auth: RateLimit;
   /** The admin sign-in and setup links (/admin/api/v1/auth/passkey|setup/…): stricter. */
   adminAuth: RateLimit;
+  /**
+   * Requests and confirmations of a family self-registration (Slice 10), per
+   * address and hour: each request sends a mail, and each confirmation can
+   * make a family.
+   */
+  registration: RateLimit;
 }
 
 /**
@@ -311,6 +317,10 @@ export function loadConfig(env: Env = process.env): AppConfig {
       adminAuth: {
         max: optionalCount(env, 'RATE_LIMIT_ADMIN_AUTH_MAX', 10),
         windowMs: 15 * MINUTE_MS,
+      },
+      registration: {
+        max: optionalCount(env, 'RATE_LIMIT_REGISTRATION_MAX', 10),
+        windowMs: 60 * MINUTE_MS,
       },
     },
     publicUrl: url,

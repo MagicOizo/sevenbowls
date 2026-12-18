@@ -28,7 +28,7 @@ export function snapshot(overrides: Partial<SettingsSnapshot> = {}): SettingsSna
     secrets: { 'mail.password': 'unset' },
     mailStatus: { at: null, purpose: null, result: null, response: null },
     mailProblem: 'disabled',
-    hints: { mailFromDiffersFromUser: false, legalMissing: [] },
+    hints: { mailFromDiffersFromUser: false, legalMissing: [], registrationProblems: ['disabled'] },
     ...overrides,
   };
 }

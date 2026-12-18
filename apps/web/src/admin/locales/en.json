@@ -66,10 +66,26 @@
           "test": "Test mail",
           "invitation": "Invitation",
           "admin_invitation": "admin invitation",
-          "login_code": "sign-in code"
+          "login_code": "sign-in code",
+          "registration_code": "registration code",
+          "registration_notice": "new-family notice"
         },
         "serverAnswer": "Server's answer",
         "lastSendSummary": "{purpose} on {at}"
+      },
+      "registration": {
+        "title": "Self-registration",
+        "intro": "Anyone who finds the instance can create a family and becomes its first family admin, once a code confirms the address. Every server admin gets a mail for each new family.",
+        "enabled": "Allow self-registration",
+        "offered": "The welcome page offers registration right now.",
+        "notOffered": "Registration is not offered right now.",
+        "dailyLimit": "New families a day",
+        "dailyLimitHint": "At most this many families may register themselves in one day (UTC).",
+        "limitInvalid": "A whole number between 1 and {max}.",
+        "problem": {
+          "mail": "Mail is not set up — the confirmation code travels by mail.",
+          "privacy": "The privacy policy is missing; the form points to it before anything is sent."
+        }
       },
       "errors": {
         "setting_invalid": "This value does not fit: {expected}.",
@@ -241,7 +257,8 @@
         "invitation_not_pending": "This invitation was accepted or withdrawn already.",
         "not_found": "This family does not exist (any more).",
         "bad_request": "The input does not fit."
-      }
+      },
+      "selfRegistered": "Self-registered"
     },
     "setup": {
       "title": "Set up a passkey",

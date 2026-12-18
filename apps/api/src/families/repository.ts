@@ -4,6 +4,7 @@ import {
   type AdminInvitation,
   DEFAULT_FAMILY_THEME,
   ERROR_CODES,
+  type FamilyOrigin,
   type FamilyRole,
   type FamilyStatus,
   type FamilyTheme,
@@ -35,13 +36,14 @@ interface FamilyRow {
   slug: string;
   name: string;
   status: FamilyStatus;
+  origin: FamilyOrigin;
   is_default: boolean;
   created_at: Date;
   deleted_at: Date | null;
 }
 
 const FAMILY_COLUMNS = `
-  f.id, f.slug, f.name, f.status, f.created_at, f.deleted_at,
+  f.id, f.slug, f.name, f.status, f.origin, f.created_at, f.deleted_at,
   (f.id = (SELECT value FROM system_settings WHERE key = '${DEFAULT_FAMILY_KEY}')) IS TRUE AS is_default`;
 
 function toFamily(row: FamilyRow): AdminFamily {
@@ -50,6 +52,7 @@ function toFamily(row: FamilyRow): AdminFamily {
     slug: row.slug,
     name: row.name,
     status: row.status,
+    origin: row.origin,
     isDefault: row.is_default,
     createdAt: row.created_at.toISOString(),
     deletedAt: row.deleted_at?.toISOString() ?? null,
@@ -164,14 +167,15 @@ export async function getFamily(
 /** Creates an active family; 409 when the slug is taken. */
 export async function insertFamily(
   db: Queryable,
-  family: { name: string; slug: string },
+  family: { name: string; slug: string; origin?: FamilyOrigin },
 ): Promise<AdminFamily> {
   const id = generateId('family');
   try {
-    await db.query('INSERT INTO families (id, slug, name) VALUES ($1, $2, $3)', [
+    await db.query('INSERT INTO families (id, slug, name, origin) VALUES ($1, $2, $3, $4)', [
       id,
       family.slug,
       family.name,
+      family.origin ?? 'admin',
     ]);
   } catch (error) {
     if (isUniqueViolation(error, SLUG_CONSTRAINT)) throw slugTaken(family.slug);
@@ -343,17 +347,39 @@ export async function hasLiveFamilyAdmin(db: Queryable, familyId: string): Promi
   return (result.rowCount ?? 0) > 0;
 }
 
+/** The fields of a new family user. */
+interface NewFamilyUser {
+  familyId: string;
+  email: string;
+  displayName: string;
+  role: FamilyRole;
+  locale: string;
+}
+
 /** Adds a pending user to a family; 409 when the address is there already. */
-export async function insertPendingUser(
+export async function insertPendingUser(db: Queryable, user: NewFamilyUser): Promise<string> {
+  return insertFamilyUser(db, user, 'pending');
+}
+
+/**
+ * Adds an active user to a family — the first family admin of a family that
+ * registered itself (Slice 10), whose address the code has just confirmed.
+ */
+export async function insertActiveUser(db: Queryable, user: NewFamilyUser): Promise<string> {
+  return insertFamilyUser(db, user, 'active');
+}
+
+async function insertFamilyUser(
   db: Queryable,
-  user: { familyId: string; email: string; displayName: string; role: FamilyRole; locale: string },
+  user: NewFamilyUser,
+  status: 'pending' | 'active',
 ): Promise<string> {
   const id = generateId('user');
   try {
     await db.query(
       `INSERT INTO users (id, family_id, email, display_name, role_id, locale, status)
-       VALUES ($1, $2, $3, $4, $5, $6, 'pending')`,
-      [id, user.familyId, user.email, user.displayName, user.role, user.locale],
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [id, user.familyId, user.email, user.displayName, user.role, user.locale, status],
     );
   } catch (error) {
     if (isUniqueViolation(error, EMAIL_CONSTRAINT)) {

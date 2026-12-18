@@ -5,6 +5,7 @@ import { addLegalRoutes } from '../legal/routes.js';
 import { addMemberRoutes } from '../members/routes.js';
 import { createCeremonyStore } from '../passkeys/ceremonies.js';
 import { addFamilyPasskeyAuthRoutes, addFamilyPasskeyRoutes } from '../passkeys/family-routes.js';
+import { addRegistrationRoutes } from '../registration/routes.js';
 import type { ApiDeps } from './deps.js';
 import { addDeviceRoutes } from './device-routes.js';
 import { addFamilyLoginRoutes } from './family-login-routes.js';
@@ -33,5 +34,6 @@ export function createFamilyRouter(deps: ApiDeps): Router {
   addMemberRoutes(router, deps);
   addLegalRoutes(router, deps);
   addPublicFamilyRoutes(router, deps);
+  addRegistrationRoutes(router, deps);
   return router;
 }

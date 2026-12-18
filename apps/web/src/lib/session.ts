@@ -6,6 +6,8 @@ import {
   type InvitationInfo,
   type Locale,
   type ProfileInput,
+  type RegistrationInput,
+  type RegistrationRequested,
   type SessionAnswer,
   type SessionDescription,
 } from '@sevenbowls/shared';
@@ -222,6 +224,21 @@ export function readInvitation(token: string): Promise<InvitationInfo> {
 /** Accepts an invitation, which signs in. */
 export async function acceptInvitation(token: string): Promise<void> {
   startSession(await publicCall<unknown>('/auth/invitation/accept', { token }));
+}
+
+/** Asks to register a family (Slice 10); a code goes to the address. Returns the request's ID. */
+export async function requestRegistration(input: RegistrationInput): Promise<string> {
+  return (await publicCall<RegistrationRequested>('/registration/request', input)).id;
+}
+
+/** Confirms a registration with the code from the mail; the family exists, and its admin is signed in. */
+export async function confirmRegistration(id: string, code: string): Promise<void> {
+  startSession(await publicCall<unknown>('/registration/verify', { id, code }));
+}
+
+/** Confirms a registration with the link from the mail (its token from the fragment). */
+export async function confirmRegistrationLink(token: string): Promise<void> {
+  startSession(await publicCall<unknown>('/registration/link', { token }));
 }
 
 /** Adds a passkey to the signed-in member's account; returns the API's answer (the new list). */

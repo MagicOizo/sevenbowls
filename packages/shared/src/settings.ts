@@ -1,4 +1,5 @@
 import { LOCALES, type Locale } from './locales.js';
+import type { RegistrationProblem } from './registration.js';
 
 /**
  * The system settings of an instance (Notes/sevenbowls-plan.md §2.5, Slice 5):
@@ -30,6 +31,8 @@ export const SETTING_KEYS = [
   'legal.privacyEnUrl',
   'legal.privacyEnText',
   'families.defaultId',
+  'registration.enabled',
+  'registration.dailyLimit',
 ] as const;
 
 export type SettingKey = (typeof SETTING_KEYS)[number];
@@ -56,7 +59,14 @@ export const MAIL_DEFAULT_PORT: Readonly<Record<MailSecurity, number>> = {
 };
 
 /** What a mail was sent for; the settings page names the last one. */
-export const MAIL_PURPOSES = ['test', 'invitation', 'admin_invitation', 'login_code'] as const;
+export const MAIL_PURPOSES = [
+  'test',
+  'invitation',
+  'admin_invitation',
+  'login_code',
+  'registration_code',
+  'registration_notice',
+] as const;
 
 export type MailPurpose = (typeof MAIL_PURPOSES)[number];
 
@@ -101,6 +111,8 @@ export interface SettingsSnapshot {
     mailFromDiffersFromUser: boolean;
     /** The legal pages that have no content in any language (§2.5.2). */
     legalMissing: LegalPage[];
+    /** What keeps self-registration from being offered, in order; empty when it is (Slice 10). */
+    registrationProblems: RegistrationProblem[];
   };
 }
 

@@ -17,6 +17,7 @@ import { auditSettingsChanged } from '../lib/audit.js';
 import { missingLegalPages, readLegal } from '../legal/routes.js';
 import { createMailer, mailConfigProblem, mailStatusFrom } from '../mail/mailer.js';
 import { testMail } from '../mail/templates.js';
+import { registrationProblems } from '../registration/availability.js';
 import { SETTING_KEYS, isReadonlyKey, isSecretKey, validateIncoming } from './registry.js';
 import { type StoredSettings, readSettings, writeSettings } from './repository.js';
 
@@ -55,6 +56,7 @@ export function snapshotOf(
       mailFromDiffersFromUser:
         from !== null && user !== null && from.toLowerCase() !== user.toLowerCase(),
       legalMissing,
+      registrationProblems: registrationProblems(settings, legalMissing),
     },
   };
 }

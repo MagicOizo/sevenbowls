@@ -100,12 +100,21 @@ export function suggestFamilySlug(name: string): string {
 /** How long an invitation link stays valid. */
 export const INVITATION_TTL_DAYS = 7;
 
+/**
+ * How a family came to be: created by a server admin, or registered by its
+ * first family admin themselves (Slice 10).
+ */
+export const FAMILY_ORIGINS = ['admin', 'self'] as const;
+
+export type FamilyOrigin = (typeof FAMILY_ORIGINS)[number];
+
 /** A family in the admin list: who it is, never what it holds (§2.4, I-2). */
 export interface AdminFamily {
   id: string;
   slug: string;
   name: string;
   status: FamilyStatus;
+  origin: FamilyOrigin;
   /** Whether `/` leads to this family (the home-lab default). */
   isDefault: boolean;
   createdAt: string;

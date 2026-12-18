@@ -6,6 +6,36 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.2.0-slice.9 — 2026-12-18
+
+Families can register themselves, where the server admin allows it.
+
+- **Self-registration** at `/register`, linked from the welcome page while the instance offers it:
+  family name, slug (proposed from the name), your own name and address. A code by mail — and a
+  link in the same mail — confirms the address; only then is the family created, with you as its
+  first family admin, signed in, and offered a passkey once, as after an invitation. Until then
+  nothing exists and no slug is held: whoever confirms first gets a slug two people asked for.
+- **Off by default.** The server admin switches it on in the system settings. It is offered only
+  while mail works and a privacy policy exists — the form links it before anything is sent — and
+  the settings page names what is missing.
+- **Limits:** a number of new families per day (setting, default 20, per UTC day), three codes per
+  address in 15 minutes, five tries per code, and `RATE_LIMIT_REGISTRATION_MAX` requests per client
+  address and hour (default 10). A hidden form field catches simple bots: they get the usual answer,
+  and nothing happens. Unconfirmed requests are deleted a day after they run out.
+- **The server admins hear of it:** every active server admin gets a mail per new family, with its
+  name, slug and a link to it; the family list and page mark it as self-registered.
+- The privacy policy template has a paragraph on registration.
+- **API:** `GET /api/v1/registration`, `POST /api/v1/registration/request|verify|link`;
+  `AdminFamily.origin` (`admin` or `self`); settings `registration.enabled` and
+  `registration.dailyLimit`, and `hints.registrationProblems` in the settings answer. Sessions begun
+  this way show the method `registration`.
+- **Log events** `REGISTRATION_REQUESTED` (code made, or why not), `REGISTRATION_FAILED`,
+  `FAMILY_REGISTERED` — IDs only, no addresses or names.
+
+**Upgrade:** migration 009 adds the table `registrations` and `families.origin` (existing families
+count as created by the admin); it runs on start. Nothing changes until an admin switches
+self-registration on.
+
 ## 0.2.0-slice.8 — 2026-12-18
 
 See and sign out the devices you are signed in on.

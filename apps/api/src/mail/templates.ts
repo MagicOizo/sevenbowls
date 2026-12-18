@@ -241,3 +241,78 @@ export function loginCodeMail(
     ],
   };
 }
+
+/**
+ * The confirmation of a self-registration (Slice 10): the code to type on
+ * the registration page, and a link that confirms in whichever browser opens
+ * it. Until then no family exists.
+ */
+export function registrationCodeMail(
+  locale: Locale,
+  fields: { name: string; familyName: string; code: string; link: string; validMinutes: number },
+): MailContent {
+  const { name, familyName, code, link, validMinutes } = fields;
+  const de = locale === 'de';
+  return {
+    subject: de
+      ? `Sevenbowls: dein Bestätigungscode ${code}`
+      : `Sevenbowls: your confirmation code ${code}`,
+    blocks: [
+      { kind: 'paragraph', text: de ? `Hallo ${name},` : `Hello ${name},` },
+      {
+        kind: 'paragraph',
+        text: de
+          ? `mit diesem Code bestätigst du deine Adresse und legst „${familyName}“ auf Sevenbowls an:`
+          : `use this code to confirm your address and create “${familyName}” on Sevenbowls:`,
+      },
+      { kind: 'code', text: code },
+      {
+        kind: 'paragraph',
+        text: de
+          ? 'Oder bestätige direkt über diesen Link:'
+          : 'Or confirm straight away with this link:',
+      },
+      { kind: 'link', label: de ? 'Familie anlegen' : 'Create the family', href: link },
+      {
+        kind: 'paragraph',
+        text: de
+          ? `Code und Link gelten ${String(validMinutes)} Minuten und nur einmal. Wenn du dich nicht registriert hast, ignoriere diese Mail einfach; ohne Bestätigung wird nichts angelegt.`
+          : `The code and the link are valid for ${String(validMinutes)} minutes and work once. If you did not register, simply ignore this mail; nothing is created without the confirmation.`,
+      },
+    ],
+  };
+}
+
+/**
+ * The note to every active server admin that a family registered itself
+ * (Slice 10): its name and slug, and the way into the admin area — nothing
+ * about the person beyond what the admin's family page shows anyway.
+ */
+export function registrationNoticeMail(
+  locale: Locale,
+  fields: { name: string; familyName: string; slug: string; link: string },
+): MailContent {
+  const { name, familyName, slug, link } = fields;
+  const de = locale === 'de';
+  return {
+    subject: de
+      ? `Sevenbowls: neue Familie „${familyName}“ registriert`
+      : `Sevenbowls: new family “${familyName}” registered`,
+    blocks: [
+      { kind: 'paragraph', text: de ? `Hallo ${name},` : `Hello ${name},` },
+      {
+        kind: 'paragraph',
+        text: de
+          ? `auf deiner Instanz hat sich die Familie „${familyName}“ (Kennung ${slug}) selbst registriert.`
+          : `the family “${familyName}” (slug ${slug}) has registered itself on your instance.`,
+      },
+      { kind: 'link', label: de ? 'Familie ansehen' : 'View the family', href: link },
+      {
+        kind: 'paragraph',
+        text: de
+          ? 'Selbstregistrierung und Tagesgrenze stellst du in den Systemeinstellungen ein.'
+          : 'Self-registration and its daily limit are in the system settings.',
+      },
+    ],
+  };
+}

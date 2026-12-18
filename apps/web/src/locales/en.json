@@ -131,7 +131,40 @@
     "page": "Welcome",
     "title": "Welcome to Sevenbowls",
     "text": "To sign in you need your family's link — from your invitation, or from someone in your family.",
-    "invited": "Invited? Open the link in the invitation mail."
+    "invited": "Invited? Open the link in the invitation mail.",
+    "newFamily": "New here, without a family yet?",
+    "register": "Create a family"
+  },
+  "register": {
+    "page": "Create a family",
+    "title": "Create a new family",
+    "intro": "Set up your family on Sevenbowls. You become its first family admin and invite the others afterwards.",
+    "familyName": "Family name",
+    "familyNameHint": "What your family is called in the app, e.g. “The Millers”.",
+    "slug": "Slug",
+    "slugHint": "Part of the link to your sign-in: {path}. Lower-case letters, digits and hyphens.",
+    "slugFormat": "Only lower-case letters, digits and hyphens, at most 40 characters, no hyphen at the start or end.",
+    "slugReserved": "This slug is reserved for Sevenbowls. Please choose another one.",
+    "slugTaken": "This slug is taken. Please choose another one.",
+    "displayName": "Your name",
+    "emailHint": "A code to confirm the address is sent here.",
+    "required": "Please fill this in.",
+    "tooLong": "At most {max} characters.",
+    "privacyBefore": "What happens to your details is set out in the ",
+    "privacyLink": "privacy policy",
+    "privacyAfter": ".",
+    "submit": "Send a code by mail",
+    "codeTitle": "Confirm your address",
+    "codeSent": "A code is on its way to {email}. It is valid for {minutes} minutes; the mail also has a link that confirms straight away. Only then is the family created.",
+    "confirm": "Create the family",
+    "creating": "Creating the family …",
+    "changeDetails": "Change details",
+    "linkWorking": "Creating the family with the link from the mail …",
+    "doneTitle": "Your family is ready",
+    "unavailableTitle": "Registration not possible",
+    "unavailable": "New families cannot be created on this instance right now. If you belong to a family, ask for its link.",
+    "back": "To the start page",
+    "trap": "Website"
   },
   "profile": {
     "title": "Profile",
@@ -196,7 +229,12 @@
     "email_taken": "Someone in your family has this address already.",
     "member_self": "You cannot do this to yourself.",
     "member_state": "This no longer fits the member's state. Reload the page.",
-    "forbidden": "You do not have the right to do this."
+    "forbidden": "You do not have the right to do this.",
+    "registration_unavailable": "New families cannot be created on this instance right now.",
+    "registration_throttled": "Too many codes were asked for this address just now. Please wait a quarter of an hour.",
+    "registration_closed": "No more families can be created today. Please try again tomorrow.",
+    "registration_code_invalid": "The code or link is wrong or has run out. Ask for a new code.",
+    "family_slug_taken": "This slug is taken."
   },
   "invitationResult": {
     "sent": "The invitation went by mail to {email}.",
@@ -223,7 +261,8 @@
       "passkey": "by passkey",
       "invitation": "by invitation",
       "setup": "by setup link",
-      "recovery": "by recovery link"
+      "recovery": "by recovery link",
+      "registration": "by registration"
     },
     "signOut": "Sign out",
     "signOutDevice": "Sign out device",

@@ -20,6 +20,7 @@ export const ENTITY_PREFIX = {
   passkey: 'k',
   loginCode: 'c',
   session: 'n',
+  registration: 'g',
 } as const;
 
 export type EntityName = keyof typeof ENTITY_PREFIX;

@@ -23,6 +23,7 @@ import FamilyLoginView from '../views/FamilyLoginView.vue';
 import FamilyView from '../views/FamilyView.vue';
 import LegalView from '../views/LegalView.vue';
 import ProfileView from '../views/ProfileView.vue';
+import RegisterView from '../views/RegisterView.vue';
 import WelcomeView from '../views/WelcomeView.vue';
 import {
   areaPath,
@@ -30,6 +31,7 @@ import {
   familyPath,
   LEGAL_PATHS,
   PROFILE_PATH,
+  REGISTER_PATH,
   START_PATH,
   WELCOME_PATH,
   type Area,
@@ -44,8 +46,8 @@ declare module 'vue-router' {
     legal?: LegalPage;
     /** A family's page before sign-in; names it in the window title. */
     familyPage?: FamilyPage;
-    /** The profile or the welcome page; names it in the window title. */
-    page?: 'profile' | 'welcome';
+    /** The profile, the welcome or the registration page; names it in the window title. */
+    page?: 'profile' | 'welcome' | 'register';
     /** Only with a session; without one the guard leads to a sign-in. */
     requiresSession?: boolean;
   }
@@ -180,6 +182,12 @@ export const routes: RouteRecordRaw[] = [
         component: WelcomeView,
         meta: { page: 'welcome' },
       },
+      {
+        path: REGISTER_PATH.slice(1),
+        name: 'register',
+        component: RegisterView,
+        meta: { page: 'register' },
+      },
     ],
   },
   ...devRoutes,
@@ -224,13 +232,16 @@ export function pageTitle(meta: {
   area?: Area;
   legal?: LegalPage;
   familyPage?: FamilyPage;
-  page?: 'profile' | 'welcome';
+  page?: 'profile' | 'welcome' | 'register';
 }): string {
   const { t } = i18n.global;
   if (meta.page) {
-    return t('app.pageTitle', {
-      page: meta.page === 'profile' ? t('profile.title') : t('welcome.page'),
-    });
+    const page = {
+      profile: t('profile.title'),
+      welcome: t('welcome.page'),
+      register: t('register.page'),
+    }[meta.page];
+    return t('app.pageTitle', { page });
   }
   if (meta.familyPage) {
     return t('app.pageTitle', {

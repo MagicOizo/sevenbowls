@@ -55,3 +55,10 @@ export const PROFILE_PATH = '/profile';
  * asks for the family's link — the app has no list of families to offer.
  */
 export const WELCOME_PATH = '/welcome';
+
+/**
+ * Where a new family registers itself (Slice 10), linked from the welcome
+ * page while the instance offers it. The confirmation link of the mail opens
+ * it with its token in the fragment.
+ */
+export const REGISTER_PATH = '/register';

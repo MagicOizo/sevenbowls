@@ -55,7 +55,7 @@ import {
 } from './repository.js';
 
 /** A slug from a form: trimmed, lower-cased, then held against the shared rule. */
-const slugSchema = z
+export const slugSchema = z
   .string()
   .trim()
   .toLowerCase()
@@ -94,7 +94,7 @@ const listSchema = z.object({
  * Parses a body. A bad slug gets its own code with the reason (`format` or
  * `reserved`), so the form can say which; everything else is a plain 400.
  */
-function parse<T>(schema: z.ZodType<T>, body: unknown): T {
+export function parse<T>(schema: z.ZodType<T>, body: unknown): T {
   const parsed = schema.safeParse(body);
   if (parsed.success) return parsed.data;
   const slugIssue = parsed.error.issues.find((issue) => issue.path.at(-1) === 'slug');

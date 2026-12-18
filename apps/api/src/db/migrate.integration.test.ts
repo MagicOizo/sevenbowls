@@ -13,6 +13,7 @@ const EXPECTED_TABLES = [
   'passkeys',
   'permissions',
   'refresh_tokens',
+  'registrations',
   'role_permissions',
   'roles',
   'schema_migrations',

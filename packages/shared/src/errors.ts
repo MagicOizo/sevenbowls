@@ -73,6 +73,17 @@ export const ERROR_CODES = {
   MEMBER_SELF: 'member_self',
   /** The member's status does not allow this step; `details.status` is the current one. */
   MEMBER_STATE: 'member_state',
+  /** Self-registration is switched off, or mail or the privacy policy is missing. */
+  REGISTRATION_UNAVAILABLE: 'registration_unavailable',
+  /** Too many registration codes for this address within the window; try later. */
+  REGISTRATION_THROTTLED: 'registration_throttled',
+  /** The instance has taken as many new families today as its admin allows. */
+  REGISTRATION_CLOSED: 'registration_closed',
+  /**
+   * The confirmation code or link did not work: wrong, used, expired, burnt
+   * by too many tries — always this one answer.
+   */
+  REGISTRATION_CODE_INVALID: 'registration_code_invalid',
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];

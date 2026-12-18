@@ -50,6 +50,13 @@ const FAMILY_CEREMONY_PATHS = [
   '/api/v1/auth/invitation',
 ];
 
+/**
+ * Self-registration (Slice 10): its POSTs — each sends a mail or makes a
+ * family — under a limit of their own; the GET that asks whether the form is
+ * offered counts only under the global one.
+ */
+const REGISTRATION_PATH = '/api/v1/registration';
+
 /** The admin sign-in and setup-link endpoints, under the strict admin rate limit. */
 const ADMIN_CEREMONY_PATHS = ['/admin/api/v1/auth/passkey', '/admin/api/v1/auth/setup'];
 
@@ -206,6 +213,11 @@ export function createApp(options: AppOptions = {}): Express {
     const { rateLimit: limits } = api.config;
     app.use(['/api', '/admin/api'], limiter(limits.global));
     app.use(FAMILY_CEREMONY_PATHS, limiter(limits.auth));
+    const registrationLimiter = limiter(limits.registration);
+    app.use(REGISTRATION_PATH, (req, res, next) => {
+      if (req.method === 'POST') void registrationLimiter(req, res, next);
+      else next();
+    });
     // The passkey ceremonies — sign-in and setup links — get the strict
     // budget; refresh and logout the ordinary one, or reloading the page a
     // few times (each reload is a refresh) would lock an admin out of signing in.

@@ -8,6 +8,7 @@ import { adminApi } from '../api';
 import { adminPageName } from '../router';
 import LegalSection from '../settings/LegalSection.vue';
 import MailSection from '../settings/MailSection.vue';
+import RegistrationSection from '../settings/RegistrationSection.vue';
 import { errorText } from '../settings/error-text';
 
 /** The system settings (Notes/sevenbowls-plan.md §2.5, Slice 5). */
@@ -39,6 +40,7 @@ onMounted(load);
     <template v-else>
       <MailSection :snapshot="snapshot" @saved="snapshot = $event" />
       <LegalSection :snapshot="snapshot" @saved="snapshot = $event" />
+      <RegistrationSection :snapshot="snapshot" @saved="snapshot = $event" />
     </template>
   </section>
 </template>

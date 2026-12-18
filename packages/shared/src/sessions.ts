@@ -4,7 +4,10 @@
  * out — at once, not when its token runs out.
  */
 
-/** How a session began. `setup` and `recovery` are the admin's setup links. */
+/**
+ * How a session began. `setup` and `recovery` are the admin's setup links;
+ * `registration` is the confirmation of a self-registered family (Slice 10).
+ */
 export const SIGN_IN_METHODS = [
   'code',
   'link',
@@ -12,6 +15,7 @@ export const SIGN_IN_METHODS = [
   'invitation',
   'setup',
   'recovery',
+  'registration',
 ] as const;
 
 export type SignInMethod = (typeof SIGN_IN_METHODS)[number];

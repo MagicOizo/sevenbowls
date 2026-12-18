@@ -194,6 +194,20 @@ advice: fill in the controller, the hosting and the retention periods, and check
 instance. Markdown is shown without raw HTML and without images; links go only to http(s), mail
 addresses and this site.
 
+### Self-registration
+
+Off by default. Switched on at `/admin/settings`, anyone who finds the instance can create a family
+at `/register`, linked from the welcome page: family name, slug, their own name and address. A code
+by mail (and a link in the same mail) confirms the address; only then does the family exist, with
+them as its first family admin, signed in. Every active server admin gets a mail about each new
+family, and the admin's family list marks it as self-registered.
+
+It is offered only while **mail works** and a **privacy policy** exists (the form links it before
+anything is sent); the settings page names what is missing. Limits: at most a number of new families
+per day (setting, default 20, counted per UTC day), three codes per address in 15 minutes, five tries
+per code, and `RATE_LIMIT_REGISTRATION_MAX` requests per client address and hour (default 10). A
+hidden form field catches simple bots. Unconfirmed requests are deleted a day after they run out.
+
 ## Development
 
 See [DEV.md](DEV.md). Contributions start as an issue, see [CONTRIBUTING.md](CONTRIBUTING.md).

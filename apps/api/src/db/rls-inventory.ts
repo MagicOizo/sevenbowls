@@ -29,6 +29,8 @@ export const INSTANCE_TABLES: Readonly<Record<string, string>> = {
     'invitation links (hashed) of pending users; redeemed before any family is set, the family comes from the user',
   login_codes:
     'sign-in codes (hashed) by mail, checked before any family is set; the family comes from the user',
+  registrations:
+    'self-registrations awaiting their code; the family does not exist until the code is confirmed',
   system_settings: 'the configuration of the whole instance (mail, later sign-in), no family data',
 };
 

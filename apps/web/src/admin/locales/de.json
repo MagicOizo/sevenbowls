@@ -66,10 +66,26 @@
           "test": "Testmail",
           "invitation": "Einladung",
           "admin_invitation": "Admin-Einladung",
-          "login_code": "Anmelde-Code"
+          "login_code": "Anmelde-Code",
+          "registration_code": "Registrierungs-Code",
+          "registration_notice": "Hinweis auf neue Familie"
         },
         "serverAnswer": "Antwort des Servers",
         "lastSendSummary": "{purpose} am {at}"
+      },
+      "registration": {
+        "title": "Selbstregistrierung",
+        "intro": "Wer die Instanz findet, kann selbst eine Familie anlegen und wird ihr erster Familien-Admin – nach Bestätigung der Adresse per Code. Bei jeder neuen Familie bekommen alle Server-Admins eine Mail.",
+        "enabled": "Selbstregistrierung erlauben",
+        "offered": "Die Willkommensseite bietet die Registrierung gerade an.",
+        "notOffered": "Die Registrierung wird gerade nicht angeboten.",
+        "dailyLimit": "Neue Familien pro Tag",
+        "dailyLimitHint": "Höchstens so viele Familien dürfen sich an einem Tag (UTC) selbst registrieren.",
+        "limitInvalid": "Eine ganze Zahl zwischen 1 und {max}.",
+        "problem": {
+          "mail": "Der Mail-Versand ist nicht eingerichtet – der Bestätigungscode kommt per Mail.",
+          "privacy": "Es fehlt die Datenschutzerklärung; das Formular verweist vor dem Absenden auf sie."
+        }
       },
       "errors": {
         "setting_invalid": "Dieser Wert passt nicht: {expected}.",
@@ -241,7 +257,8 @@
         "invitation_not_pending": "Diese Einladung ist schon angenommen oder zurückgezogen.",
         "not_found": "Diese Familie gibt es nicht (mehr).",
         "bad_request": "Die Eingaben passen nicht."
-      }
+      },
+      "selfRegistered": "Selbst registriert"
     },
     "setup": {
       "title": "Passkey einrichten",

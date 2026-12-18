@@ -69,6 +69,9 @@ export const AUDIT_EVENTS = [
   'FAMILY_MEMBER_REMOVED',
   'FAMILY_SETTINGS_CHANGED',
   'FAMILY_PROFILE_CHANGED',
+  'REGISTRATION_REQUESTED',
+  'REGISTRATION_FAILED',
+  'FAMILY_REGISTERED',
   'SETTINGS_SECRET_UNREADABLE',
   'MAIL_SENT',
   'MAIL_SEND_FAILED',
@@ -506,7 +509,7 @@ export function auditLoginCodeRequested(fields: {
 }
 
 /** How a family member signed in. */
-export type FamilySignInMethod = 'code' | 'link' | 'passkey' | 'invitation';
+export type FamilySignInMethod = 'code' | 'link' | 'passkey' | 'invitation' | 'registration';
 
 /** A family member signed in. `passkey` names the passkey for that method. */
 export function auditFamilySignedIn(fields: {
@@ -714,6 +717,71 @@ export function auditProfileChanged(fields: {
 }
 
 /** A stored secret does not decrypt: CONFIG_ENCRYPTION_KEY is not the one it was written with. */
+/**
+ * Why a registration request made no code: the honeypot was filled, the
+ * address asked too often, or the instance took its daily number of families.
+ */
+export type RegistrationRefusal = 'honeypot' | 'throttled' | 'closed';
+
+/**
+ * Someone asked to register a family (Slice 10). `registration` names the
+ * stored request when a code was made; otherwise `reason` says why not. No
+ * address and no family name: the request is not a family yet.
+ */
+export function auditRegistrationRequested(fields: {
+  registration: string | null;
+  reason: RegistrationRefusal | null;
+  ip: SourceIp;
+}): void {
+  logEvent(fields.reason === null ? 'info' : 'warn', 'REGISTRATION_REQUESTED', {
+    registration: fields.registration ?? 'none',
+    reason: fields.reason ?? 'none',
+    ip: fields.ip,
+  });
+}
+
+/** Why the confirmation of a registration failed. */
+export type RegistrationFailure =
+  | 'code_invalid'
+  | 'code_burnt'
+  | 'no_code'
+  | 'link_invalid'
+  | 'unavailable'
+  | 'closed'
+  | 'slug_taken';
+
+/** A registration could not be confirmed; the caller hears one answer per kind. */
+export function auditRegistrationFailed(fields: {
+  method: 'code' | 'link';
+  reason: RegistrationFailure;
+  registration: string | null;
+  ip: SourceIp;
+}): void {
+  logEvent('warn', 'REGISTRATION_FAILED', {
+    method: fields.method,
+    reason: fields.reason,
+    registration: fields.registration ?? 'unknown',
+    ip: fields.ip,
+  });
+}
+
+/** A family registered itself: it exists now, with `user` as its first family admin. */
+export function auditFamilyRegistered(fields: {
+  registration: string;
+  family: string;
+  user: string;
+  method: 'code' | 'link';
+  ip: SourceIp;
+}): void {
+  logEvent('warn', 'FAMILY_REGISTERED', {
+    registration: fields.registration,
+    family: fields.family,
+    user: fields.user,
+    method: fields.method,
+    ip: fields.ip,
+  });
+}
+
 export function auditSecretUnreadable(fields: { key: SettingKey }): void {
   logEvent('error', 'SETTINGS_SECRET_UNREADABLE', { key: fields.key });
 }

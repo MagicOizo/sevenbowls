@@ -17,6 +17,11 @@ Statistik-Dienste) werden nicht geladen; alles kommt von diesem Server.
 **Konto:** E-Mail-Adresse, Anzeigename, Rolle und Sprache der Mitglieder einer Familie – um die
 Anmeldung und die Zusammenarbeit in der Familie zu ermöglichen (Art. 6 Abs. 1 lit. b DSGVO).
 
+**Registrierung:** Wer eine Familie selbst anlegt, gibt Familienname, Kennung, eigenen Namen und
+E-Mail-Adresse an. Bis die Adresse per Code bestätigt ist, liegen diese Angaben in einer eigenen
+Tabelle; nicht bestätigte Anfragen werden nach einem Tag gelöscht. Die Betreiber der Instanz
+erfahren per Mail Name und Kennung jeder neuen Familie (Art. 6 Abs. 1 lit. b DSGVO).
+
 **Inhalte der Familie:** Gerichte, Wochenpläne und Einkaufslisten, die ihr selbst eingebt. Sie sind
 nur für die Mitglieder eurer Familie sichtbar; die Datenbank trennt die Familien voneinander, und
 die Server-Verwaltung der App zeigt keine Inhalte einer Familie.
@@ -28,7 +33,7 @@ Mail werden nur als Hash gespeichert und verfallen nach wenigen Minuten.
 Cookie für die angemeldete Sitzung, die gewählte Sprache und – wenn du die App installierst – die
 Dateien der App für den Betrieb ohne Netz. Es gibt kein Tracking, keine Analyse und keine Werbung.
 
-**E-Mails:** Einladungen und Anmelde-Codes werden über den Mailserver von [Anbieter] verschickt.
+**E-Mails:** Einladungen, Anmelde- und Bestätigungscodes werden über den Mailserver von [Anbieter] verschickt.
 
 **Server-Protokolle:** Beim Aufruf werden IP-Adresse, Zeitpunkt und aufgerufene Adresse
 protokolliert, um Missbrauch zu erkennen und abzuwehren (Art. 6 Abs. 1 lit. f DSGVO). Die

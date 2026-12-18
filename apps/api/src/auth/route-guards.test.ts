@@ -63,6 +63,14 @@ const FAMILY_ANONYMOUS: Record<string, string> = {
     'starts a sign-in: a challenge, no account named (discoverable passkeys)',
   'POST /api/v1/auth/passkey/verify':
     "the sign-in itself, authenticated by the passkey signature; only active members of the page's family pass",
+  'GET /api/v1/registration':
+    'the welcome page asks whether self-registration is offered (plan §2.5); one boolean, no settings',
+  'POST /api/v1/registration/request':
+    'asks to register a family: only when the admin allows it; throttled per address, per IP and per day',
+  'POST /api/v1/registration/verify':
+    'confirms a registration by its code; five tries per code; this is what creates family and account',
+  'POST /api/v1/registration/link':
+    'confirms a registration by the link of the same mail; authenticated by its one-time token',
 };
 
 const routes = discoverApiRoutes({

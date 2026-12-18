@@ -121,8 +121,10 @@ Vorgang um), Datumsfelder als `DATE`, Zeitstempel als `timestamptz`.
   des Link-Tokens, 10 Minuten, Versuchszähler), `refresh_tokens`, `invitations`
   (seit Slice 6: Token-Hash, Ablauf, angenommen/widerrufen, zu einem `pending`-Nutzer, der Familie
   und Rolle trägt), `oidc_identities`
-- `system_settings` — SMTP, zentrale Anmeldemethode, Selbstregistrierung an/aus, Standard-Familie
-  (`families.defaultId`, Slice 6)
+- `system_settings` — SMTP, zentrale Anmeldemethode, Selbstregistrierung an/aus und Tagesgrenze
+  (Slice 10), Standard-Familie (`families.defaultId`, Slice 6)
+- `registrations` (seit Slice 10) — unbestätigte Selbstregistrierungen: Familienname, Kennung, Name,
+  Adresse, Sprache, Code- und Link-Hash wie `login_codes`; `families.origin` (`admin`/`self`)
 
 **Familientabellen** (jede mit `family_id`, alle unter RLS):
 
@@ -695,6 +697,21 @@ im Dev-Stack und im Produktions-Image gegen eine frische Datenbank, Veröffentli
   Rand. Der Kontrast der Initialen je Palettenfarbe kommt in `contrast.test.ts`.
 - **Slice 10 — Selbstregistrierung:** abschaltbar, Bestätigung per Code, Rate-Limits; Verweis auf die
   Datenschutzerklärung (§2.5.2).
+  **Umgesetzt (0.2.0-slice.9, 2026-12-18).** Entscheidungen des Autors: Eine Anfrage liegt in einer
+  **eigenen Tabelle `registrations`** (Migration 009, instanzweit); Familie und erster Familien-Admin
+  entstehen erst beim Bestätigen, eine Kennung ist bis dahin nicht reserviert (wer zuerst bestätigt,
+  bekommt sie). **Nur mit Datenschutzerklärung:** angeboten wird die Registrierung nur, wenn sie
+  eingeschaltet ist, Mail funktioniert und eine Datenschutzerklärung (eine Sprache genügt)
+  existiert; die Einstellungsseite nennt, was fehlt. **Einstieg nur über die Willkommensseite**
+  (`/register`), die Anmeldeseiten der Familien bleiben die Tür genau einer Familie. **Zusätzlicher
+  Schutz:** Tagesgrenze (`registration.dailyLimit`, Vorgabe 20, je UTC-Tag, auch beim Bestätigen
+  geprüft, unter einer Advisory-Sperre), Honeypot-Feld (gleiche Antwort, nichts gespeichert), Mail an
+  alle aktiven Server-Admins je neuer Familie, Markierung `families.origin = 'self'` im
+  Admin-Bereich. Weitere Festlegungen: Code und Link wie bei der Anmeldung (6 Ziffern, 10 Minuten, 5
+  Versuche, 3 Anfragen je Adresse in 15 Minuten, eine neue Anfrage verbrennt die offene); eigenes
+  Rate-Limit je Client-Adresse für die POSTs (`RATE_LIMIT_REGISTRATION_MAX`, 10 je Stunde). Nach der
+  Bestätigung ist die Person angemeldet (Anmeldeart `registration`) und bekommt einmal das
+  Passkey-Angebot. Unbestätigte Anfragen werden einen Tag nach Ablauf gelöscht.
 
 ## Paket Gerichte (→ 0.3.0)
 
