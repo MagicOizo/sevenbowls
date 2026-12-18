@@ -1,5 +1,6 @@
 import { ROLES } from '@sevenbowls/shared';
 
+import { seedFamilyCatalog } from '../catalog/defaults.js';
 import { loadDatabaseConfig } from '../config/env.js';
 import { runMigrations } from '../db/migrate.js';
 import { createPool, ownerCredentials, waitForDatabase, type Pool } from '../db/pool.js';
@@ -111,6 +112,10 @@ export async function seed(
         `INSERT INTO families (id, slug, name) VALUES ($1, $2, $3) ON CONFLICT (id) DO NOTHING`,
         [family.id, family.slug, family.name],
       );
+      const catalog = await client.query('SELECT 1 FROM categories WHERE family_id = $1', [
+        family.id,
+      ]);
+      if (catalog.rowCount === 0) await seedFamilyCatalog(client, family.id);
     }
     for (const user of SEED_USERS) {
       await client.query(

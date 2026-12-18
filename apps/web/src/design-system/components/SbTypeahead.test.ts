@@ -40,6 +40,22 @@ describe('SbTypeahead', () => {
     wrapper.unmount();
   });
 
+  test('puts the label itself first, then labels that start with the text', async () => {
+    const units: TypeaheadOption[] = [
+      { value: 'kg', label: 'kg' },
+      { value: 'ring', label: 'Ring' },
+      { value: 'g', label: 'g' },
+      { value: 'glas', label: 'Glas' },
+    ];
+    const wrapper = mountTypeahead({ options: units });
+    const input = wrapper.get('input');
+    await input.trigger('focus');
+    await input.setValue('g');
+    const labels = wrapper.findAll('[role="option"]').map((o) => o.text());
+    expect(labels).toEqual(['g', 'Glas', 'kg', 'Ring']);
+    wrapper.unmount();
+  });
+
   test('chooses with the arrow keys and Enter', async () => {
     const wrapper = mountTypeahead();
     const input = wrapper.get('input');

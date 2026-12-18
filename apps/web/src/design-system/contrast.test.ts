@@ -4,10 +4,10 @@
 /// <reference types="node" />
 import { readFileSync } from 'node:fs';
 
-import { DEFAULT_FAMILY_THEME, FAMILY_THEMES } from '@sevenbowls/shared';
+import { CATEGORY_COLORS, DEFAULT_FAMILY_THEME, FAMILY_THEMES } from '@sevenbowls/shared';
 import { describe, expect, test } from 'vitest';
 
-import { CONTRAST_PAIRS, contrastRatio, parseThemes } from './contrast';
+import { CONTRAST_PAIRS, contrastRatio, parseCategoryColors, parseThemes } from './contrast';
 
 // Read from disk: Vitest hands CSS modules over empty, `?raw` included.
 const tokensCss = readFileSync(new URL('./tokens.css', import.meta.url), 'utf8');
@@ -47,6 +47,25 @@ describe('tokens.css', () => {
             expect(ratio).toBeGreaterThanOrEqual(pair.minimum);
           });
         }
+      });
+    }
+  }
+});
+
+describe('category colours (Slice 11)', () => {
+  const colors = parseCategoryColors(tokensCss);
+
+  for (const mode of ['light', 'dark'] as const) {
+    test(`${mode}: exactly the colours @sevenbowls/shared names`, () => {
+      expect(Object.keys(colors[mode]).sort()).toEqual([...CATEGORY_COLORS].sort());
+    });
+
+    // The icon on its tile is the category's mark; held to the text level,
+    // so a name could stand on the tile as well.
+    for (const color of CATEGORY_COLORS) {
+      test(`${mode}: the ${color} icon on its tile reaches 4.5:1`, () => {
+        const { bg, fg } = colors[mode][color]!;
+        expect(contrastRatio(fg, bg)).toBeGreaterThanOrEqual(4.5);
       });
     }
   }

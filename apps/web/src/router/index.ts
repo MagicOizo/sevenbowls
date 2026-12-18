@@ -18,6 +18,9 @@ import { i18n } from '../lib/i18n';
 import { lastFamily } from '../lib/last-family';
 import { ensureSession, session, sessionLost } from '../lib/session';
 import AreaView from '../views/AreaView.vue';
+import CategoriesView from '../views/dishes/CategoriesView.vue';
+import DishesLayout from '../views/dishes/DishesLayout.vue';
+import IngredientsView from '../views/dishes/IngredientsView.vue';
 import FamilyInviteView from '../views/FamilyInviteView.vue';
 import FamilyLoginView from '../views/FamilyLoginView.vue';
 import FamilyView from '../views/FamilyView.vue';
@@ -35,6 +38,7 @@ import {
   START_PATH,
   WELCOME_PATH,
   type Area,
+  type DishesTab,
   type FamilyPage,
 } from './paths';
 
@@ -42,6 +46,8 @@ declare module 'vue-router' {
   interface RouteMeta {
     /** The area a page belongs to; names it in the window title. */
     area?: Area;
+    /** A part of the dishes area other than the dishes; names it in the window title. */
+    dishesTab?: Exclude<DishesTab, 'dishes'>;
     /** A legal page; names it in the window title. */
     legal?: LegalPage;
     /** A family's page before sign-in; names it in the window title. */
@@ -69,11 +75,43 @@ const devRoutes: RouteRecordRaw[] = import.meta.env.DEV
   : [];
 
 /**
+ * The dishes area (Slice 11): tabs over the dishes — still the empty page
+ * until Slice 12 —, the ingredient catalogue and the categories.
+ */
+const dishesRoute: RouteRecordRaw = {
+  path: areaPath('dishes').slice(1),
+  component: DishesLayout,
+  meta: { area: 'dishes', requiresSession: true },
+  children: [
+    {
+      path: '',
+      name: 'dishes',
+      component: AreaView,
+      props: { area: 'dishes' },
+      meta: { area: 'dishes', requiresSession: true },
+    },
+    {
+      path: 'ingredients',
+      name: 'ingredients',
+      component: IngredientsView,
+      meta: { area: 'dishes', dishesTab: 'ingredients', requiresSession: true },
+    },
+    {
+      path: 'categories',
+      name: 'categories',
+      component: CategoriesView,
+      meta: { area: 'dishes', dishesTab: 'categories', requiresSession: true },
+    },
+  ],
+};
+
+/**
  * Until each area's package arrives, its page is the empty AreaView. The
  * family's page came with Slice 9.
  */
-const areaRoutes: RouteRecordRaw[] = AREAS.map((area) =>
-  area === 'family'
+const areaRoutes: RouteRecordRaw[] = AREAS.map((area): RouteRecordRaw => {
+  if (area === 'dishes') return dishesRoute;
+  return area === 'family'
     ? {
         path: areaPath(area).slice(1),
         name: area,
@@ -86,8 +124,8 @@ const areaRoutes: RouteRecordRaw[] = AREAS.map((area) =>
         component: AreaView,
         props: { area },
         meta: { area, requiresSession: true },
-      },
-);
+      };
+});
 
 /**
  * Where a visitor without a session signs in (decided 2026-12-18): at the
@@ -230,6 +268,7 @@ followSessionEnd(router);
 /** The window title names the page, so tabs, history and screen readers can tell them apart. */
 export function pageTitle(meta: {
   area?: Area;
+  dishesTab?: Exclude<DishesTab, 'dishes'>;
   legal?: LegalPage;
   familyPage?: FamilyPage;
   page?: 'profile' | 'welcome' | 'register';
@@ -253,6 +292,7 @@ export function pageTitle(meta: {
       page: meta.legal === 'imprint' ? t('legal.imprint') : t('legal.privacy'),
     });
   }
+  if (meta.dishesTab) return t('app.pageTitle', { page: t(`dishesTabs.${meta.dishesTab}`) });
   return meta.area ? t('app.pageTitle', { page: t(`nav.${meta.area}`) }) : 'Sevenbowls';
 }
 

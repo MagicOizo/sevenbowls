@@ -17,6 +17,20 @@ export function areaPath(area: Area): string {
   return `/${area}`;
 }
 
+/**
+ * The parts of the dishes area (Slice 11), as tabs: the dishes at
+ * `/dishes`, the catalogue below it. The service worker's allowlist covers
+ * them with the area's prefix.
+ */
+export const DISHES_TABS = ['dishes', 'ingredients', 'categories'] as const;
+
+export type DishesTab = (typeof DISHES_TABS)[number];
+
+/** Where a part of the dishes area lives, e.g. `/dishes/ingredients`. */
+export function dishesTabPath(tab: DishesTab): string {
+  return tab === 'dishes' ? areaPath('dishes') : `${areaPath('dishes')}/${tab}`;
+}
+
 /** The first page after `/` — the week plan is the start (§2.9). */
 export const START_PATH = areaPath('plan');
 

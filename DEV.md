@@ -87,6 +87,13 @@ the family for one transaction. Without it a query sees no rows and cannot write
 test (`db/rls-inventory.integration.test.ts`) fails for a family table without enforced RLS, and for
 any table without `family_id` that `INSTANCE_TABLES` does not explain.
 
+The first family tables are the catalogue (Slice 11, `catalog/`): `categories` and `ingredients`.
+A new family gets its default categories inside the transaction that creates it
+(`seedFamilyCatalog` in `catalog/defaults.ts`, called by `insertFamily`); it sets the family for
+those rows only, because nobody of the family is signed in yet. Test families get them the same way
+(`test/harness.ts`). An ingredient points at its category through `(family_id, category_id)`, so
+the database refuses a category of another family whatever the policies say.
+
 **Keys** are the public, prefixed NanoIDs (`lib/ids.ts`) and nothing else: `id text PRIMARY KEY`,
 foreign keys point at it. Every table has `created_at`; lists page by `(sort column, id)`.
 

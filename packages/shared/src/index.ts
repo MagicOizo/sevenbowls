@@ -8,6 +8,7 @@
 export const PRODUCT_NAME = 'Sevenbowls';
 
 export * from './admins.js';
+export * from './catalog.js';
 export * from './errors.js';
 export * from './families.js';
 export * from './locales.js';

@@ -10,8 +10,9 @@ import { NAV_ITEMS, visibleNavItems } from './navigation';
  * The main navigation: a bar at the bottom on a phone, a column in the
  * sidebar on a wide screen (AppLayout decides). The bar shows short labels
  * (`navShort.*`: five entries share 320px), the sidebar the full ones; the
- * hidden one is `display: none`, so a screen reader reads only one. RouterLink sets
- * `aria-current="page"` on the active entry; the style shows it by more than
+ * hidden one is `display: none`, so a screen reader reads only one. The active
+ * entry carries `aria-current` (`page` on the area's own page, `true` below
+ * it); the style shows it by more than
  * colour (weight and a marker), WCAG 1.4.1.
  */
 const { t } = useI18n();
@@ -23,10 +24,20 @@ const items = computed(() => visibleNavItems(NAV_ITEMS, permissions.value));
   <nav class="sb-nav" :aria-label="t('app.mainNavigation')">
     <ul>
       <li v-for="item in items" :key="item.area">
-        <RouterLink :to="item.path" class="sb-nav__link" :data-testid="`nav-${item.area}`">
-          <FontAwesomeIcon :icon="item.icon" class="sb-nav__icon" aria-hidden="true" />
-          <span class="sb-nav__label sb-nav__label--short">{{ t(`navShort.${item.area}`) }}</span>
-          <span class="sb-nav__label sb-nav__label--full">{{ t(`nav.${item.area}`) }}</span>
+        <!-- Custom, so a page below an area (/dishes/ingredients) marks its
+             area too: `true` there, `page` on the area's own page. -->
+        <RouterLink v-slot="{ href, navigate, isActive, isExactActive }" :to="item.path" custom>
+          <a
+            :href="href"
+            class="sb-nav__link"
+            :data-testid="`nav-${item.area}`"
+            :aria-current="isExactActive ? 'page' : isActive ? 'true' : undefined"
+            @click="navigate"
+          >
+            <FontAwesomeIcon :icon="item.icon" class="sb-nav__icon" aria-hidden="true" />
+            <span class="sb-nav__label sb-nav__label--short">{{ t(`navShort.${item.area}`) }}</span>
+            <span class="sb-nav__label sb-nav__label--full">{{ t(`nav.${item.area}`) }}</span>
+          </a>
         </RouterLink>
       </li>
     </ul>
@@ -81,14 +92,14 @@ li {
   color: var(--sb-color-text);
 }
 
-.sb-nav__link[aria-current='page'] {
+.sb-nav__link[aria-current] {
   font-weight: 700;
   color: var(--sb-color-primary-text);
   background-color: var(--sb-color-primary-soft);
 }
 
 /* The marker: a bar above the entry on a phone, to its left in the sidebar. */
-.sb-nav__link[aria-current='page']::before {
+.sb-nav__link[aria-current]::before {
   position: absolute;
   top: 0;
   left: 25%;
@@ -130,7 +141,7 @@ li {
     display: inline;
   }
 
-  .sb-nav__link[aria-current='page']::before {
+  .sb-nav__link[aria-current]::before {
     top: 20%;
     left: 0;
     width: 0.2rem;

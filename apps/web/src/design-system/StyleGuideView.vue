@@ -1,10 +1,17 @@
 <script setup lang="ts">
-import { DEFAULT_FAMILY_THEME, FAMILY_THEMES, type FamilyTheme } from '@sevenbowls/shared';
+import {
+  CATEGORY_COLORS,
+  DEFAULT_CATEGORIES,
+  DEFAULT_FAMILY_THEME,
+  FAMILY_THEMES,
+  type FamilyTheme,
+} from '@sevenbowls/shared';
 import { faCalendarPlus, faLeaf, faRepeat, faSnowflake } from '@fortawesome/free-solid-svg-icons';
 import { onUnmounted, ref } from 'vue';
 
 import SbBadge from './components/SbBadge.vue';
 import SbButton from './components/SbButton.vue';
+import SbCategoryChip from './components/SbCategoryChip.vue';
 import SbCheckItem from './components/SbCheckItem.vue';
 import SbDialog from './components/SbDialog.vue';
 import SbDishCard from './components/SbDishCard.vue';
@@ -155,6 +162,32 @@ const sampleImage = `data:image/svg+xml,${encodeURIComponent(
         <SbBadge tone="primary" :icon="faSnowflake">Winter</SbBadge>
         <SbBadge tone="secondary" :icon="faLeaf">vegetarisch</SbBadge>
         <SbBadge>selten</SbBadge>
+      </div>
+    </section>
+
+    <section aria-labelledby="sg-categories">
+      <h2 id="sg-categories">Warengruppen</h2>
+      <p>
+        Symbol auf einer Kachel in der Farbe der Gruppe, der Name daneben. Die Farben sind in jedem
+        Theme gleich; nur Hell und Dunkel unterscheiden sich.
+      </p>
+      <div class="row">
+        <SbCategoryChip
+          v-for="category in DEFAULT_CATEGORIES"
+          :key="category.key"
+          :color="category.color"
+          :icon="category.icon"
+          :label="category.key"
+        />
+      </div>
+      <div class="row">
+        <SbCategoryChip
+          v-for="color in CATEGORY_COLORS"
+          :key="color"
+          :color="color"
+          icon="carrot"
+          size="l"
+        />
       </div>
     </section>
 

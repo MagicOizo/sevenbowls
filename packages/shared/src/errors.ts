@@ -84,6 +84,14 @@ export const ERROR_CODES = {
    * by too many tries — always this one answer.
    */
   REGISTRATION_CODE_INVALID: 'registration_code_invalid',
+  /** The family has an active ingredient of this name (case ignored). */
+  INGREDIENT_NAME_TAKEN: 'ingredient_name_taken',
+  /** The family has a category of this name (case ignored). */
+  CATEGORY_NAME_TAKEN: 'category_name_taken',
+  /** "Other" cannot be renamed or deleted; and only a default category has its own name to go back to. */
+  CATEGORY_PROTECTED: 'category_protected',
+  /** A new order must name every category of the family exactly once. */
+  CATEGORY_ORDER_MISMATCH: 'category_order_mismatch',
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];

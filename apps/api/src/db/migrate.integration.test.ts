@@ -7,7 +7,9 @@ import { createMigrator } from './umzug.js';
 
 const EXPECTED_TABLES = [
   'admin_setup_tokens',
+  'categories',
   'families',
+  'ingredients',
   'invitations',
   'login_codes',
   'passkeys',

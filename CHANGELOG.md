@@ -6,6 +6,28 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.3.0-slice.2 — 2026-12-18
+
+The ingredient catalogue and its categories — what dishes will be made of.
+
+- **Dishes** now has three tabs: the dishes (still empty until the next preview), **ingredients**
+  and **categories**.
+- **Categories** order the shopping list the way you walk through your shop. Every family starts
+  with thirteen (fruit & vegetables, bread, dairy & eggs, meat & fish, frozen, pasta & rice, tins &
+  jars, baking, spices & oil, drinks, household, toiletries, other), shown in each member's
+  language until someone renames one. Each has a colour and an icon; move them up and down with
+  buttons (keyboard included), rename, recolour, add your own, delete. **Other** is always there:
+  it keeps its name and takes the ingredients of a deleted category.
+- **Ingredients:** a name, a category and an optional default unit (g, kg, ml, l, tsp, tbsp,
+  piece, pinch, bunch, clove, slice, can, jar, pack, cup), listed by category with a search. A
+  deleted ingredient can no longer be chosen; dishes that have it will keep it, and its name is
+  free again.
+- Members and family admins change the catalogue; children look only. Each family's catalogue is
+  its own, kept apart by the database itself (row-level security).
+
+**Upgrading from 0.3.0-slice.1:** migration 011 runs on start and gives every existing family the
+default categories.
+
 ## 0.3.0-slice.1 — 2026-12-18
 
 The first preview of 0.3.0 (dishes): every family has a language of its own.

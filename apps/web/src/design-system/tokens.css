@@ -55,6 +55,35 @@
   --sb-color-error-fg: #a1261b;
   --sb-color-error-bg: #fbe0dc;
 
+  /* Category colours (Slice 11, CATEGORY_COLORS in @sevenbowls/shared): the
+     same in every theme — a family's categories must not change colour with
+     its theme. A tile in -bg carries the category's icon in -fg; the name
+     beside it is ordinary text, so the colour is never the only sign. */
+  --sb-category-green-bg: #d4edd8;
+  --sb-category-green-fg: #276832;
+  --sb-category-lime-bg: #e5eed3;
+  --sb-category-lime-fg: #536b24;
+  --sb-category-amber-bg: #f5e9cc;
+  --sb-category-amber-fg: #7d5d12;
+  --sb-category-orange-bg: #f5ddcc;
+  --sb-category-orange-fg: #7d3e12;
+  --sb-category-red-bg: #f1d3d0;
+  --sb-category-red-fg: #72241d;
+  --sb-category-pink-bg: #f0d1de;
+  --sb-category-pink-fg: #6f2041;
+  --sb-category-purple-bg: #e4d5eb;
+  --sb-category-purple-fg: #512b64;
+  --sb-category-indigo-bg: #d4d6ed;
+  --sb-category-indigo-fg: #272d68;
+  --sb-category-blue-bg: #d0e3f1;
+  --sb-category-blue-fg: #1d4f72;
+  --sb-category-teal-bg: #d3eeec;
+  --sb-category-teal-fg: #246b65;
+  --sb-category-brown-bg: #eadfd7;
+  --sb-category-brown-fg: #60432e;
+  --sb-category-gray-bg: #e3e0de;
+  --sb-category-gray-fg: #4d4742;
+
   /* Geometry of the focus ring (see global.css). The ring is painted outside
      the element's border box, so a scroll container clips it off a child
      flush with its edge; such a container reserves --sb-focus-ring-space. */
@@ -141,6 +170,31 @@
 
     --sb-color-error-fg: #ffb4a8;
     --sb-color-error-bg: #4a1f1a;
+
+    --sb-category-green-bg: #2b4530;
+    --sb-category-green-fg: #b0deb8;
+    --sb-category-lime-bg: #3d462a;
+    --sb-category-lime-fg: #cfe0ae;
+    --sb-category-amber-bg: #4d4123;
+    --sb-category-amber-fg: #edd6a1;
+    --sb-category-orange-bg: #4d3523;
+    --sb-category-orange-fg: #edc1a1;
+    --sb-category-red-bg: #492a27;
+    --sb-category-red-fg: #e5aea9;
+    --sb-category-pink-bg: #482936;
+    --sb-category-pink-fg: #e3abc2;
+    --sb-category-purple-bg: #3c2d43;
+    --sb-category-purple-fg: #ceb3db;
+    --sb-category-indigo-bg: #2b2e45;
+    --sb-category-indigo-fg: #b0b4de;
+    --sb-category-blue-bg: #273b49;
+    --sb-category-blue-fg: #a9cce5;
+    --sb-category-teal-bg: #2a4644;
+    --sb-category-teal-fg: #aee0dc;
+    --sb-category-brown-bg: #42362e;
+    --sb-category-brown-fg: #d9c4b5;
+    --sb-category-gray-bg: #3a3836;
+    --sb-category-gray-fg: #cbc7c3;
 
     --sb-shadow-card: 0 1px 2px rgb(0 0 0 / 40%);
     --sb-shadow-raised: 0 1rem 2.5rem rgb(0 0 0 / 55%);

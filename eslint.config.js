@@ -106,6 +106,11 @@ export default tseslint.config(
             '/^familySettings\\.themes\\./',
             // How a device signed in (Slice 9a).
             '/^sessions\\.methods\\./',
+            // The catalogue (Slice 11): a default category, colour, icon or
+            // unit by its shared key (lib/catalog.ts), a tab of the dishes area.
+            '/^categories\\.(default|colors|icons)\\./',
+            '/^units\\./',
+            '/^dishesTabs\\.(dishes|ingredients|categories)$/',
           ],
         },
       ],

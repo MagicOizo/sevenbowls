@@ -21,6 +21,10 @@ export const ENTITY_PREFIX = {
   loginCode: 'c',
   session: 'n',
   registration: 'g',
+  /** A category of the catalogue ("Warengruppe"). */
+  category: 'w',
+  /** An ingredient ("Zutat"). */
+  ingredient: 'z',
 } as const;
 
 export type EntityName = keyof typeof ENTITY_PREFIX;

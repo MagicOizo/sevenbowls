@@ -5,6 +5,7 @@ import {
   type AdminFamilyDetail,
   type AdminFamilyPage,
   type CreatedFamilyAnswer,
+  DEFAULT_CATEGORIES,
   ERROR_CODES,
   type InvitationAnswer,
 } from '@sevenbowls/shared';
@@ -215,6 +216,15 @@ describe('families', () => {
       [created.invitation.userId],
     );
     assert.deepEqual(user.rows[0], { status: 'pending', locale: 'de', role_id: 'family_admin' });
+    // The family starts with its default categories (Slice 11).
+    const categories = await owner!.query<{ key: string }>(
+      'SELECT key FROM categories WHERE family_id = $1 ORDER BY position',
+      [created.family.id],
+    );
+    assert.deepEqual(
+      categories.rows.map((row) => row.key),
+      DEFAULT_CATEGORIES.map((entry) => entry.key),
+    );
 
     // IDs in the log, never the address or the token (audit rule 1 and 2).
     assert.match(log, /event=ADMIN_FAMILY_CREATED/);

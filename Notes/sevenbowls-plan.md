@@ -42,7 +42,8 @@ Arbeitsweise, Struktur und Versionierung ist das Parallelprojekt eunomia
 | Bevorzugter Zeitraum | **Monate, Wochentage und Mahlzeit** (alle drei, jeweils optional) |
 | Bewertung | **eine je Familie** (plus Kindertauglichkeit) |
 | Import von Rezeptseiten | **nur Bild und Titel** |
-| Einkaufsliste | **Live-Abgleich, offline im Laden, nach Abteilungen sortiert, freie Einträge** |
+| Einkaufsliste | **Live-Abgleich, offline im Laden, nach Warengruppen sortiert, freie Einträge** |
+| Warengruppen | statt „Abteilungen“ (Supermarkt-Sicht) **Warengruppen** der Artikel (2026-12-18): Vorgaben als Schlüssel, übersetzt in der UI; Farbe und Icon; „Sonstiges“ immer da |
 | Kühlschrank-Vorschlag | Zutaten **ad hoc eingeben**, kein gepflegter Vorrat |
 | Sprachen | **Deutsch und Englisch ab Start**, Deutsch ist Quelle und Schema; jede Familie hat eine **Familiensprache** (2026-12-18, Slice 11a) |
 | Dateien | **Docker-Volume**, Speicher hinter einer Schnittstelle, S3 später möglich |
@@ -128,8 +129,16 @@ Vorgang um), Datumsfelder als `DATE`, Zeitstempel als `timestamptz`.
 
 **Familientabellen** (jede mit `family_id`, alle unter RLS):
 
-- `departments` — Abteilungen im Laden, je Familie sortierbar (Vorgabe-Satz beim Anlegen)
-- `ingredients` — Zutaten-Katalog: Name, Abteilung, Standardeinheit
+- `categories` (seit Slice 11) — Warengruppen, je Familie sortierbar: Vorgabe-Schlüssel **oder**
+  eigener Name (eine umbenannte Vorgabe behält ihren Schlüssel, der Name geht vor), Farbe und Icon
+  aus festen Listen (`CATEGORY_COLORS`, `CATEGORY_ICONS`), Position. Vorgabe-Satz beim Anlegen der
+  Familie (Obst & Gemüse, Brot & Backwaren, Milchprodukte & Eier, Fleisch & Fisch, Tiefkühl,
+  Nudeln/Reis/Getreide, Konserven & Gläser, Backzutaten, Gewürze/Öl/Essig, Getränke, Haushalt,
+  Hygiene, Sonstiges). **„Sonstiges“** (`other`) gibt es immer: nicht umbenenn- oder löschbar,
+  aber verschiebbar; wird eine Warengruppe gelöscht (hart), wandern ihre Zutaten dorthin.
+- `ingredients` (seit Slice 11) — Zutaten-Katalog: Name (je Familie eindeutig unter den aktiven),
+  Warengruppe (Pflicht), Standardeinheit (optional), **weich gelöscht** (`status`, `deleted_at`):
+  danach nicht mehr auswählbar, in Gerichten weiter angezeigt, der Name ist wieder frei
 - `dishes` — Name, Beschreibung, Rezept-Link oder Rezept-Datei, Bild, Bewertung (1–5),
   Kindertauglichkeit (1–3), Frequenz (`often`, `normal`, `rare`, `special`), bevorzugte Monate,
   Wochentage und Mahlzeiten (jeweils leer = egal), Portionen
@@ -137,13 +146,14 @@ Vorgang um), Datumsfelder als `DATE`, Zeitstempel als `timestamptz`.
 - `meal_slots` — Mahlzeiten der Familie (Name, Reihenfolge, an welchen Wochentagen geplant)
 - `plan_entries` — Datum, Mahlzeit, Gericht **oder** Freitext („Reste", „Essen gehen"), Herkunft
   (von Hand / Vorschlag); die vergangenen Einträge sind zugleich die Koch-Historie
-- `shopping_lists`, `shopping_items` — Zutat oder Freitext, Menge, Einheit, Abteilung, Herkunft
+- `shopping_lists`, `shopping_items` — Zutat oder Freitext, Menge, Einheit, Warengruppe, Herkunft
   (Plan / Ad-hoc / frei), `checkedAt`, `checkedBy`, Änderungszähler für den Offline-Abgleich
 - `files` — Metadaten zu Bildern und PDFs; der Inhalt liegt im Datei-Speicher (2.6)
 
-Einheiten sind eine feste Liste in `@sevenbowls/shared` mit Umrechnung innerhalb einer Dimension
-(g/kg, ml/l, TL/EL); die Einkaufsliste summiert nur, was sich umrechnen lässt, und zeigt den Rest
-als getrennte Zeilen.
+Einheiten sind eine feste Liste in `@sevenbowls/shared` (`UNITS`) mit Umrechnung innerhalb einer
+Dimension (g/kg, ml/l, TL/EL — Löffel werden nie in ml umgerechnet; dazu ohne Umrechnung Stück,
+Prise, Bund, Zehe, Scheibe, Dose, Glas, Packung, Becher); die Einkaufsliste summiert nur, was sich
+umrechnen lässt, und zeigt den Rest als getrennte Zeilen.
 
 ## 2.4 Mandanten und Rechte
 
@@ -182,7 +192,7 @@ dasselbe in die Tabellen, ein Test hält beide zusammen:
 | `family.members`, `family.settings`, `family.trash` | – | – | x |
 
 Der Server-Admin hat nur `admin.families`, `admin.users`, `admin.settings`, **kein** Familienrecht.
-Zutaten und Abteilungen zählen zu `dishes.*`, Vorschläge zu `plan.write`. Rechte und Rollen haben
+Zutaten und Warengruppen zählen zu `dishes.*`, Vorschläge zu `plan.write`. Rechte und Rollen haben
 einen Scope (`instance`/`family`); zusammengesetzte Fremdschlüssel verhindern, dass eine Rolle ein
 Recht des anderen Scopes trägt und dass ein Nutzer ohne Familie etwas anderes als Server-Admin ist.
 `users` hat zwar `family_id`, steht aber mit Begründung in `INSTANCE_TABLES` (Anmeldung findet den
@@ -344,7 +354,7 @@ das Fehlende auf die Einkaufsliste setzen.
 
 - Erzeugt aus einem Plan-Zeitraum oder einem Ad-hoc-Vorschlag; gleiche Zutaten werden summiert,
   soweit die Einheiten es zulassen. Freie Einträge jederzeit. Mehrere offene Listen sind möglich.
-- Gruppiert nach Abteilung, in der Reihenfolge der Familie; abgehakte Einträge rutschen ans Ende.
+- Gruppiert nach Warengruppe, in der Reihenfolge der Familie; abgehakte Einträge rutschen ans Ende.
 - **Live:** Jede Änderung geht als Ereignis per SSE an alle offenen Geräte der Familie.
 - **Offline:** Die offene Liste liegt im Service Worker bzw. in IndexedDB. Abhaken und freie Einträge
   landen offline in einer Warteschlange und werden beim nächsten Netz abgeglichen. Konflikte pro
@@ -723,7 +733,13 @@ Veröffentlichung durch den Autor.
 
 - **Slice 11a — Sprache der Familie** (eingeschoben 2026-12-18): `families.locale`, siehe §2.9.
   **Umgesetzt (0.3.0-slice.1, 2026-12-18).**
-- **Slice 11 — Zutaten & Abteilungen:** Katalog mit Abteilungen, Einheiten aus `@sevenbowls/shared`.
+- **Slice 11 — Zutaten & Warengruppen** (bis 2026-12-18 „Abteilungen“): Katalog mit Warengruppen,
+  Einheiten aus `@sevenbowls/shared`. **Umgesetzt (0.3.0-slice.2, 2026-12-18).** Erste
+  Familientabellen unter RLS (`categories`, `ingredients`, Migration 011). Unter `/dishes` als
+  Reiter „Gerichte | Zutaten | Warengruppen“; Warengruppen per Hoch/Runter-Knöpfen sortiert (per
+  Tastatur bedienbar, Fokus bleibt am Knopf). Lesen `dishes.read`, ändern `dishes.write`, löschen
+  `dishes.delete`; Inhalte werden nicht auditiert. Farben der Warengruppen sind in jedem Theme
+  gleich (`--sb-category-*`, Kontrast in `CONTRAST.md`).
 - **Slice 12 — Gerichte:** Liste als Karten mit Suche und Filtern, Anzeige-/Bearbeiten-Maske,
   Zutatenliste, Bewertung, Kindertauglichkeit, Frequenz, Monate/Wochentage/Mahlzeiten.
 - **Slice 13 — Dateien:** Speicher-Schnittstelle, Bild- und PDF-Upload, Auslieferung. Datei-Volume
@@ -731,6 +747,8 @@ Veröffentlichung durch den Autor.
 - **Slice 14 — Import von Rezeptseiten:** Titel und Bild per Link, SSRF-Schutz — auch IPv6 (ULA
   `fc00::/7`, Link-Local `fe80::/10`, `::1`) und jede Weiterleitung erneut prüfen (§2.14 Punkt 9).
 - **Slice 15 — Papierkorb:** weich löschen, wiederherstellen, endgültig löschen (Familien-Admin).
+  Für gelöschte Zutaten (2026-12-18): je Zutat die Gerichte, die sie verwenden, mit Link zum
+  Gericht, um sie dort zu ersetzen; endgültig löschen nur ohne Verwendung.
 
 ## Paket Wochenplan (→ 0.4.0)
 
@@ -741,7 +759,7 @@ Veröffentlichung durch den Autor.
 ## Paket Einkaufsliste (→ 0.5.0)
 
 - **Slice 19 — Liste erzeugen:** aus Plan-Zeitraum, Summen nach Einheiten, freie Einträge,
-  Gruppierung nach Abteilung.
+  Gruppierung nach Warengruppe.
 - **Slice 20 — Live-Abgleich:** SSE-Kanal je Familie, Abhaken in Echtzeit.
 - **Slice 21 — Offline:** Service Worker, IndexedDB-Warteschlange, Abgleich und Konfliktregel.
 

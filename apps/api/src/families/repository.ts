@@ -17,6 +17,7 @@ import {
   isRole,
 } from '@sevenbowls/shared';
 
+import { seedFamilyCatalog } from '../catalog/defaults.js';
 import type { Queryable } from '../db/pool.js';
 import { ApiError, notFound } from '../lib/api-error.js';
 import { generateId } from '../lib/ids.js';
@@ -169,7 +170,10 @@ export async function getFamily(
   return toFamily(row);
 }
 
-/** Creates an active family; 409 when the slug is taken. */
+/**
+ * Creates an active family with its default categories (Slice 11); 409 when
+ * the slug is taken. Inside the caller's transaction.
+ */
 export async function insertFamily(
   db: Queryable,
   family: { name: string; slug: string; locale: Locale; origin?: FamilyOrigin },
@@ -184,6 +188,7 @@ export async function insertFamily(
     if (isUniqueViolation(error, SLUG_CONSTRAINT)) throw slugTaken(family.slug);
     throw error;
   }
+  await seedFamilyCatalog(db, id);
   return getFamily(db, id);
 }
 

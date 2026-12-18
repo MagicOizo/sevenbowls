@@ -4,10 +4,12 @@
  * anything that is not a test database — the suites wipe it.
  */
 
+import { seedFamilyCatalog } from '../catalog/defaults.js';
 import { loadDatabaseConfig, type DatabaseConfig } from '../config/env.js';
 import { provisionAppRole } from '../db/app-role.js';
 import { runMigrations } from '../db/migrate.js';
 import { createPool, ownerCredentials, waitForDatabase, type Pool } from '../db/pool.js';
+import { withTransaction } from '../db/transaction.js';
 
 /** An owner pool on the test database, plus the config it was opened with. */
 export interface TestDatabase {
@@ -68,7 +70,8 @@ export const FAMILY_B = { id: 'fBBBBBBBBBBB', slug: 'family-b', name: 'Family B'
 export const TEST_APP_PASSWORD = 'test-app-role-password';
 
 /**
- * A fresh database, migrated, with the two test families and a family table
+ * A fresh database, migrated, with the two test families (and their default
+ * categories) and a family table
  * `rls_probe` under row-level security — then the app role provisioned, so its
  * grants cover the probe too. Returns a pool signed in as the app role; the
  * caller ends it.
@@ -82,6 +85,8 @@ export async function migratedWithAppRole({ owner, config }: TestDatabase): Prom
       family.slug,
       family.name,
     ]);
+    // Like every family the app creates: with its default categories (Slice 11).
+    await withTransaction(owner, (client) => seedFamilyCatalog(client, family.id));
   }
   await owner.query(`
     CREATE TABLE rls_probe (

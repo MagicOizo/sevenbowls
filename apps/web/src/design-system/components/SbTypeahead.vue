@@ -90,13 +90,29 @@ function searchable(value: string): string {
 
 const normalizedQuery = computed(() => searchable(query.value));
 
+/**
+ * How well an option's label answers the query: the label itself first, then
+ * a label that starts with it, then the rest — so "g" takes "g" before "kg",
+ * and "Zwie" still "Zwiebeln" before "Frühlingszwiebeln" (Slice 11).
+ */
+function rank(option: TypeaheadOption, q: string): number {
+  const label = searchable(option.label);
+  if (label === q) return 0;
+  return label.startsWith(q) ? 1 : 2;
+}
+
 const filtered = computed(() => {
   const q = normalizedQuery.value;
   if (q === '') return props.options;
-  return props.options.filter(
+  const matching = props.options.filter(
     (o) =>
       searchable(o.label).includes(q) || (o.hint !== undefined && searchable(o.hint).includes(q)),
   );
+  // A stable sort: within one rank the options keep the order they came in.
+  return matching
+    .map((option, index) => ({ option, index, rank: rank(option, q) }))
+    .sort((a, b) => a.rank - b.rank || a.index - b.index)
+    .map((entry) => entry.option);
 });
 
 /** The create row: only for a text that does not already name an option. */

@@ -3,6 +3,7 @@ import { after, before, beforeEach, describe, test } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 import {
+  DEFAULT_CATEGORIES,
   ERROR_CODES,
   LOGIN_CODE_MAX_ATTEMPTS,
   LOGIN_CODE_MAX_REQUESTS,
@@ -212,6 +213,10 @@ describe('registration', () => {
       `SELECT origin, status FROM families WHERE slug = 'neu-haus'`,
     );
     assert.deepEqual(family.rows[0], { origin: 'self', status: 'active' });
+    const categories = await owner!.query(
+      `SELECT 1 FROM categories c JOIN families f ON f.id = c.family_id WHERE f.slug = 'neu-haus'`,
+    );
+    assert.equal(categories.rowCount, DEFAULT_CATEGORIES.length, 'with its default categories');
     const user = await owner!.query<{ status: string; locale: string }>(
       `SELECT status, locale FROM users WHERE email = 'nora@neu.example'`,
     );

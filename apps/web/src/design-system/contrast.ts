@@ -85,6 +85,37 @@ export function parseThemes(
   return themes;
 }
 
+/** A category colour (Slice 11): the tile and the icon on it. */
+export interface CategoryColorTokens {
+  bg: string;
+  fg: string;
+}
+
+/**
+ * The category colours of both modes (`--sb-category-<colour>-bg/-fg`). They
+ * sit on `:root` only — the same in every theme — so only the plain `:root`
+ * rule and its dark twin are read.
+ */
+export function parseCategoryColors(
+  rawCss: string,
+): Record<ColorMode, Record<string, CategoryColorTokens>> {
+  const css = rawCss.replace(/\/\*[\s\S]*?\*\//g, '');
+  const mediaStart = css.indexOf('@media (prefers-color-scheme: dark)');
+  const dark = blockAt(css, css.indexOf('{', mediaStart));
+  const read = (text: string): Record<string, CategoryColorTokens> => {
+    const colors: Record<string, Partial<CategoryColorTokens>> = {};
+    for (const rule of text.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      if (rule[1].trim() !== ':root') continue;
+      for (const match of rule[2].matchAll(/--sb-category-([a-z]+)-(bg|fg):\s*(#[0-9a-f]{6})/gi)) {
+        const entry = (colors[match[1]] ??= {});
+        entry[match[2] as 'bg' | 'fg'] = match[3].toLowerCase();
+      }
+    }
+    return colors as Record<string, CategoryColorTokens>;
+  };
+  return { light: read(css.slice(0, mediaStart)), dark: read(dark.body) };
+}
+
 export interface ContrastPair {
   /** What the pair is used for, as CONTRAST.md names it. */
   use: string;

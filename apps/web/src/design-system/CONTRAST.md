@@ -171,3 +171,24 @@ with the rule on and found nothing.
 | Switched-on toggle on a card    | `primary` #a8bf6c on `surface` #21251b               | 7.68:1  | 3:1 ✅   |
 | Focus ring on the page          | `focus-ring` #bcd083 on `bg` #151812                 | 10.66:1 | 3:1 ✅   |
 | Focus ring on a card            | `focus-ring` #bcd083 on `surface` #21251b            | 9.28:1  | 3:1 ✅   |
+
+## Category colours (Slice 11)
+
+The same in every theme; light and dark differ. A category shows its icon in `fg` on a tile in
+`bg`, its name beside the tile as ordinary text — so the colour is never the only sign. The icon is
+held to the text level, 4.5:1.
+
+| Colour | Light: `fg` on `bg` | Ratio  | Dark: `fg` on `bg` | Ratio  | Minimum  |
+| ------ | ------------------- | ------ | ------------------ | ------ | -------- |
+| green  | #276832 on #d4edd8  | 5.43:1 | #b0deb8 on #2b4530 | 7.01:1 | 4.5:1 ✅ |
+| lime   | #536b24 on #e5eed3  | 5.01:1 | #cfe0ae on #3d462a | 7.08:1 | 4.5:1 ✅ |
+| amber  | #7d5d12 on #f5e9cc  | 5.05:1 | #edd6a1 on #4d4123 | 7.03:1 | 4.5:1 ✅ |
+| orange | #7d3e12 on #f5ddcc  | 6.26:1 | #edc1a1 on #4d3523 | 6.89:1 | 4.5:1 ✅ |
+| red    | #72241d on #f1d3d0  | 7.54:1 | #e5aea9 on #492a27 | 6.67:1 | 4.5:1 ✅ |
+| pink   | #6f2041 on #f0d1de  | 7.60:1 | #e3abc2 on #482936 | 6.60:1 | 4.5:1 ✅ |
+| purple | #512b64 on #e4d5eb  | 7.99:1 | #ceb3db on #3c2d43 | 6.73:1 | 4.5:1 ✅ |
+| indigo | #272d68 on #d4d6ed  | 8.81:1 | #b0b4de on #2b2e45 | 6.60:1 | 4.5:1 ✅ |
+| blue   | #1d4f72 on #d0e3f1  | 6.60:1 | #a9cce5 on #273b49 | 6.89:1 | 4.5:1 ✅ |
+| teal   | #246b65 on #d3eeec  | 5.11:1 | #aee0dc on #2a4644 | 7.04:1 | 4.5:1 ✅ |
+| brown  | #60432e on #eadfd7  | 6.85:1 | #d9c4b5 on #42362e | 6.96:1 | 4.5:1 ✅ |
+| gray   | #4d4742 on #e3e0de  | 6.96:1 | #cbc7c3 on #3a3836 | 6.95:1 | 4.5:1 ✅ |
