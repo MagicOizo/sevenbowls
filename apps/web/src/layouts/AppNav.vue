@@ -3,6 +3,7 @@ import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import { permissions } from '../lib/session';
 import { NAV_ITEMS, visibleNavItems } from './navigation';
 
 /**
@@ -14,8 +15,8 @@ import { NAV_ITEMS, visibleNavItems } from './navigation';
  * colour (weight and a marker), WCAG 1.4.1.
  */
 const { t } = useI18n();
-// No session before Slice 8: every area is shown (navigation.ts).
-const items = computed(() => visibleNavItems(NAV_ITEMS, null));
+// Areas without the permission disappear (CR-26, §2.4).
+const items = computed(() => visibleNavItems(NAV_ITEMS, permissions.value));
 </script>
 
 <template>

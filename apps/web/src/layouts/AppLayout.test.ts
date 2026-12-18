@@ -2,9 +2,13 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createMemoryHistory, createRouter } from 'vue-router';
 
+import { ROLE_PERMISSIONS, ROLES } from '@sevenbowls/shared';
+
 import { i18n } from '../lib/i18n';
-import { followPageTitle, routes } from '../router';
+import { resetSession } from '../lib/session';
+import { followPageTitle, guardSession, routes } from '../router';
 import { axeViolations } from '../test/axe';
+import { stubFamilyApi, TEST_SESSION } from '../test/family-api';
 import AppLayout from './AppLayout.vue';
 
 let stopTitle: (() => void) | undefined;
@@ -13,6 +17,7 @@ let stopTitle: (() => void) | undefined;
 async function mountApp(path = '/plan') {
   const router = createRouter({ history: createMemoryHistory(), routes });
   stopTitle = followPageTitle(router);
+  guardSession(router);
   await router.push(path);
   const wrapper = mount(
     { template: '<RouterView />' },
@@ -27,16 +32,12 @@ async function mountApp(path = '/plan') {
 
 describe('AppLayout', () => {
   beforeEach(() => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () =>
-        Response.json({ name: 'Sevenbowls', version: '0.1.0-slice.6', environment: 'test' }),
-      ),
-    );
+    stubFamilyApi({ session: TEST_SESSION, active: ['mueller'] });
   });
 
   afterEach(() => {
     stopTitle?.();
+    resetSession();
     vi.unstubAllGlobals();
     i18n.global.locale.value = 'de';
     window.localStorage.clear();
@@ -96,15 +97,41 @@ describe('AppLayout', () => {
     wrapper.unmount();
   });
 
-  test('says so when the API cannot be reached', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => {
-        throw new TypeError('network down');
-      }),
-    );
+  test('says so when the version cannot be read', async () => {
+    stubFamilyApi({
+      session: TEST_SESSION,
+      handler: (call) =>
+        call.path === '/api/v1/version' ? new Response('down', { status: 502 }) : undefined,
+    });
     const { wrapper } = await mountApp();
     expect(wrapper.get('[data-testid="version"]').text()).toBe('Version unbekannt');
+    wrapper.unmount();
+  });
+
+  test('a child sees only the areas their role may read', async () => {
+    stubFamilyApi({
+      session: {
+        ...TEST_SESSION,
+        user: { ...TEST_SESSION.user, role: ROLES.CHILD },
+        permissions: [...ROLE_PERMISSIONS[ROLES.CHILD]],
+      },
+    });
+    const { wrapper } = await mountApp();
+    expect(wrapper.find('[data-testid="nav-plan"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="nav-family"]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  test('the round button with the initials leads to the profile', async () => {
+    const { router, wrapper } = await mountApp();
+    const link = wrapper.get('[data-testid="profile-link"]');
+    expect(link.text()).toContain('AM');
+    expect(link.attributes('aria-label')).toBe('Profil von Anna Müller');
+    await link.trigger('click');
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe('/profile');
+    expect(wrapper.get('h1').text()).toBe('Profil');
+    expect(document.title).toBe('Profil · Sevenbowls');
     wrapper.unmount();
   });
 

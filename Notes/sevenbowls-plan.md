@@ -117,7 +117,8 @@ Vorgang um), Datumsfelder als `DATE`, Zeitstempel als `timestamptz`.
   OIDC-Konfiguration (Secret verschlüsselt), Aufbewahrungsfrist, `deletedAt`
 - `users` — `family_id` (NULL für Server-Admins), E-Mail (eindeutig **je Familie** bzw. unter den
   Server-Admins), Anzeigename, Rolle, Sprache, Status
-- `passkeys`, `login_codes` (gehasht, kurzlebig, Versuchszähler), `refresh_tokens`, `invitations`
+- `passkeys`, `login_codes` (seit Slice 8: Code mit der Zeilen-ID als Salz gehasht, dazu der Hash
+  des Link-Tokens, 10 Minuten, Versuchszähler), `refresh_tokens`, `invitations`
   (seit Slice 6: Token-Hash, Ablauf, angenommen/widerrufen, zu einem `pending`-Nutzer, der Familie
   und Rolle trägt), `oidc_identities`
 - `system_settings` — SMTP, zentrale Anmeldemethode, Selbstregistrierung an/aus, Standard-Familie
@@ -379,8 +380,10 @@ das Fehlende auf die Einkaufsliste setzen.
   (Start, `/` führt dorthin), Gerichte `/dishes`, Einkaufsliste `/shopping`, Kühlschrank `/fridge`;
   dazu Familie `/family` (Mitglieder, Einstellungen, Papierkorb) für den Familien-Admin. Die Familie
   steht **nicht** im Pfad, sie kommt aus der Sitzung wie in der API; nur die Anmeldeseite trägt die
-  Kennung (`/f/<kennung>/login`). Jeder Eintrag nennt sein Recht (`navigation.ts`); ohne Sitzung
-  (bis Slice 8) sind alle sichtbar.
+  Kennung (`/f/<kennung>/login`). Jeder Eintrag nennt sein Recht (`navigation.ts`); Bereiche ohne
+  Recht verschwinden. Seit Slice 8 brauchen alle Bereiche eine Sitzung. Das **Profil** `/profile`
+  liegt außerhalb der Hauptnavigation: ein runder Knopf mit Initialen, mobil oben rechts neben dem
+  Logo, breit am Fuß der Seitenleiste mit Namen (2026-12-18).
 - **Sprache** (Slice 4): Wahl im Fußbereich per Umschalter (zweiteilige Pille mit Flagge und
   Kürzel je Sprache, Englisch mit US-Flagge; ersetzt am 2026-12-18 die Auswahlliste; gespeichert in `localStorage`, `sevenbowls.locale`) →
   Browser → Deutsch; ab Slice 9 geht die Profileinstellung vor. Im Dev-Build zusätzlich `?lang=en`. Der Server-Admin hat eine eigene, getrennte Oberfläche unter `/admin/` mit eigenem
@@ -633,6 +636,24 @@ im Dev-Stack und im Produktions-Image gegen eine frische Datenbank, Veröffentli
 - **Slice 8 — Anmeldung per Mail-Code und Passkeys für Familien:** `/f/<kennung>/login`, Code + Link,
   Einladung annehmen, danach Angebot eines Passkeys; Passkey-Anmeldung, -Verwaltung auf der
   Profilseite (aus Slice 7 verschoben).
+  **Umgesetzt (0.2.0-slice.6, 2026-12-18).** Entscheidungen des Autors: Ein Passkey einer **anderen
+  Familie** (oder eines Server-Admins) wird auf `/f/<kennung>/login` abgelehnt, mit derselben Meldung
+  wie jeder Fehlschlag — die Seite ist die Tür genau einer Familie. **Ohne Sitzung** führt die App zur
+  Anmeldung der zuletzt auf diesem Gerät benutzten Familie (`localStorage`), sonst der
+  Standard-Familie, sonst auf `/welcome`, das nur um den Link der Familie bittet (kein Eingabefeld
+  für Kennungen); nach der Anmeldung geht es zur angefragten Seite zurück. **Profil** als
+  Initialen-Knopf außerhalb der Hauptnavigation (§2.9). Das **Passkey-Angebot** kommt nur einmal,
+  direkt nach dem Annehmen der Einladung. Umsetzung: Migration 006 `login_codes`; Code 6 Ziffern,
+  10 Minuten, 5 Versuche, höchstens 3 Codes je Adresse in 15 Minuten, eine neue Anforderung ersetzt
+  den offenen Code; die Mail enthält Code und Link (Token im Fragment, einmalig, verbraucht den Code
+  mit). Die Anforderung antwortet immer `204` und verschickt die Mail **nach** der Antwort, damit
+  weder Inhalt noch Laufzeit verraten, ob eine Adresse zur Familie gehört. `pending`-Nutzer bekommen
+  keinen Code (ihr Weg ist der Einladungslink). Die Login-Seite erfährt über
+  `GET /api/v1/families/by-slug/:slug` (`mailSignIn`), ob Mail eingerichtet ist, und bietet sonst nur
+  den Passkey an. Ein Familienmitglied darf seinen **letzten Passkey entfernen**, solange Mail
+  eingerichtet ist (Abweichung vom Admin). Die Anmeldeschritte zählen unter dem Auth-Limit;
+  Refresh und Abmeldung nur unter dem globalen, weil ein Haushalt sich eine Adresse teilt.
+  Anmeldeseiten nutzen einen eigenen, mittigen Rahmen wie die Admin-Anmeldung.
 - **Slice 9 — Mitglieder verwalten:** Familien-Admin lädt ein, vergibt Rollen, deaktiviert, entfernt;
   Profilseite (Name, Sprache); Theme der Familie wählen (§2.9).
 - **Slice 10 — Selbstregistrierung:** abschaltbar, Bestätigung per Code, Rate-Limits; Verweis auf die

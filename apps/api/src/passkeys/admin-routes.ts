@@ -1,10 +1,4 @@
-import {
-  ERROR_CODES,
-  PASSKEY_NAME_MAX_LENGTH,
-  PERMISSIONS,
-  type PasskeyList,
-  type SetupLinkInfo,
-} from '@sevenbowls/shared';
+import { ERROR_CODES, PERMISSIONS, type PasskeyList, type SetupLinkInfo } from '@sevenbowls/shared';
 import type { Request, Router } from 'express';
 import { z } from 'zod';
 
@@ -15,8 +9,7 @@ import { findUserById, revokeUserRefreshTokens } from '../auth/repository.js';
 import { sendSession } from '../auth/session-routes.js';
 import { issueSession, sessionRefusal } from '../auth/sessions.js';
 import { withTransaction } from '../db/transaction.js';
-import { isUniqueViolation } from '../families/repository.js';
-import { ApiError, badRequest, notFound } from '../lib/api-error.js';
+import { ApiError, notFound } from '../lib/api-error.js';
 import {
   type PasskeyFailure,
   auditAdminPasskeyAdded,
@@ -26,7 +19,6 @@ import {
   auditAdminSignInFailed,
   auditAdminSignedIn,
 } from '../lib/audit.js';
-import { isEntityId } from '../lib/ids.js';
 import type { CeremonyStore } from './ceremonies.js';
 import {
   countPasskeysForUpdate,
@@ -34,14 +26,23 @@ import {
   deleteUserPasskeys,
   ensureUserHandle,
   findPasskeyByCredential,
-  insertPasskey,
   listCredentials,
   listPasskeys,
   markPasskeyUsed,
   renamePasskey,
 } from './repository.js';
 import {
-  type NewCredential,
+  addSchema,
+  parseBody,
+  passkeyIdOf,
+  passkeyNameSchema,
+  registrationFailed,
+  renameSchema,
+  signInFailed,
+  signInSchema,
+  storePasskey,
+} from './shared.js';
+import {
   authenticationOptions,
   parseAuthentication,
   registrationOptions,
@@ -61,67 +62,17 @@ import {
  * in auth/route-guards.test.ts.
  */
 
-/** The constraint that keeps one credential to one account. */
-const CREDENTIAL_CONSTRAINT = 'passkeys_credential_id_key';
-
-const nameSchema = z.string().trim().min(1).max(PASSKEY_NAME_MAX_LENGTH);
-
 const tokenSchema = z.object({ token: z.string().min(1).max(100) });
 
 const setupVerifySchema = z.object({
   token: z.string().min(1).max(100),
   ceremonyId: z.string().max(100),
-  name: nameSchema,
+  name: passkeyNameSchema,
   response: z.unknown(),
 });
-
-const signInSchema = z.object({ ceremonyId: z.string().max(100), response: z.unknown() });
-
-const addSchema = z.object({
-  ceremonyId: z.string().max(100),
-  name: nameSchema,
-  response: z.unknown(),
-});
-
-const renameSchema = z.object({ name: nameSchema });
-
-function parse<T>(schema: z.ZodType<T>, body: unknown): T {
-  const parsed = schema.safeParse(body);
-  if (parsed.success) return parsed.data;
-  throw badRequest(parsed.error.issues.map((issue) => issue.message).join('; '));
-}
-
-/** The one answer to every failed sign-in: nobody learns which part failed. */
-const signInFailed = (): ApiError =>
-  new ApiError(401, ERROR_CODES.PASSKEY_FAILED, 'Signing in with this passkey did not work');
-
-/** A registration that could not be verified (setup or adding a passkey). */
-const registrationFailed = (): ApiError =>
-  new ApiError(400, ERROR_CODES.PASSKEY_FAILED, 'The passkey could not be registered');
 
 const setupLinkInvalid = (): ApiError =>
   new ApiError(400, ERROR_CODES.SETUP_LINK_INVALID, 'This setup link is unknown, used or expired');
-
-function passkeyIdOf(req: Request): string {
-  const id = req.params.id;
-  if (!isEntityId('passkey', id)) throw notFound();
-  return id;
-}
-
-/** Stores a passkey; a credential that some account holds already is a failed registration. */
-async function storePasskey(
-  db: Parameters<typeof insertPasskey>[0],
-  userId: string,
-  name: string,
-  credential: NewCredential,
-): Promise<string> {
-  try {
-    return await insertPasskey(db, userId, name, credential);
-  } catch (error) {
-    if (isUniqueViolation(error, CREDENTIAL_CONSTRAINT)) throw registrationFailed();
-    throw error;
-  }
-}
 
 /** Setup links and sign-in: the routes before a session exists. */
 export function addAdminPasskeyAuthRoutes(
@@ -144,7 +95,7 @@ export function addAdminPasskeyAuthRoutes(
 
   // What the setup page shows before anything happens: for whom, and which kind.
   router.post('/auth/setup/info', async (req, res) => {
-    const { token } = parse(tokenSchema, req.body);
+    const { token } = parseBody(tokenSchema, req.body);
     const link = await findRedeemableLink(pool, token);
     if (!link) throw fail(req, 'setup', 'link_invalid', null);
     const info: SetupLinkInfo = {
@@ -157,7 +108,7 @@ export function addAdminPasskeyAuthRoutes(
   });
 
   router.post('/auth/setup/options', async (req, res) => {
-    const { token } = parse(tokenSchema, req.body);
+    const { token } = parseBody(tokenSchema, req.body);
     const link = await findRedeemableLink(pool, token);
     if (!link) throw fail(req, 'setup', 'link_invalid', null);
     const handle = await ensureUserHandle(pool, link.userId);
@@ -175,7 +126,7 @@ export function addAdminPasskeyAuthRoutes(
   });
 
   router.post('/auth/setup/verify', async (req, res) => {
-    const body = parse(setupVerifySchema, req.body);
+    const body = parseBody(setupVerifySchema, req.body);
     const link = await findRedeemableLink(pool, body.token);
     if (!link) throw fail(req, 'setup', 'link_invalid', null);
     const challenge = ceremonies.take(body.ceremonyId, 'admin-setup', link.userId);
@@ -223,7 +174,7 @@ export function addAdminPasskeyAuthRoutes(
   });
 
   router.post('/auth/passkey/verify', async (req, res) => {
-    const body = parse(signInSchema, req.body);
+    const body = parseBody(signInSchema, req.body);
     const challenge = ceremonies.take(body.ceremonyId, 'admin-sign-in', null);
     if (challenge === null) throw fail(req, 'sign_in', 'ceremony_expired', null);
     const answer = parseAuthentication(body.response);
@@ -290,7 +241,7 @@ export function addAdminPasskeyRoutes(
   });
 
   router.post('/passkeys', ...guards, async (req, res) => {
-    const body = parse(addSchema, req.body);
+    const body = parseBody(addSchema, req.body);
     const user = getAuthUser(res);
     const challenge = ceremonies.take(body.ceremonyId, 'admin-add', user.id);
     const verified =
@@ -309,7 +260,7 @@ export function addAdminPasskeyRoutes(
 
   router.patch('/passkeys/:id', ...guards, async (req, res) => {
     const id = passkeyIdOf(req);
-    const { name } = parse(renameSchema, req.body);
+    const { name } = parseBody(renameSchema, req.body);
     const user = getAuthUser(res);
     if (!(await renamePasskey(pool, user.id, id, name))) throw notFound();
     auditAdminPasskeyRenamed({ user: user.id, passkey: id, ip: req.ip });

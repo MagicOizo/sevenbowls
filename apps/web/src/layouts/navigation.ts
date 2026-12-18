@@ -60,8 +60,9 @@ export const NAV_ITEMS: readonly NavItem[] = [
 
 /**
  * The entries a user may see: areas without the permission disappear
- * (eunomia's CR-26, §2.4). `null` means no session yet — until sign-in exists
- * (Slice 8) every area is shown, so the empty shell can be walked through.
+ * (eunomia's CR-26, §2.4). `null` means no session is known (the style
+ * guide in a dev build): then every area is shown. Since Slice 8 the areas
+ * themselves need a session.
  */
 export function visibleNavItems(
   items: readonly NavItem[],

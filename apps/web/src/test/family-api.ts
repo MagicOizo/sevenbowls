@@ -1,0 +1,92 @@
+import { ROLE_PERMISSIONS, ROLES, type SessionDescription } from '@sevenbowls/shared';
+import { vi } from 'vitest';
+
+/**
+ * A stand-in for the family API in the web tests: answers by path, records
+ * every call. Not imported by the app.
+ */
+
+/** A signed-in family admin of „Familie mueller“, with every family permission. */
+export const TEST_SESSION: SessionDescription = {
+  user: {
+    id: 'uAAAAAAAAAAA',
+    email: 'anna@mueller.test',
+    displayName: 'Anna Müller',
+    role: ROLES.FAMILY_ADMIN,
+    locale: null,
+  },
+  family: { id: 'fAAAAAAAAAAA', slug: 'mueller', name: 'Familie mueller' },
+  permissions: [...ROLE_PERMISSIONS[ROLES.FAMILY_ADMIN]],
+};
+
+export interface Call {
+  method: string;
+  path: string;
+  body: unknown;
+}
+
+type Handler = (call: Call) => Response | undefined;
+
+export interface FamilyApiOptions {
+  /** The session behind the refresh cookie; null or omitted for none. */
+  session?: SessionDescription | null;
+  /** The default family's slug, if the instance has one. */
+  defaultFamily?: string;
+  /** Slugs of active families (`Familie <slug>`). */
+  active?: string[];
+  /** Whether the login pages offer a code by mail. */
+  mailSignIn?: boolean;
+  /** Answers the rest; undefined falls through to the defaults below. */
+  handler?: Handler;
+}
+
+const notFound = (): Response =>
+  Response.json({ error: { code: 'not_found', message: 'x' } }, { status: 404 });
+
+/** The answer of a sign-in for this session. */
+export function sessionAnswer(session: SessionDescription = TEST_SESSION): Response {
+  return Response.json({ accessToken: 'access', expiresIn: 900, ...session });
+}
+
+/** Stubs `fetch` with the family API; returns the list of calls. */
+export function stubFamilyApi(options: FamilyApiOptions = {}): Call[] {
+  const calls: Call[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: string, init: RequestInit = {}) => {
+      const call: Call = {
+        method: init.method ?? 'GET',
+        path: input,
+        body: typeof init.body === 'string' ? JSON.parse(init.body) : undefined,
+      };
+      calls.push(call);
+      const handled = options.handler?.(call);
+      if (handled) return handled;
+      if (input === '/api/v1/auth/refresh') {
+        return options.session
+          ? sessionAnswer(options.session)
+          : Response.json(
+              { error: { code: 'invalid_refresh_token', message: 'x' } },
+              { status: 401 },
+            );
+      }
+      if (input === '/api/v1/auth/logout') return new Response(null, { status: 204 });
+      if (input === '/api/v1/families/default') {
+        return options.defaultFamily
+          ? Response.json({ slug: options.defaultFamily, name: `Familie ${options.defaultFamily}` })
+          : notFound();
+      }
+      const bySlug = /^\/api\/v1\/families\/by-slug\/(.+)$/.exec(input);
+      if (bySlug) {
+        const slug = bySlug[1]!;
+        return (options.active ?? []).includes(slug)
+          ? Response.json({ slug, name: `Familie ${slug}`, mailSignIn: options.mailSignIn ?? true })
+          : notFound();
+      }
+      if (input === '/api/v1/legal') return Response.json({ imprint: {}, privacy: {} });
+      if (input === '/api/v1/passkeys') return Response.json({ passkeys: [] });
+      return Response.json({ name: 'Sevenbowls', version: '0.1.0-slice.6', environment: 'test' });
+    }),
+  );
+  return calls;
+}

@@ -2,6 +2,7 @@ import {
   type AdminFamilyDetail,
   type AdminFamilyPage,
   type CreatedFamilyAnswer,
+  type FamilyLoginInfo,
   ERROR_CODES,
   FAMILY_NAME_MAX_LENGTH,
   type FamilyStatus,
@@ -30,7 +31,7 @@ import {
   auditInvitationRevoked,
 } from '../lib/audit.js';
 import { isEntityId } from '../lib/ids.js';
-import { createMailer } from '../mail/mailer.js';
+import { createMailer, isMailReady } from '../mail/mailer.js';
 import { deliverInvitation, invitationLink, issueInvitation } from './invitations.js';
 import {
   clearDefaultIf,
@@ -415,7 +416,8 @@ export function addFamilyAdminRoutes(router: Router, deps: ApiDeps): void {
  * The two public questions the family app asks before anyone signs in: which
  * family `/` leads to, and whose login page `/f/<slug>/login` is. Each answers
  * with slug and name of an **active** family only, and a 404 for anything
- * else — a locked or deleted family looks the same as none.
+ * else — a locked or deleted family looks the same as none. The login page
+ * also learns whether a sign-in code can be mailed (Slice 8).
  */
 export function addPublicFamilyRoutes(router: Router, deps: ApiDeps): void {
   const { pool } = deps;
@@ -432,7 +434,11 @@ export function addPublicFamilyRoutes(router: Router, deps: ApiDeps): void {
     if (familySlugProblem(slug) !== null) throw notFound();
     const family: PublicFamily | null = await findActiveFamilyBySlug(pool, slug);
     if (!family) throw notFound();
+    const info: FamilyLoginInfo = {
+      ...family,
+      mailSignIn: await isMailReady(pool, deps.config),
+    };
     res.set('Cache-Control', 'no-store');
-    res.json(family);
+    res.json(info);
   });
 }

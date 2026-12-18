@@ -1,6 +1,6 @@
 {
   "name": "sevenbowls",
-  "version": "0.2.0-slice.5",
+  "version": "0.2.0-slice.6",
   "private": true,
   "description": "Self-hosted web app for planning family meals, weekly plans and shopping lists.",
   "license": "MIT",

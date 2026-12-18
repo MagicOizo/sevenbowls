@@ -1,0 +1,169 @@
+<script setup lang="ts">
+import { faKey } from '@fortawesome/free-solid-svg-icons';
+import type { InvitationInfo } from '@sevenbowls/shared';
+import { nextTick, onMounted, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { useRouter } from 'vue-router';
+
+import SbButton from '../design-system/components/SbButton.vue';
+import { errorText, isCancelled } from '../lib/error-text';
+import { passkeysSupported } from '../lib/passkeys';
+import { ApiError, acceptInvitation, addPasskey, readInvitation } from '../lib/session';
+import { START_PATH } from '../router/paths';
+
+/**
+ * Where an invitation link leads (Notes/sevenbowls-plan.md §2.5, Slice 8). The
+ * token travels in the fragment and is taken out of the address at once. The
+ * family comes from the token, not from the slug in the path, so a link stays
+ * good after the family's slug changed (Slice 6). Accepting signs in; then,
+ * once and only here, the page offers a passkey (decided 2026-12-18) — later
+ * the profile is the place for it.
+ */
+const { t } = useI18n();
+const router = useRouter();
+
+type State = 'loading' | 'noToken' | 'invalid' | 'ready' | 'offer';
+const state = ref<State>('loading');
+const info = ref<InvitationInfo | null>(null);
+const working = ref(false);
+const message = ref<string | null>(null);
+const quiet = ref(false);
+const heading = ref<HTMLElement | null>(null);
+let token = '';
+
+onMounted(async () => {
+  token = window.location.hash.slice(1);
+  if (token === '') {
+    state.value = 'noToken';
+    return;
+  }
+  window.history.replaceState(window.history.state, '', window.location.pathname);
+  try {
+    info.value = await readInvitation(token);
+    state.value = 'ready';
+  } catch {
+    state.value = 'invalid';
+  }
+});
+
+async function accept(): Promise<void> {
+  message.value = null;
+  working.value = true;
+  try {
+    await acceptInvitation(token);
+    if (!passkeysSupported()) {
+      await router.replace(START_PATH);
+      return;
+    }
+    state.value = 'offer';
+    await nextTick();
+    heading.value?.focus();
+  } catch (error) {
+    if (error instanceof ApiError && error.code === 'invitation_invalid') {
+      state.value = 'invalid';
+      return;
+    }
+    message.value = errorText(t, error);
+  } finally {
+    working.value = false;
+  }
+}
+
+async function createPasskey(): Promise<void> {
+  message.value = null;
+  quiet.value = false;
+  working.value = true;
+  try {
+    await addPasskey();
+    await router.replace(START_PATH);
+  } catch (error) {
+    quiet.value = isCancelled(error);
+    message.value = errorText(t, error);
+  } finally {
+    working.value = false;
+  }
+}
+</script>
+
+<template>
+  <section class="sb-invite">
+    <p v-if="state === 'loading'" role="status">{{ t('family.loading') }}</p>
+    <template v-else-if="state === 'noToken' || state === 'invalid'">
+      <h1 tabindex="-1">{{ t('invite.invalidTitle') }}</h1>
+      <p>{{ state === 'noToken' ? t('invite.noToken') : t('invite.invalid') }}</p>
+    </template>
+    <template v-else-if="state === 'ready' && info">
+      <h1 tabindex="-1">{{ t('family.inviteTitle', { name: info.familyName }) }}</h1>
+      <p>{{ t('invite.intro', { name: info.displayName, family: info.familyName }) }}</p>
+      <p class="sb-invite__account">{{ t('invite.account', { email: info.email }) }}</p>
+      <SbButton class="sb-invite__wide" :disabled="working" @click="accept">
+        {{ working ? t('invite.accepting') : t('invite.accept') }}
+      </SbButton>
+    </template>
+    <template v-else-if="state === 'offer'">
+      <h1 ref="heading" tabindex="-1">{{ t('invite.offerTitle') }}</h1>
+      <p>{{ t('invite.offerText') }}</p>
+      <SbButton class="sb-invite__wide" :icon="faKey" :disabled="working" @click="createPasskey">
+        {{ working ? t('invite.creating') : t('invite.createPasskey') }}
+      </SbButton>
+      <SbButton
+        class="sb-invite__wide"
+        variant="ghost"
+        :disabled="working"
+        @click="router.replace(START_PATH)"
+      >
+        {{ t('invite.later') }}
+      </SbButton>
+    </template>
+    <p
+      v-if="message"
+      :class="quiet ? 'sb-invite__note' : 'sb-invite__error'"
+      :role="quiet ? 'status' : 'alert'"
+    >
+      {{ message }}
+    </p>
+  </section>
+</template>
+
+<style scoped>
+.sb-invite {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.5rem;
+  text-align: center;
+}
+
+h1:focus {
+  outline: none;
+}
+
+p {
+  margin: 0;
+}
+
+.sb-invite__account {
+  color: var(--sb-color-text-muted);
+}
+
+.sb-invite__wide {
+  width: 100%;
+  justify-content: center;
+}
+
+.sb-invite__error {
+  padding: 0.75rem 1rem;
+  color: var(--sb-color-error-fg);
+  background-color: var(--sb-color-error-bg);
+  border-radius: var(--sb-radius-m);
+}
+
+.sb-invite__note {
+  color: var(--sb-color-text-muted);
+}
+</style>

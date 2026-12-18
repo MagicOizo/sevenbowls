@@ -39,6 +39,17 @@ const CSP_DIRECTIVES = {
   // send this origin's own assets to an https port where nothing answers.
 };
 
+/**
+ * The family's sign-in ceremonies — codes, links, invitations, passkeys — under
+ * the auth limit. Refresh and logout count only under the global one: a
+ * household shares one address, and every reload of the app is a refresh.
+ */
+const FAMILY_CEREMONY_PATHS = [
+  '/api/v1/auth/code',
+  '/api/v1/auth/passkey',
+  '/api/v1/auth/invitation',
+];
+
 /** The admin sign-in and setup-link endpoints, under the strict admin rate limit. */
 const ADMIN_CEREMONY_PATHS = ['/admin/api/v1/auth/passkey', '/admin/api/v1/auth/setup'];
 
@@ -194,7 +205,7 @@ export function createApp(options: AppOptions = {}): Express {
   if (api) {
     const { rateLimit: limits } = api.config;
     app.use(['/api', '/admin/api'], limiter(limits.global));
-    app.use('/api/v1/auth', limiter(limits.auth));
+    app.use(FAMILY_CEREMONY_PATHS, limiter(limits.auth));
     // The passkey ceremonies — sign-in and setup links — get the strict
     // budget; refresh and logout the ordinary one, or reloading the page a
     // few times (each reload is a refresh) would lock an admin out of signing in.

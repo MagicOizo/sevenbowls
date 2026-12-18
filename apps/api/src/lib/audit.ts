@@ -53,6 +53,13 @@ export const AUDIT_EVENTS = [
   'ADMIN_DEFAULT_FAMILY_SET',
   'ADMIN_INVITATION_CREATED',
   'ADMIN_INVITATION_REVOKED',
+  'FAMILY_LOGIN_CODE_REQUESTED',
+  'FAMILY_SIGNED_IN',
+  'FAMILY_SIGN_IN_FAILED',
+  'FAMILY_INVITATION_ACCEPTED',
+  'FAMILY_PASSKEY_ADDED',
+  'FAMILY_PASSKEY_RENAMED',
+  'FAMILY_PASSKEY_REMOVED',
   'SETTINGS_SECRET_UNREADABLE',
   'MAIL_SENT',
   'MAIL_SEND_FAILED',
@@ -438,6 +445,117 @@ export function auditInvitationRevoked(fields: {
     family: fields.family,
     invitee: fields.invitee,
     invitation: fields.invitation,
+    ip: fields.ip,
+  });
+}
+
+/**
+ * Why a sign-in code was not sent. The caller always hears the same answer,
+ * so nobody learns from it which addresses belong to a family.
+ */
+export type LoginCodeSuppressed =
+  'unknown_user' | 'user_inactive' | 'family_inactive' | 'throttled';
+
+/**
+ * Someone asked for a sign-in code on a family's login page. `sent` says
+ * whether a code was made and handed to the mailer (the mail's own fate is
+ * MAIL_SENT or MAIL_SEND_FAILED); otherwise `reason` says why not.
+ */
+export function auditLoginCodeRequested(fields: {
+  user: string | null;
+  sent: boolean;
+  reason: LoginCodeSuppressed | null;
+  ip: SourceIp;
+}): void {
+  logEvent(fields.sent ? 'info' : 'warn', 'FAMILY_LOGIN_CODE_REQUESTED', {
+    user: fields.user ?? 'unknown',
+    sent: fields.sent,
+    reason: fields.reason ?? 'none',
+    ip: fields.ip,
+  });
+}
+
+/** How a family member signed in. */
+export type FamilySignInMethod = 'code' | 'link' | 'passkey' | 'invitation';
+
+/** A family member signed in. `passkey` names the passkey for that method. */
+export function auditFamilySignedIn(fields: {
+  user: string;
+  family: string;
+  method: FamilySignInMethod;
+  passkey?: string;
+  ip: SourceIp;
+}): void {
+  logEvent('info', 'FAMILY_SIGNED_IN', {
+    user: fields.user,
+    family: fields.family,
+    method: fields.method,
+    ...(fields.passkey !== undefined ? { passkey: fields.passkey } : {}),
+    ip: fields.ip,
+  });
+}
+
+/** Why a family sign-in failed, beyond the passkey reasons. */
+export type FamilySignInFailure =
+  | PasskeyFailure
+  | 'not_member'
+  | 'unknown_user'
+  | 'wrong_family'
+  | 'family_inactive'
+  | 'code_invalid'
+  | 'code_burnt'
+  | 'no_code'
+  | 'link_invalid'
+  | 'invitation_invalid';
+
+/**
+ * A family sign-in, an invitation or adding a passkey failed. The caller
+ * always hears the same answer per method; only this line tells them apart.
+ */
+export function auditFamilySignInFailed(fields: {
+  method: FamilySignInMethod | 'add';
+  reason: FamilySignInFailure;
+  user: string | null;
+  ip: SourceIp;
+}): void {
+  logEvent('warn', 'FAMILY_SIGN_IN_FAILED', {
+    method: fields.method,
+    reason: fields.reason,
+    user: fields.user ?? 'unknown',
+    ip: fields.ip,
+  });
+}
+
+/** An invited person accepted the invitation: the account is active from now on. */
+export function auditInvitationAccepted(fields: {
+  user: string;
+  family: string;
+  invitation: string;
+  ip: SourceIp;
+}): void {
+  logEvent('warn', 'FAMILY_INVITATION_ACCEPTED', {
+    user: fields.user,
+    family: fields.family,
+    invitation: fields.invitation,
+    ip: fields.ip,
+  });
+}
+
+/** A family member added, renamed or removed one of their own passkeys. */
+export function auditFamilyPasskeyChanged(fields: {
+  change: 'added' | 'renamed' | 'removed';
+  user: string;
+  passkey: string;
+  ip: SourceIp;
+}): void {
+  const event = {
+    added: 'FAMILY_PASSKEY_ADDED',
+    renamed: 'FAMILY_PASSKEY_RENAMED',
+    removed: 'FAMILY_PASSKEY_REMOVED',
+  } as const satisfies Record<string, AuditEvent>;
+  logEvent(fields.change === 'renamed' ? 'info' : 'warn', event[fields.change], {
+    user: fields.user,
+    passkey: fields.passkey,
     ip: fields.ip,
   });
 }

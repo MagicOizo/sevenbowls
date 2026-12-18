@@ -49,6 +49,20 @@ const FAMILY_ANONYMOUS: Record<string, string> = {
   'POST /api/v1/auth/refresh': 'authenticated by the refresh cookie; there is no access token yet',
   'POST /api/v1/auth/logout':
     'must work with an expired access token; only revokes the presented cookie',
+  'POST /api/v1/auth/code/request':
+    'asks for a sign-in code by mail; answers the same for every address, the mail goes only to a member',
+  'POST /api/v1/auth/code/verify':
+    'the sign-in by code itself; five tries per code, codes throttled per address',
+  'POST /api/v1/auth/code/link':
+    'the sign-in by the link of the same mail; authenticated by its one-time token',
+  'POST /api/v1/auth/invitation/info':
+    'the invitation page names family and person before any session exists; needs the token',
+  'POST /api/v1/auth/invitation/accept':
+    'accepting an invitation is what creates the account and its first session; needs the token',
+  'POST /api/v1/auth/passkey/options':
+    'starts a sign-in: a challenge, no account named (discoverable passkeys)',
+  'POST /api/v1/auth/passkey/verify':
+    "the sign-in itself, authenticated by the passkey signature; only active members of the page's family pass",
 };
 
 const routes = discoverApiRoutes({

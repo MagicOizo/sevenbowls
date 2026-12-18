@@ -1,6 +1,6 @@
 import { INVITATION_TTL_DAYS, type InvitationDelivery, type Locale } from '@sevenbowls/shared';
 
-import { generateOpaqueToken } from '../auth/tokens.js';
+import { generateOpaqueToken, hashToken } from '../auth/tokens.js';
 import type { Queryable } from '../db/pool.js';
 import { deliveryOf } from '../mail/delivery.js';
 import type { Mailer } from '../mail/mailer.js';
@@ -10,7 +10,7 @@ import { insertInvitation } from './repository.js';
 /**
  * Invitations to a family (Notes/sevenbowls-plan.md §2.5, Slice 6): a pending
  * user plus a one-time link. The token lives in the link alone; the database
- * keeps its SHA-256. Accepting it is Slice 8.
+ * keeps its SHA-256. Accepting it signs the person in (Slice 8).
  */
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -70,4 +70,69 @@ export async function deliverInvitation(
       }),
     }),
   );
+}
+
+/** An invitation that can be accepted now, with what the invitation page shows. */
+export interface AcceptableInvitation {
+  id: string;
+  userId: string;
+  familyId: string;
+  familySlug: string;
+  familyName: string;
+  email: string;
+  displayName: string;
+}
+
+/**
+ * The invitation behind a token, when it can be accepted now: known, neither
+ * accepted nor withdrawn, not expired, for a pending user of an active
+ * family. Null for everything else — the caller cannot tell which, and
+ * neither can a client. The family comes from the user, never from the
+ * link's path: a slug changed since the mail went out does not break it
+ * (Slice 6). `lock` holds the rows for the accepting transaction.
+ */
+export async function findAcceptableInvitation(
+  db: Queryable,
+  token: unknown,
+  options: { lock?: boolean } = {},
+): Promise<AcceptableInvitation | null> {
+  if (typeof token !== 'string' || token.length === 0 || token.length > 100) return null;
+  const result = await db.query<{
+    id: string;
+    user_id: string;
+    family_id: string;
+    slug: string;
+    name: string;
+    email: string;
+    display_name: string;
+  }>(
+    `SELECT i.id, i.user_id, f.id AS family_id, f.slug, f.name, u.email, u.display_name
+       FROM invitations i
+       JOIN users u ON u.id = i.user_id
+       JOIN families f ON f.id = u.family_id
+      WHERE i.token_hash = $1 AND i.accepted_at IS NULL AND i.revoked_at IS NULL
+        AND i.expires_at > now() AND u.status = 'pending' AND f.status = 'active'
+      ${options.lock === true ? 'FOR UPDATE OF i, u' : ''}`,
+    [hashToken(token)],
+  );
+  const row = result.rows[0];
+  if (!row) return null;
+  return {
+    id: row.id,
+    userId: row.user_id,
+    familyId: row.family_id,
+    familySlug: row.slug,
+    familyName: row.name,
+    email: row.email,
+    displayName: row.display_name,
+  };
+}
+
+/** Accepts an invitation: the link is used up and the person becomes an active member. */
+export async function acceptInvitation(
+  db: Queryable,
+  invitation: Pick<AcceptableInvitation, 'id' | 'userId'>,
+): Promise<void> {
+  await db.query('UPDATE invitations SET accepted_at = now() WHERE id = $1', [invitation.id]);
+  await db.query(`UPDATE users SET status = 'active' WHERE id = $1`, [invitation.userId]);
 }

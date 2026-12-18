@@ -15,7 +15,8 @@ import { randomBytes } from 'node:crypto';
  * into adding a passkey.
  */
 
-export type CeremonyPurpose = 'admin-setup' | 'admin-sign-in' | 'admin-add';
+export type CeremonyPurpose =
+  'admin-setup' | 'admin-sign-in' | 'admin-add' | 'family-sign-in' | 'family-add';
 
 interface Ceremony {
   purpose: CeremonyPurpose;
@@ -43,7 +44,7 @@ export interface CeremonyStore {
   readonly size: number;
 }
 
-/** A fresh, empty store. One per admin router (app.ts), so per process. */
+/** A fresh, empty store. One per API router (admin and family), so per process. */
 export function createCeremonyStore(
   options: { ttlMs?: number; limit?: number; now?: () => number } = {},
 ): CeremonyStore {

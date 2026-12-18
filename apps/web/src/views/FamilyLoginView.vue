@@ -1,22 +1,50 @@
 <script setup lang="ts">
-import type { PublicFamily } from '@sevenbowls/shared';
-import { ref, watch } from 'vue';
+import { faEnvelope, faKey } from '@fortawesome/free-solid-svg-icons';
+import {
+  type FamilyLoginInfo,
+  LOGIN_CODE_LENGTH,
+  LOGIN_CODE_TTL_MINUTES,
+} from '@sevenbowls/shared';
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useRoute, useRouter } from 'vue-router';
 
+import SbButton from '../design-system/components/SbButton.vue';
+import SbTextField from '../design-system/components/SbTextField.vue';
+import { errorText, isCancelled } from '../lib/error-text';
 import { fetchFamilyBySlug } from '../lib/families';
-import type { FamilyPage } from '../router/paths';
+import {
+  requestLoginCode,
+  signInWithCode,
+  signInWithLink,
+  signInWithPasskey,
+} from '../lib/session';
+import { START_PATH } from '../router/paths';
 
 /**
- * The sign-in page of a family, and the page an invitation link opens
- * (Notes/sevenbowls-plan.md §2.5). Today it names the family and says that
- * signing in follows (Slice 8); a slug without an active family gets the
- * same answer as one that never existed.
+ * The sign-in of a family (Notes/sevenbowls-plan.md §2.5, Slice 8): a passkey
+ * — no address asked, the browser offers what it holds, and only a member of
+ * this family gets in — or a code by mail. The mail also carries a link to
+ * this page with a token in the fragment; opening it signs in straight away.
+ * A slug without an active family gets the same answer as one that never
+ * existed. Without mail on the instance, only the passkey is offered.
  */
-const props = defineProps<{ slug: string; page: FamilyPage }>();
+const props = defineProps<{ slug: string }>();
 const { t } = useI18n();
+const route = useRoute();
+const router = useRouter();
 
 /** undefined while asking, null for no active family. */
-const family = ref<PublicFamily | null | undefined>(undefined);
+const family = ref<FamilyLoginInfo | null | undefined>(undefined);
+/** Which part of the mail sign-in shows: the address, or the code sent to it. */
+const step = ref<'email' | 'code'>('email');
+const email = ref('');
+const code = ref('');
+const fieldError = ref<string | undefined>(undefined);
+const working = ref<'passkey' | 'request' | 'code' | 'link' | null>(null);
+const message = ref<string | null>(null);
+const quiet = ref(false);
+const codeForm = ref<HTMLFormElement | null>(null);
 
 watch(
   () => props.slug,
@@ -26,38 +54,214 @@ watch(
   },
   { immediate: true },
 );
+
+/** After signing in: back to the page that was asked for, if it is one of ours. */
+async function proceed(): Promise<void> {
+  const redirect = route.query.redirect;
+  const target =
+    typeof redirect === 'string' && redirect.startsWith('/') && !redirect.startsWith('//')
+      ? redirect
+      : START_PATH;
+  await router.replace(target);
+}
+
+function report(error: unknown): void {
+  quiet.value = isCancelled(error);
+  message.value = errorText(t, error);
+}
+
+/**
+ * The link of a sign-in mail: its token sits in the fragment, which the
+ * browser never sends. It is taken out of the address at once, so it ends up
+ * in no history and no bookmark. Also on `hashchange`: opened in a tab that
+ * shows this page already, the link changes only the fragment, and the
+ * browser loads nothing.
+ */
+async function redeemFragment(): Promise<void> {
+  const token = window.location.hash.slice(1);
+  if (token === '' || working.value !== null) return;
+  const { pathname, search } = window.location;
+  window.history.replaceState(window.history.state, '', pathname + search);
+  message.value = null;
+  working.value = 'link';
+  try {
+    await signInWithLink(token);
+    await proceed();
+  } catch (error) {
+    report(error);
+  } finally {
+    working.value = null;
+  }
+}
+
+onMounted(() => {
+  window.addEventListener('hashchange', redeemFragment);
+  void redeemFragment();
+});
+
+onBeforeUnmount(() => window.removeEventListener('hashchange', redeemFragment));
+
+async function passkey(): Promise<void> {
+  message.value = null;
+  working.value = 'passkey';
+  try {
+    await signInWithPasskey(props.slug.toLowerCase());
+    await proceed();
+  } catch (error) {
+    report(error);
+  } finally {
+    working.value = null;
+  }
+}
+
+async function sendCode(): Promise<void> {
+  message.value = null;
+  const address = email.value.trim();
+  fieldError.value = /^[^@\s]+@[^@\s]+$/.test(address) ? undefined : t('login.emailInvalid');
+  if (fieldError.value) return;
+  working.value = 'request';
+  try {
+    await requestLoginCode(props.slug.toLowerCase(), address);
+    step.value = 'code';
+    code.value = '';
+    await nextTick();
+    codeForm.value?.querySelector('input')?.focus();
+  } catch (error) {
+    report(error);
+  } finally {
+    working.value = null;
+  }
+}
+
+async function submitCode(): Promise<void> {
+  message.value = null;
+  const typed = code.value.replace(/\s/g, '');
+  fieldError.value = new RegExp(`^\\d{${String(LOGIN_CODE_LENGTH)}}$`).test(typed)
+    ? undefined
+    : t('login.codeInvalid', { length: LOGIN_CODE_LENGTH });
+  if (fieldError.value) return;
+  working.value = 'code';
+  try {
+    await signInWithCode(props.slug.toLowerCase(), email.value.trim(), typed);
+    await proceed();
+  } catch (error) {
+    report(error);
+  } finally {
+    working.value = null;
+  }
+}
+
+function otherAddress(): void {
+  step.value = 'email';
+  message.value = null;
+  fieldError.value = undefined;
+}
 </script>
 
 <template>
-  <article class="sb-family-login">
+  <section class="sb-login">
     <p v-if="family === undefined" role="status">{{ t('family.loading') }}</p>
     <template v-else-if="family === null">
       <h1 tabindex="-1">{{ t('family.notFoundTitle') }}</h1>
       <p>{{ t('family.notFound') }}</p>
     </template>
-    <template v-else-if="page === 'invite'">
-      <h1 tabindex="-1">{{ t('family.inviteTitle', { name: family.name }) }}</h1>
-      <p>{{ t('family.inviteSoon') }}</p>
-    </template>
     <template v-else>
       <h1 tabindex="-1">{{ t('family.loginTitle', { name: family.name }) }}</h1>
-      <p>{{ t('family.loginSoon') }}</p>
+      <p v-if="working === 'link'" role="status">{{ t('login.linkWorking') }}</p>
+      <template v-else>
+        <SbButton
+          class="sb-login__wide"
+          :icon="faKey"
+          :disabled="working !== null"
+          @click="passkey"
+        >
+          {{ working === 'passkey' ? t('login.signingIn') : t('login.passkey') }}
+        </SbButton>
+
+        <template v-if="family.mailSignIn">
+          <p class="sb-login__or" aria-hidden="true">{{ t('login.or') }}</p>
+          <form
+            v-if="step === 'email'"
+            class="sb-login__form"
+            novalidate
+            :aria-label="t('login.byMail')"
+            @submit.prevent="sendCode"
+          >
+            <SbTextField
+              v-model="email"
+              type="email"
+              inputmode="email"
+              autocomplete="email"
+              required
+              :label="t('login.email')"
+              :error="fieldError"
+            />
+            <SbButton
+              class="sb-login__wide"
+              type="submit"
+              variant="secondary"
+              :icon="faEnvelope"
+              :disabled="working !== null"
+            >
+              {{ working === 'request' ? t('login.sending') : t('login.sendCode') }}
+            </SbButton>
+          </form>
+          <form
+            v-else
+            ref="codeForm"
+            class="sb-login__form"
+            novalidate
+            :aria-label="t('login.byMail')"
+            @submit.prevent="submitCode"
+          >
+            <p role="status">
+              {{ t('login.codeSent', { email: email.trim(), minutes: LOGIN_CODE_TTL_MINUTES }) }}
+            </p>
+            <SbTextField
+              v-model="code"
+              inputmode="numeric"
+              autocomplete="one-time-code"
+              required
+              :label="t('login.code')"
+              :error="fieldError"
+            />
+            <SbButton class="sb-login__wide" type="submit" :disabled="working !== null">
+              {{ working === 'code' ? t('login.signingIn') : t('login.signIn') }}
+            </SbButton>
+            <div class="sb-login__links">
+              <SbButton variant="ghost" :disabled="working !== null" @click="sendCode">
+                {{ t('login.resend') }}
+              </SbButton>
+              <SbButton variant="ghost" :disabled="working !== null" @click="otherAddress">
+                {{ t('login.otherAddress') }}
+              </SbButton>
+            </div>
+          </form>
+        </template>
+      </template>
+      <p
+        v-if="message"
+        :class="quiet ? 'sb-login__note' : 'sb-login__error'"
+        :role="quiet ? 'status' : 'alert'"
+      >
+        {{ message }}
+      </p>
     </template>
-  </article>
+  </section>
 </template>
 
 <style scoped>
-.sb-family-login {
+.sb-login {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
-  max-width: 36rem;
+  gap: 1.25rem;
   overflow-wrap: anywhere;
 }
 
 h1 {
   margin: 0;
-  font-size: 1.75rem;
+  font-size: 1.5rem;
+  text-align: center;
 }
 
 h1:focus {
@@ -66,5 +270,50 @@ h1:focus {
 
 p {
   margin: 0;
+}
+
+.sb-login__wide {
+  width: 100%;
+  justify-content: center;
+}
+
+.sb-login__or {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--sb-color-text-muted);
+  font-size: 0.875rem;
+}
+
+.sb-login__or::before,
+.sb-login__or::after {
+  flex: 1;
+  height: 1px;
+  background-color: var(--sb-color-border);
+  content: '';
+}
+
+.sb-login__form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.sb-login__links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.sb-login__error {
+  padding: 0.75rem 1rem;
+  color: var(--sb-color-error-fg);
+  background-color: var(--sb-color-error-bg);
+  border-radius: var(--sb-radius-m);
+}
+
+.sb-login__note {
+  color: var(--sb-color-text-muted);
 }
 </style>

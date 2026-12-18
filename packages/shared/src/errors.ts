@@ -55,6 +55,13 @@ export const ERROR_CODES = {
    * admin can never be disabled: whoever does it is active.
    */
   ADMIN_SELF: 'admin_self',
+  /**
+   * A sign-in code or the link of a sign-in mail did not work: wrong, used,
+   * expired, burnt by too many tries — always this one answer.
+   */
+  LOGIN_CODE_INVALID: 'login_code_invalid',
+  /** The invitation link is unknown, accepted, withdrawn or expired, or its family is not active. */
+  INVITATION_INVALID: 'invitation_invalid',
   /** A server admin with this address exists already. */
   ADMIN_EMAIL_TAKEN: 'admin_email_taken',
   /** The admin's status does not allow this step; `details.status` is the current one. */

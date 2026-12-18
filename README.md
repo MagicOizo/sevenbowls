@@ -164,8 +164,9 @@ disable and enable other admins, never themselves — so one active admin always
 
 ### Mail
 
-The server admin sets up mail at `/admin/settings`: one SMTP account that sends invitations and,
-later, sign-in codes. Passkeys work without mail. The rules:
+The server admin sets up mail at `/admin/settings`: one SMTP account that sends invitations and
+sign-in codes. Passkeys work without mail; without it, family login pages offer the passkey only. The
+rules:
 
 - **Encrypted connections only:** TLS from the first byte (port 465) or STARTTLS (port 587), where
   sending stops if the server offers no encryption. There is no unencrypted mode.

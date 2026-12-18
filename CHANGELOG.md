@@ -6,6 +6,33 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.2.0-slice.6 — 2026-12-18
+
+Family members sign in: with a code by mail, with the link in that mail, or with a passkey.
+
+- **The login page** `/f/<slug>/login` now signs in. A passkey asks for no address; only a member
+  of that family gets in — a passkey of another family, or of a server admin, fails like any other.
+  Or ask for a **code by mail**: six digits, valid for 10 minutes, five tries; the same mail holds a
+  link that signs in straight away. Asking for a code answers the same for every address, so the
+  page tells nobody who belongs to a family. At most three codes per address in 15 minutes. Without
+  mail on the instance, the page offers the passkey only.
+- **Accepting an invitation** at `/f/<slug>/invite` activates the account and signs in; the family
+  comes from the link, so it still works after the slug changed. Right after, the page offers once
+  to create a passkey.
+- **The app needs a session.** Without one it leads to the login page of the family this device
+  signed in to last, else of the default family, else to a short welcome page that asks for the
+  family's link — and back to the page asked for after signing in. The navigation shows only the
+  areas the member's role may read.
+- **Profile** `/profile`, behind the round button with your initials (top right on a phone, at the
+  foot of the sidebar on a wide screen): your passkeys — add, rename, remove — and signing out. The
+  last passkey may go too, as long as the instance can mail a code.
+- Sign-in pages share one quiet, centred frame with the language switch and the legal links.
+- The sign-in steps of families count under the auth rate limit; refreshing a session only under
+  the global one, since a household shares an address and every reload is a refresh.
+- **Log events** `FAMILY_LOGIN_CODE_REQUESTED` (sent, or why not), `FAMILY_SIGNED_IN` (with the
+  method), `FAMILY_SIGN_IN_FAILED` (with the reason), `FAMILY_INVITATION_ACCEPTED`,
+  `FAMILY_PASSKEY_ADDED`, `FAMILY_PASSKEY_RENAMED` and `FAMILY_PASSKEY_REMOVED` (IDs only).
+
 ## 0.2.0-slice.5 — 2026-12-18
 
 Server admins sign in with passkeys.

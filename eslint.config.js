@@ -97,6 +97,9 @@ export default tseslint.config(
             // or an error code (admin/account/error-text.ts).
             '/^admin\\.(setup\\.intro|admins\\.statuses|accountErrors)\\./',
             '/^components\\.dishCard\\.kids\\d$/',
+            // The family app's sentence for a passkey problem or an error
+            // code (lib/error-text.ts, Slice 8).
+            '/^errors\\./',
           ],
         },
       ],

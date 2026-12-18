@@ -65,7 +65,8 @@
         "purpose": {
           "test": "Testmail",
           "invitation": "Einladung",
-          "admin_invitation": "Admin-Einladung"
+          "admin_invitation": "Admin-Einladung",
+          "login_code": "Anmelde-Code"
         },
         "serverAnswer": "Antwort des Servers",
         "lastSendSummary": "{purpose} am {at}"

@@ -2,7 +2,10 @@ import { Router } from 'express';
 
 import { addPublicFamilyRoutes } from '../families/routes.js';
 import { addLegalRoutes } from '../legal/routes.js';
+import { createCeremonyStore } from '../passkeys/ceremonies.js';
+import { addFamilyPasskeyAuthRoutes, addFamilyPasskeyRoutes } from '../passkeys/family-routes.js';
 import type { ApiDeps } from './deps.js';
+import { addFamilyLoginRoutes } from './family-login-routes.js';
 import { createRequireAuth } from './middleware.js';
 import { addSessionRoutes } from './session-routes.js';
 
@@ -12,12 +15,18 @@ import { addSessionRoutes } from './session-routes.js';
  * token (invariant I-5, checked by auth/route-guards.test.ts).
  *
  * The family of a request comes from the signed-in user, never from the path:
- * `/f/<slug>` only chooses the login page.
+ * `/f/<slug>` only chooses the login page, and a sign-in there admits only
+ * members of that family (Slice 8).
  */
 export function createFamilyRouter(deps: ApiDeps): Router {
   const router = Router();
   const requireAuth = createRequireAuth(deps.pool, deps.keys, 'family');
   addSessionRoutes(router, deps, 'family', [requireAuth]);
+  addFamilyLoginRoutes(router, deps);
+  // One store per router, so per process, apart from the admin's.
+  const ceremonies = createCeremonyStore();
+  addFamilyPasskeyAuthRoutes(router, deps, ceremonies);
+  addFamilyPasskeyRoutes(router, deps, ceremonies);
   addLegalRoutes(router, deps);
   addPublicFamilyRoutes(router, deps);
   return router;

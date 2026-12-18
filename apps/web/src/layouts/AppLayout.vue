@@ -7,6 +7,7 @@ import SbLogo from '../design-system/components/SbLogo.vue';
 import { START_PATH } from '../router/paths';
 import AppFooter from './AppFooter.vue';
 import AppNav from './AppNav.vue';
+import ProfileLink from './ProfileLink.vue';
 
 /**
  * The family app's frame (Notes/sevenbowls-plan.md §2.9), mobile first:
@@ -14,7 +15,9 @@ import AppNav from './AppNav.vue';
  *    fixed to the bottom edge — shopping is done one-handed;
  *  - from 48rem: a sidebar with logo, navigation and footer, the page beside
  *    it scrolling on its own.
- * The DOM order (logo, navigation, page, footer) is the tab order in both.
+ * The DOM order (logo, navigation, profile, page, footer) is the tab order in
+ * both. The profile button sits at the top right on a phone and at the foot
+ * of the sidebar on a wide screen (Slice 8).
  */
 const { t } = useI18n();
 const route = useRoute();
@@ -46,6 +49,7 @@ watch(
         </RouterLink>
       </header>
       <AppNav class="sb-layout__nav" />
+      <ProfileLink class="sb-layout__profile" />
     </div>
     <main id="main" ref="main" class="sb-layout__main" tabindex="-1">
       <RouterView />
@@ -56,6 +60,7 @@ watch(
 
 <style scoped>
 .sb-layout {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-height: 100vh;
@@ -104,6 +109,12 @@ watch(
   padding: 0.25rem 0.25rem calc(0.25rem + env(safe-area-inset-bottom));
   background-color: var(--sb-color-surface);
   border-top: 1px solid var(--sb-color-border);
+}
+
+.sb-layout__profile {
+  position: absolute;
+  top: 0.75rem;
+  right: 1rem;
 }
 
 .sb-layout__main {
@@ -155,6 +166,11 @@ watch(
     padding: 0;
     background: none;
     border: 0;
+  }
+
+  .sb-layout__profile {
+    position: static;
+    margin-top: auto;
   }
 
   .sb-layout__main {

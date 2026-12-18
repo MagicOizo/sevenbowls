@@ -28,5 +28,6 @@ export * from './admins.js';
 export * from './errors.js';
 export * from './families.js';
 export * from './locales.js';
+export * from './login.js';
 export * from './permissions.js';
 export * from './settings.js';

@@ -421,7 +421,7 @@ describe('families', () => {
     assert.equal((await request(app).get('/api/v1/families/default')).status, 404);
 
     const bySlug = await request(app).get(`/api/v1/families/by-slug/${FAMILY_A.slug}`);
-    assert.deepEqual(bySlug.body, { slug: FAMILY_A.slug, name: FAMILY_A.name });
+    assert.deepEqual(bySlug.body, { slug: FAMILY_A.slug, name: FAMILY_A.name, mailSignIn: true });
     assert.equal((await request(app).get('/api/v1/families/by-slug/nobody')).status, 404);
     assert.equal((await request(app).get('/api/v1/families/by-slug/%20x')).status, 404);
   });

@@ -1,4 +1,4 @@
-import { type PublicFamily, isFamilySlug } from '@sevenbowls/shared';
+import { type FamilyLoginInfo, type PublicFamily, isFamilySlug } from '@sevenbowls/shared';
 
 /**
  * The two questions the family app asks before anyone signs in (Slice 6):
@@ -13,24 +13,30 @@ function isPublicFamily(body: unknown): body is PublicFamily {
   return isFamilySlug(slug) && typeof name === 'string' && name !== '';
 }
 
-async function ask(path: string): Promise<PublicFamily | null> {
+async function ask(path: string): Promise<unknown> {
   try {
     const response = await fetch(path, { headers: { Accept: 'application/json' } });
     if (!response.ok) return null;
-    const body: unknown = await response.json();
-    return isPublicFamily(body) ? body : null;
+    return (await response.json()) as unknown;
   } catch {
     return null;
   }
 }
 
 /** The default family of the instance (the home-lab case), or null. */
-export function fetchDefaultFamily(): Promise<PublicFamily | null> {
-  return ask('/api/v1/families/default');
+export async function fetchDefaultFamily(): Promise<PublicFamily | null> {
+  const body = await ask('/api/v1/families/default');
+  return isPublicFamily(body) ? { slug: body.slug, name: body.name } : null;
 }
 
-/** The active family with this slug, or null. */
-export function fetchFamilyBySlug(slug: string): Promise<PublicFamily | null> {
-  if (!isFamilySlug(slug)) return Promise.resolve(null);
-  return ask(`/api/v1/families/by-slug/${encodeURIComponent(slug)}`);
+/**
+ * The active family with this slug, or null, with the ways its login page
+ * offers (Slice 8): a sign-in code only when the instance can mail one.
+ */
+export async function fetchFamilyBySlug(slug: string): Promise<FamilyLoginInfo | null> {
+  if (!isFamilySlug(slug)) return null;
+  const body = await ask(`/api/v1/families/by-slug/${encodeURIComponent(slug)}`);
+  if (!isPublicFamily(body)) return null;
+  const { mailSignIn } = body as Partial<FamilyLoginInfo>;
+  return { slug: body.slug, name: body.name, mailSignIn: mailSignIn === true };
 }

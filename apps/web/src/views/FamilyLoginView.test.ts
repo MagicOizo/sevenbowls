@@ -3,37 +3,19 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { createMemoryHistory, createRouter } from 'vue-router';
 
 import { i18n } from '../lib/i18n';
+import { FAMILY_STORAGE_KEY } from '../lib/last-family';
 import { resetLegal } from '../lib/legal';
-import { followPageTitle, routes } from '../router';
+import { resetSession, session } from '../lib/session';
+import { followPageTitle, guardSession, routes } from '../router';
 import { axeViolations } from '../test/axe';
+import { type Call, sessionAnswer, stubFamilyApi, TEST_SESSION } from '../test/family-api';
 
 let stopTitle: (() => void) | undefined;
-
-/** Answers the public family questions; everything else gets the version answer. */
-function stubFamilies(families: { default?: string; active: string[] }) {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (input: string) => {
-      if (input === '/api/v1/families/default') {
-        return families.default
-          ? Response.json({ slug: families.default, name: `Familie ${families.default}` })
-          : Response.json({ error: { code: 'not_found', message: 'x' } }, { status: 404 });
-      }
-      const match = /^\/api\/v1\/families\/by-slug\/(.+)$/.exec(input);
-      if (match) {
-        return families.active.includes(match[1]!)
-          ? Response.json({ slug: match[1], name: `Familie ${match[1]!}` })
-          : Response.json({ error: { code: 'not_found', message: 'x' } }, { status: 404 });
-      }
-      if (input === '/api/v1/legal') return Response.json({ imprint: {}, privacy: {} });
-      return Response.json({ name: 'Sevenbowls', version: '1', environment: 'test' });
-    }),
-  );
-}
 
 async function mountAt(path: string) {
   const router = createRouter({ history: createMemoryHistory(), routes });
   stopTitle = followPageTitle(router);
+  guardSession(router);
   await router.push(path);
   const wrapper = mount(
     { template: '<RouterView />' },
@@ -43,53 +25,339 @@ async function mountAt(path: string) {
   return { wrapper, router };
 }
 
-describe('family pages before sign-in', () => {
+/** The body of the last call to a path. */
+function sentTo(calls: Call[], path: string): unknown {
+  return calls.filter((call) => call.path === path).at(-1)?.body;
+}
+
+/** Puts a fragment into the address, as a link from a mail does. */
+function openWithFragment(path: string): void {
+  window.history.replaceState(null, '', path);
+}
+
+describe('signing in to a family', () => {
   afterEach(() => {
     stopTitle?.();
     resetLegal();
+    resetSession();
     vi.unstubAllGlobals();
     i18n.global.locale.value = 'de';
+    window.localStorage.clear();
+    window.history.replaceState(null, '', '/');
     document.body.innerHTML = '';
   });
 
-  test('/ leads to the sign-in of the default family', async () => {
-    stubFamilies({ default: 'mueller', active: ['mueller'] });
-    const { wrapper, router } = await mountAt('/');
-    expect(router.currentRoute.value.path).toBe('/f/mueller/login');
-    expect(wrapper.get('h1').text()).toBe('Anmelden bei Familie mueller');
-    expect(document.title).toBe('Anmeldung · Sevenbowls');
-    wrapper.unmount();
+  describe('where the app leads', () => {
+    test('/ leads to the sign-in of the default family', async () => {
+      stubFamilyApi({ defaultFamily: 'mueller', active: ['mueller'] });
+      const { wrapper, router } = await mountAt('/');
+      expect(router.currentRoute.value.path).toBe('/f/mueller/login');
+      expect(wrapper.get('h1').text()).toBe('Anmelden bei Familie mueller');
+      expect(document.title).toBe('Anmeldung · Sevenbowls');
+      wrapper.unmount();
+    });
+
+    test('the family this device signed in to last goes before the default', async () => {
+      window.localStorage.setItem(FAMILY_STORAGE_KEY, 'schmidt');
+      stubFamilyApi({ defaultFamily: 'mueller', active: ['mueller', 'schmidt'] });
+      const { router, wrapper } = await mountAt('/');
+      expect(router.currentRoute.value.path).toBe('/f/schmidt/login');
+      wrapper.unmount();
+    });
+
+    test('without any family the welcome page asks for the link', async () => {
+      stubFamilyApi();
+      const { router, wrapper } = await mountAt('/');
+      expect(router.currentRoute.value.path).toBe('/welcome');
+      expect(wrapper.get('h1').text()).toBe('Willkommen bei Sevenbowls');
+      expect(document.title).toBe('Willkommen · Sevenbowls');
+      wrapper.unmount();
+    });
+
+    test('offline, the welcome page too — nothing gets stuck', async () => {
+      vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')));
+      const { router, wrapper } = await mountAt('/');
+      expect(router.currentRoute.value.path).toBe('/welcome');
+      wrapper.unmount();
+    });
+
+    test('an area without a session leads to the sign-in and back after it', async () => {
+      stubFamilyApi({ defaultFamily: 'mueller', active: ['mueller'] });
+      const { router, wrapper } = await mountAt('/shopping');
+      expect(router.currentRoute.value.fullPath).toBe('/f/mueller/login?redirect=/shopping');
+      wrapper.unmount();
+    });
+
+    test('with a session, / and the own login page lead to the week plan', async () => {
+      stubFamilyApi({ session: TEST_SESSION, active: ['mueller', 'schmidt'] });
+      const start = await mountAt('/');
+      expect(start.router.currentRoute.value.path).toBe('/plan');
+      start.wrapper.unmount();
+      const own = await mountAt('/f/mueller/login');
+      expect(own.router.currentRoute.value.path).toBe('/plan');
+      own.wrapper.unmount();
+      // Another family's page stays: it is a deliberate way into that one.
+      const other = await mountAt('/f/schmidt/login');
+      expect(other.router.currentRoute.value.path).toBe('/f/schmidt/login');
+      other.wrapper.unmount();
+    });
   });
 
-  test('/ leads to the week plan without a default family', async () => {
-    stubFamilies({ active: [] });
-    const { wrapper, router } = await mountAt('/');
-    expect(router.currentRoute.value.path).toBe('/plan');
-    wrapper.unmount();
+  describe('the login page', () => {
+    test('a code by mail signs in and remembers the family', async () => {
+      const calls = stubFamilyApi({
+        active: ['mueller'],
+        handler: (call) => {
+          if (call.path === '/api/v1/auth/code/request') return new Response(null, { status: 204 });
+          if (call.path === '/api/v1/auth/code/verify') return sessionAnswer();
+          return undefined;
+        },
+      });
+      const { router, wrapper } = await mountAt('/f/mueller/login?redirect=/shopping');
+      await wrapper.get('input[type="email"]').setValue(' anna@mueller.test ');
+      await wrapper.get('form').trigger('submit');
+      await flushPromises();
+      expect(sentTo(calls, '/api/v1/auth/code/request')).toEqual({
+        slug: 'mueller',
+        email: 'anna@mueller.test',
+      });
+      expect(wrapper.text()).toContain('Wenn anna@mueller.test zu dieser Familie gehört');
+      expect(document.activeElement?.getAttribute('autocomplete')).toBe('one-time-code');
+
+      await wrapper.get('input[autocomplete="one-time-code"]').setValue('123 456');
+      await wrapper.get('form').trigger('submit');
+      await flushPromises();
+      expect(sentTo(calls, '/api/v1/auth/code/verify')).toEqual({
+        slug: 'mueller',
+        email: 'anna@mueller.test',
+        code: '123456',
+      });
+      expect(router.currentRoute.value.path).toBe('/shopping');
+      expect(session.value?.user.displayName).toBe('Anna Müller');
+      expect(window.localStorage.getItem(FAMILY_STORAGE_KEY)).toBe('mueller');
+      wrapper.unmount();
+    });
+
+    test('a wrong code is said in words, and the form checks the shape first', async () => {
+      const calls = stubFamilyApi({
+        active: ['mueller'],
+        handler: (call) => {
+          if (call.path === '/api/v1/auth/code/request') return new Response(null, { status: 204 });
+          if (call.path === '/api/v1/auth/code/verify') {
+            return Response.json(
+              { error: { code: 'login_code_invalid', message: 'x' } },
+              { status: 401 },
+            );
+          }
+          return undefined;
+        },
+      });
+      const { wrapper } = await mountAt('/f/mueller/login');
+      await wrapper.get('input[type="email"]').setValue('not-an-address');
+      await wrapper.get('form').trigger('submit');
+      await flushPromises();
+      expect(wrapper.text()).toContain('Bitte eine E-Mail-Adresse eingeben.');
+      expect(sentTo(calls, '/api/v1/auth/code/request')).toBeUndefined();
+
+      await wrapper.get('input[type="email"]').setValue('anna@mueller.test');
+      await wrapper.get('form').trigger('submit');
+      await flushPromises();
+      await wrapper.get('input[autocomplete="one-time-code"]').setValue('12');
+      await wrapper.get('form').trigger('submit');
+      await flushPromises();
+      expect(wrapper.text()).toContain('Der Code hat 6 Ziffern.');
+
+      await wrapper.get('input[autocomplete="one-time-code"]').setValue('654321');
+      await wrapper.get('form').trigger('submit');
+      await flushPromises();
+      expect(wrapper.get('[role="alert"]').text()).toContain('Der Code oder Link stimmt nicht');
+      wrapper.unmount();
+    });
+
+    test('without mail on the instance only the passkey is offered', async () => {
+      stubFamilyApi({ active: ['mueller'], mailSignIn: false });
+      const { wrapper } = await mountAt('/f/mueller/login');
+      expect(wrapper.text()).toContain('Mit Passkey anmelden');
+      expect(wrapper.find('input[type="email"]').exists()).toBe(false);
+      wrapper.unmount();
+    });
+
+    test('the link of a sign-in mail signs in and leaves the address clean', async () => {
+      const calls = stubFamilyApi({
+        active: ['mueller'],
+        handler: (call) => (call.path === '/api/v1/auth/code/link' ? sessionAnswer() : undefined),
+      });
+      openWithFragment('/f/mueller/login#the-token');
+      const { router, wrapper } = await mountAt('/f/mueller/login');
+      expect(sentTo(calls, '/api/v1/auth/code/link')).toEqual({ token: 'the-token' });
+      expect(window.location.hash).toBe('');
+      expect(router.currentRoute.value.path).toBe('/plan');
+      wrapper.unmount();
+    });
+
+    test('a link opened in a tab that shows the page already signs in too', async () => {
+      const calls = stubFamilyApi({
+        active: ['mueller'],
+        handler: (call) => (call.path === '/api/v1/auth/code/link' ? sessionAnswer() : undefined),
+      });
+      const { router, wrapper } = await mountAt('/f/mueller/login');
+      openWithFragment('/f/mueller/login#late-token');
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+      await flushPromises();
+      expect(sentTo(calls, '/api/v1/auth/code/link')).toEqual({ token: 'late-token' });
+      expect(router.currentRoute.value.path).toBe('/plan');
+      wrapper.unmount();
+    });
+
+    test('an unknown slug says so', async () => {
+      stubFamilyApi({ active: [] });
+      const { wrapper } = await mountAt('/f/nobody/login');
+      expect(wrapper.get('h1').text()).toBe('Familie nicht gefunden');
+      wrapper.unmount();
+    });
   });
 
-  test('/ leads to the week plan when the network fails', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')));
-    const { wrapper, router } = await mountAt('/');
-    expect(router.currentRoute.value.path).toBe('/plan');
-    wrapper.unmount();
+  describe('the invitation page', () => {
+    const INFO = {
+      familyName: 'Familie mueller',
+      familySlug: 'mueller',
+      email: 'ben@mueller.test',
+      displayName: 'Ben',
+    };
+
+    test('names family and person; accepting signs in and goes to the plan', async () => {
+      const calls = stubFamilyApi({
+        handler: (call) => {
+          if (call.path === '/api/v1/auth/invitation/info') return Response.json(INFO);
+          if (call.path === '/api/v1/auth/invitation/accept') return sessionAnswer();
+          return undefined;
+        },
+      });
+      // The slug in the link may be an old one: the token decides.
+      openWithFragment('/f/old-slug/invite#invite-token');
+      const { router, wrapper } = await mountAt('/f/old-slug/invite');
+      expect(window.location.hash).toBe('');
+      expect(wrapper.get('h1').text()).toBe('Einladung zu Familie mueller');
+      expect(wrapper.text()).toContain('ben@mueller.test');
+      expect(document.title).toBe('Einladung · Sevenbowls');
+
+      await wrapper.get('button').trigger('click');
+      await flushPromises();
+      expect(sentTo(calls, '/api/v1/auth/invitation/accept')).toEqual({ token: 'invite-token' });
+      // No passkeys in this browser: straight on, no offer.
+      expect(router.currentRoute.value.path).toBe('/plan');
+      wrapper.unmount();
+    });
+
+    test('offers a passkey once, where the browser can make one', async () => {
+      vi.stubGlobal('PublicKeyCredential', function PublicKeyCredential() {});
+      stubFamilyApi({
+        handler: (call) => {
+          if (call.path === '/api/v1/auth/invitation/info') return Response.json(INFO);
+          if (call.path === '/api/v1/auth/invitation/accept') return sessionAnswer();
+          return undefined;
+        },
+      });
+      openWithFragment('/f/mueller/invite#invite-token');
+      const { router, wrapper } = await mountAt('/f/mueller/invite');
+      await wrapper.get('button').trigger('click');
+      await flushPromises();
+      expect(wrapper.get('h1').text()).toBe('Passkey anlegen?');
+      expect(document.activeElement).toBe(wrapper.get('h1').element);
+      const later = wrapper.findAll('button').find((button) => button.text() === 'Später');
+      await later!.trigger('click');
+      await flushPromises();
+      expect(router.currentRoute.value.path).toBe('/plan');
+      wrapper.unmount();
+    });
+
+    test('an invalid or keyless link says so', async () => {
+      stubFamilyApi({
+        handler: (call) =>
+          call.path === '/api/v1/auth/invitation/info'
+            ? Response.json(
+                { error: { code: 'invitation_invalid', message: 'x' } },
+                { status: 400 },
+              )
+            : undefined,
+      });
+      openWithFragment('/f/mueller/invite#used');
+      const used = await mountAt('/f/mueller/invite');
+      expect(used.wrapper.get('h1').text()).toBe('Einladung nicht gültig');
+      expect(used.wrapper.text()).toContain('abgelaufen');
+      used.wrapper.unmount();
+
+      openWithFragment('/f/mueller/invite');
+      const keyless = await mountAt('/f/mueller/invite');
+      expect(keyless.wrapper.text()).toContain('Dem Link fehlt sein Schlüssel.');
+      keyless.wrapper.unmount();
+    });
   });
 
-  test('an invitation link names the family; an unknown slug says so', async () => {
-    stubFamilies({ active: ['mueller'] });
-    const invite = await mountAt('/f/mueller/invite');
-    expect(invite.wrapper.get('h1').text()).toBe('Einladung zu Familie mueller');
-    invite.wrapper.unmount();
+  describe('the profile', () => {
+    test('lists the passkeys and signs out to the family login', async () => {
+      const calls = stubFamilyApi({
+        session: TEST_SESSION,
+        active: ['mueller'],
+        handler: (call) =>
+          call.path === '/api/v1/passkeys'
+            ? Response.json({
+                passkeys: [
+                  {
+                    id: 'kAAAAAAAAAAA',
+                    name: 'Chrome · Android',
+                    createdAt: '2026-12-18T10:00:00.000Z',
+                    lastUsedAt: null,
+                    synced: true,
+                  },
+                ],
+              })
+            : undefined,
+      });
+      const { router, wrapper } = await mountAt('/profile');
+      expect(wrapper.text()).toContain('anna@mueller.test');
+      expect(wrapper.text()).toContain('Chrome · Android');
+      expect(wrapper.text()).toContain('Synchronisiert');
 
-    const unknown = await mountAt('/f/nobody/login');
-    expect(unknown.wrapper.get('h1').text()).toBe('Familie nicht gefunden');
-    unknown.wrapper.unmount();
+      const signOut = wrapper.findAll('button').find((button) => button.text() === 'Abmelden');
+      await signOut!.trigger('click');
+      await flushPromises();
+      expect(calls.some((call) => call.path === '/api/v1/auth/logout')).toBe(true);
+      expect(router.currentRoute.value.path).toBe('/f/mueller/login');
+      expect(session.value).toBeNull();
+      wrapper.unmount();
+    });
   });
 
-  test.each(['de', 'en'] as const)('has no detectable violations (%s)', async (locale) => {
-    i18n.global.locale.value = locale;
-    stubFamilies({ active: ['mueller'] });
-    await mountAt('/f/mueller/login');
-    expect(await axeViolations(document.body)).toEqual([]);
+  describe('accessibility', () => {
+    test.each(['de', 'en'] as const)('login page, code step (%s)', async (locale) => {
+      i18n.global.locale.value = locale;
+      stubFamilyApi({
+        active: ['mueller'],
+        handler: (call) =>
+          call.path === '/api/v1/auth/code/request'
+            ? new Response(null, { status: 204 })
+            : undefined,
+      });
+      const { wrapper } = await mountAt('/f/mueller/login');
+      expect(await axeViolations(document.body)).toEqual([]);
+      await wrapper.get('input[type="email"]').setValue('anna@mueller.test');
+      await wrapper.get('form').trigger('submit');
+      await flushPromises();
+      expect(await axeViolations(document.body)).toEqual([]);
+    });
+
+    test.each(['de', 'en'] as const)('welcome and profile (%s)', async (locale) => {
+      i18n.global.locale.value = locale;
+      stubFamilyApi();
+      const welcome = await mountAt('/welcome');
+      expect(await axeViolations(document.body)).toEqual([]);
+      welcome.wrapper.unmount();
+      document.body.innerHTML = '';
+      resetSession();
+      stubFamilyApi({ session: TEST_SESSION });
+      await mountAt('/profile');
+      expect(await axeViolations(document.body)).toEqual([]);
+    });
   });
 });

@@ -188,3 +188,41 @@ export function invitationMail(
     ],
   };
 }
+
+/**
+ * A sign-in code for a family member (Slice 8): the code to type on the page
+ * that asked for it, and a link that signs in whichever browser opens it.
+ */
+export function loginCodeMail(
+  locale: Locale,
+  fields: { name: string; familyName: string; code: string; link: string; validMinutes: number },
+): MailContent {
+  const { name, familyName, code, link, validMinutes } = fields;
+  const de = locale === 'de';
+  return {
+    subject: de ? `Sevenbowls: dein Anmelde-Code ${code}` : `Sevenbowls: your sign-in code ${code}`,
+    blocks: [
+      { kind: 'paragraph', text: de ? `Hallo ${name},` : `Hello ${name},` },
+      {
+        kind: 'paragraph',
+        text: de
+          ? `mit diesem Code meldest du dich bei „${familyName}“ an:`
+          : `use this code to sign in to “${familyName}”:`,
+      },
+      { kind: 'code', text: code },
+      {
+        kind: 'paragraph',
+        text: de
+          ? 'Oder melde dich direkt über diesen Link an:'
+          : 'Or sign in straight away with this link:',
+      },
+      { kind: 'link', label: de ? 'Anmelden' : 'Sign in', href: link },
+      {
+        kind: 'paragraph',
+        text: de
+          ? `Code und Link gelten ${String(validMinutes)} Minuten und nur einmal. Wenn du keinen Code angefordert hast, ignoriere diese Mail einfach; ohne den Code kommt niemand in dein Konto.`
+          : `The code and the link are valid for ${String(validMinutes)} minutes and work once. If you did not ask for a code, simply ignore this mail; nobody gets into your account without it.`,
+      },
+    ],
+  };
+}

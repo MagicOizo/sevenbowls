@@ -42,3 +42,16 @@ export function familyPath(slug: string, page: FamilyPage): string {
 
 /** The same as a pattern, for the service worker's allowlist. */
 export const FAMILY_PATH_PATTERN = new RegExp(`^/f/[a-z0-9-]+/(${FAMILY_PAGES.join('|')})$`);
+
+/**
+ * The signed-in member's own page, outside the main navigation (Slice 8,
+ * decided 2026-12-18): reached by the round button with their initials.
+ */
+export const PROFILE_PATH = '/profile';
+
+/**
+ * Where the app leads without a session when it knows no family: neither one
+ * this device signed in to before, nor a default of the instance. It only
+ * asks for the family's link — the app has no list of families to offer.
+ */
+export const WELCOME_PATH = '/welcome';

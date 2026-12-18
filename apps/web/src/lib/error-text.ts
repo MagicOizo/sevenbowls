@@ -1,0 +1,40 @@
+import type { useI18n } from 'vue-i18n';
+
+import { PasskeyError } from './passkeys';
+import { ApiError } from './session';
+
+type Translate = ReturnType<typeof useI18n>['t'];
+
+/** The API codes the family app has a sentence for (`errors.*`). */
+const KNOWN = [
+  'passkey_failed',
+  'passkey_last',
+  'login_code_invalid',
+  'invitation_invalid',
+  'not_found',
+  'unauthenticated',
+  'rate_limited',
+  'maintenance',
+] as const;
+
+type Known = (typeof KNOWN)[number];
+
+function isKnown(code: string): code is Known {
+  return (KNOWN as readonly string[]).includes(code);
+}
+
+/**
+ * The sentence for a failed step: what the browser's passkey dialog said, the
+ * API's own codes, and the general one — translated from the code, never the
+ * API's English message (§2.2).
+ */
+export function errorText(t: Translate, error: unknown): string {
+  if (error instanceof PasskeyError) return t(`errors.passkey.${error.problem}`);
+  if (error instanceof ApiError && isKnown(error.code)) return t(`errors.${error.code}`);
+  return t('errors.other');
+}
+
+/** Whether the person closed the browser's passkey dialog: a choice, said quietly. */
+export function isCancelled(error: unknown): boolean {
+  return error instanceof PasskeyError && error.problem === 'cancelled';
+}

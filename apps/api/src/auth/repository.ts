@@ -85,6 +85,24 @@ export async function findUserById(db: Queryable, id: string): Promise<AuthUser 
   return row ? toAuthUser(row) : null;
 }
 
+/**
+ * The member of the family with this slug who has this address, or null.
+ * Addresses are unique per family (§2.3), so there is at most one; the same
+ * person in another family is another user.
+ */
+export async function findFamilyUserByEmail(
+  db: Queryable,
+  slug: string,
+  email: string,
+): Promise<AuthUser | null> {
+  const result = await db.query<UserRow>(
+    `SELECT ${USER_COLUMNS} FROM ${USER_FROM} WHERE f.slug = $1 AND u.email = $2`,
+    [slug, email],
+  );
+  const row = result.rows[0];
+  return row ? toAuthUser(row) : null;
+}
+
 /** A refresh token's row together with its user. */
 export interface RefreshTokenRecord {
   id: string;

@@ -133,10 +133,15 @@ token rotates on every use; family sessions die after 90 days unused, admin sess
 sign-in, however often they are refreshed. A rotated refresh token shown again ends every session of
 that user in that world. The signing keys are random on every start and live only in memory, so a
 restart of the API costs each client one refresh. Server admins sign in with passkeys (Slice 7,
-below); family members get their sign-in with mail codes and passkeys in Slice 8. Tests make sessions
-with `issueSession()`.
+below). Family members sign in on `/f/<slug>/login` with a passkey or a six-digit code by mail
+(`auth/login-codes.ts`, `auth/family-login-routes.ts`; table `login_codes`, code hashed with its row
+ID as salt, 10 minutes, five tries, three codes per address in 15 minutes); the same mail holds a
+link that signs in once. Accepting an invitation signs in too. Only members of the page's family
+get in, whatever the passkey. In the dev stack the mails land in Mailpit (`:8025`). Tests make
+sessions with `issueSession()`.
 
-**Passkeys** (`passkeys/`): WebAuthn through `@simplewebauthn/server`, with the instance's rules in
+**Passkeys** (`passkeys/`, admin and family routes side by side, shared parts in
+`passkeys/shared.ts`): WebAuthn through `@simplewebauthn/server`, with the instance's rules in
 `passkeys/webauthn.ts` — discoverable passkeys, user verification required, no attestation, and only
 answers without a certificate chain (a chain would make the library fetch revocation lists from
 addresses a client chose). RP ID and origin come from `PUBLIC_URL` (`config.webAuthn`); the dev
@@ -174,35 +179,42 @@ machine, and the Dockerfile deletes it from the image.
 `sevenbowls event=<NAME> level=… key=value …`, carrying IDs and never content or secrets. Filter with
 `docker compose logs app | grep AUTH_`. The catalogue:
 
-| Event                         | Level | When                                                                 |
-| ----------------------------- | ----- | -------------------------------------------------------------------- |
-| `AUTH_LOGOUT`                 | info  | a session was ended by its owner                                     |
-| `AUTH_UNAUTHENTICATED`        | warn  | a request without a valid access token (an expired one stays silent) |
-| `AUTH_FORBIDDEN`              | warn  | a signed-in user lacked the permission                               |
-| `AUTH_REFRESH_REUSE`          | warn  | a rotated refresh token came back; every session of the user ended   |
-| `ADMIN_SETUP_LINK_CREATED`    | warn  | `admin-create` issued a setup link                                   |
-| `ADMIN_RECOVERY_LINK_CREATED` | warn  | `admin-recover` issued a recovery link (nothing changed yet)         |
-| `ADMIN_SETUP_COMPLETED`       | warn  | a setup, recovery or invitation link was redeemed with a passkey     |
-| `ADMIN_SIGNED_IN`             | info  | a server admin signed in with a passkey                              |
-| `ADMIN_SIGN_IN_FAILED`        | warn  | a passkey sign-in, setup or registration failed; `reason` says why   |
-| `ADMIN_PASSKEY_ADDED`         | warn  | an admin added a passkey to their account                            |
-| `ADMIN_PASSKEY_RENAMED`       | info  | an admin renamed one of their passkeys                               |
-| `ADMIN_PASSKEY_REMOVED`       | warn  | an admin removed one of their passkeys                               |
-| `ADMIN_INVITED`               | warn  | an admin invited another server admin, or sent the link again        |
-| `ADMIN_STATUS_CHANGED`        | warn  | an admin disabled, enabled or withdrew another admin                 |
-| `ADMIN_ACCESS_BLOCKED`        | warn  | a request to `/admin/` from outside `ADMIN_ALLOWED_NETWORKS`         |
-| `ADMIN_SETTINGS_CHANGED`      | warn  | a server admin changed system settings (keys only, never values)     |
-| `ADMIN_FAMILY_CREATED`        | info  | a server admin created a family                                      |
-| `ADMIN_FAMILY_CHANGED`        | info  | a family was renamed or got a new slug (field names only)            |
-| `ADMIN_FAMILY_STATUS_CHANGED` | warn  | a family was locked, unlocked, deleted or restored; sessions ended   |
-| `ADMIN_FAMILY_PURGED`         | warn  | a deleted family was removed for good                                |
-| `ADMIN_DEFAULT_FAMILY_SET`    | info  | the default family behind `/` was set or cleared                     |
-| `ADMIN_INVITATION_CREATED`    | warn  | an invitation link was issued (or issued again)                      |
-| `ADMIN_INVITATION_REVOKED`    | warn  | an invitation was withdrawn, with its pending user                   |
-| `SETTINGS_SECRET_UNREADABLE`  | error | a stored secret does not decrypt: `CONFIG_ENCRYPTION_KEY` changed    |
-| `MAIL_SENT`                   | info  | the mail server took a mail (purpose, user ID, server)               |
-| `MAIL_SEND_FAILED`            | error | the mail server refused or did not answer (codes, no address)        |
-| `MAIL_NOT_CONFIGURED`         | warn  | a mail was due, but mail is off or incomplete; nothing was attempted |
+| Event                         | Level     | When                                                                 |
+| ----------------------------- | --------- | -------------------------------------------------------------------- |
+| `AUTH_LOGOUT`                 | info      | a session was ended by its owner                                     |
+| `AUTH_UNAUTHENTICATED`        | warn      | a request without a valid access token (an expired one stays silent) |
+| `AUTH_FORBIDDEN`              | warn      | a signed-in user lacked the permission                               |
+| `AUTH_REFRESH_REUSE`          | warn      | a rotated refresh token came back; every session of the user ended   |
+| `ADMIN_SETUP_LINK_CREATED`    | warn      | `admin-create` issued a setup link                                   |
+| `ADMIN_RECOVERY_LINK_CREATED` | warn      | `admin-recover` issued a recovery link (nothing changed yet)         |
+| `ADMIN_SETUP_COMPLETED`       | warn      | a setup, recovery or invitation link was redeemed with a passkey     |
+| `ADMIN_SIGNED_IN`             | info      | a server admin signed in with a passkey                              |
+| `ADMIN_SIGN_IN_FAILED`        | warn      | a passkey sign-in, setup or registration failed; `reason` says why   |
+| `ADMIN_PASSKEY_ADDED`         | warn      | an admin added a passkey to their account                            |
+| `ADMIN_PASSKEY_RENAMED`       | info      | an admin renamed one of their passkeys                               |
+| `ADMIN_PASSKEY_REMOVED`       | warn      | an admin removed one of their passkeys                               |
+| `ADMIN_INVITED`               | warn      | an admin invited another server admin, or sent the link again        |
+| `ADMIN_STATUS_CHANGED`        | warn      | an admin disabled, enabled or withdrew another admin                 |
+| `ADMIN_ACCESS_BLOCKED`        | warn      | a request to `/admin/` from outside `ADMIN_ALLOWED_NETWORKS`         |
+| `ADMIN_SETTINGS_CHANGED`      | warn      | a server admin changed system settings (keys only, never values)     |
+| `ADMIN_FAMILY_CREATED`        | info      | a server admin created a family                                      |
+| `ADMIN_FAMILY_CHANGED`        | info      | a family was renamed or got a new slug (field names only)            |
+| `ADMIN_FAMILY_STATUS_CHANGED` | warn      | a family was locked, unlocked, deleted or restored; sessions ended   |
+| `ADMIN_FAMILY_PURGED`         | warn      | a deleted family was removed for good                                |
+| `ADMIN_DEFAULT_FAMILY_SET`    | info      | the default family behind `/` was set or cleared                     |
+| `ADMIN_INVITATION_CREATED`    | warn      | an invitation link was issued (or issued again)                      |
+| `ADMIN_INVITATION_REVOKED`    | warn      | an invitation was withdrawn, with its pending user                   |
+| `FAMILY_LOGIN_CODE_REQUESTED` | info/warn | a sign-in code was asked for: sent, or why not (no address)          |
+| `FAMILY_SIGNED_IN`            | info      | a member signed in (method: code, link, passkey, invitation)         |
+| `FAMILY_SIGN_IN_FAILED`       | warn      | a family sign-in, invitation or new passkey failed, with the reason  |
+| `FAMILY_INVITATION_ACCEPTED`  | warn      | an invited person accepted: the account is active                    |
+| `FAMILY_PASSKEY_ADDED`        | warn      | a member added a passkey to their own account                        |
+| `FAMILY_PASSKEY_RENAMED`      | info      | a member renamed one of their passkeys                               |
+| `FAMILY_PASSKEY_REMOVED`      | warn      | a member removed one of their passkeys                               |
+| `SETTINGS_SECRET_UNREADABLE`  | error     | a stored secret does not decrypt: `CONFIG_ENCRYPTION_KEY` changed    |
+| `MAIL_SENT`                   | info      | the mail server took a mail (purpose, user ID, server)               |
+| `MAIL_SEND_FAILED`            | error     | the mail server refused or did not answer (codes, no address)        |
+| `MAIL_NOT_CONFIGURED`         | warn      | a mail was due, but mail is off or incomplete; nothing was attempted |
 
 `lib/log.test.ts` fails when an event is missing from this table.
 
@@ -224,8 +236,11 @@ imports from it; the admin area may use the design system, `lib/` and `component
 
 **Layout and navigation:** the family app's areas are `/plan` (start), `/dishes`, `/shopping`,
 `/fridge` and `/family`, listed once in `src/router/paths.ts` and as navigation entries in
-`src/layouts/navigation.ts`. An entry carries the permission it needs; once there is a session
-(Slice 8) entries without it disappear.
+`src/layouts/navigation.ts`. An entry carries the permission it needs; entries without it
+disappear. Every area and `/profile` need a session (`lib/session.ts`, the guard in
+`src/router/index.ts`): without one the app leads to the login page of the family this device
+signed in to last (`localStorage` `sevenbowls.family`), else of the default family, else to
+`/welcome`. Web tests stub the API with `src/test/family-api.ts`.
 
 **Texts:** every visible text comes from the catalogues — ESLint refuses text in a template
 (`no-raw-text`), a key without an entry, an entry nothing reads, and a key missing in English.

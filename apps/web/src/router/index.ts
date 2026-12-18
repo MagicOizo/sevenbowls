@@ -1,22 +1,36 @@
 import { watch } from 'vue';
-import { createRouter, createWebHistory, type Router, type RouteRecordRaw } from 'vue-router';
+import {
+  createRouter,
+  createWebHistory,
+  type RouteLocationNormalized,
+  type RouteLocationRaw,
+  type Router,
+  type RouteRecordRaw,
+} from 'vue-router';
 
 import type { LegalPage } from '@sevenbowls/shared';
 
 import AppLayout from '../layouts/AppLayout.vue';
+import AuthLayout from '../layouts/AuthLayout.vue';
 import PublicLayout from '../layouts/PublicLayout.vue';
-import { i18n } from '../lib/i18n';
 import { fetchDefaultFamily } from '../lib/families';
+import { i18n } from '../lib/i18n';
+import { lastFamily } from '../lib/last-family';
+import { ensureSession, session } from '../lib/session';
 import AreaView from '../views/AreaView.vue';
+import FamilyInviteView from '../views/FamilyInviteView.vue';
 import FamilyLoginView from '../views/FamilyLoginView.vue';
 import LegalView from '../views/LegalView.vue';
+import ProfileView from '../views/ProfileView.vue';
+import WelcomeView from '../views/WelcomeView.vue';
 import {
   areaPath,
   AREAS,
-  FAMILY_PAGES,
   familyPath,
   LEGAL_PATHS,
+  PROFILE_PATH,
   START_PATH,
+  WELCOME_PATH,
   type Area,
   type FamilyPage,
 } from './paths';
@@ -29,6 +43,10 @@ declare module 'vue-router' {
     legal?: LegalPage;
     /** A family's page before sign-in; names it in the window title. */
     familyPage?: FamilyPage;
+    /** The profile or the welcome page; names it in the window title. */
+    page?: 'profile' | 'welcome';
+    /** Only with a session; without one the guard leads to a sign-in. */
+    requiresSession?: boolean;
   }
 }
 
@@ -53,28 +71,59 @@ const areaRoutes: RouteRecordRaw[] = AREAS.map((area) => ({
   name: area,
   component: AreaView,
   props: { area },
-  meta: { area },
+  meta: { area, requiresSession: true },
 }));
 
 /**
- * Where `/` leads: the sign-in of the default family when the instance has
- * one (the home lab, plan §1.2), else the week plan. From Slice 8 a session
- * goes first.
+ * Where a visitor without a session signs in (decided 2026-12-18): at the
+ * family this device signed in to last, else at the instance's default
+ * family (the home lab, plan §1.2), else on the welcome page, which asks for
+ * the family's link. `redirect` brings them back to the page they asked for.
  */
-async function startTarget(): Promise<string> {
-  const family = await fetchDefaultFamily();
-  return family ? familyPath(family.slug, 'login') : START_PATH;
+async function signInTarget(redirect?: string): Promise<RouteLocationRaw> {
+  const slug = lastFamily() ?? (await fetchDefaultFamily())?.slug ?? null;
+  if (slug === null) return WELCOME_PATH;
+  const query = redirect !== undefined && redirect !== START_PATH ? { redirect } : undefined;
+  return { path: familyPath(slug, 'login'), ...(query ? { query } : {}) };
+}
+
+/** `/`: the week plan with a session, else a sign-in. */
+async function startTarget(): Promise<RouteLocationRaw> {
+  return (await ensureSession()) ? START_PATH : signInTarget();
+}
+
+/**
+ * A member who is signed in already and opens their own family's login page
+ * (a bookmark, the PWA's start) goes straight to the app.
+ */
+async function skipOwnLogin(to: RouteLocationNormalized): Promise<RouteLocationRaw | true> {
+  if (!(await ensureSession())) return true;
+  const slug = String(to.params.slug).toLowerCase();
+  return session.value?.family?.slug === slug ? START_PATH : true;
 }
 
 /**
  * The route table, fixed with the navigation in Slice 4
- * (Notes/sevenbowls-plan.md §2.9). Every area sits inside the app layout; the
- * family pages `/f/<slug>/login` and `/f/<slug>/invite` sit outside it.
+ * (Notes/sevenbowls-plan.md §2.9). Every area and the profile sit inside the
+ * app layout and need a session; the family pages `/f/<slug>/login` and
+ * `/f/<slug>/invite` and the welcome page sit outside it, in the sign-in frame.
  */
 export const routes: RouteRecordRaw[] = [
   // The empty component is never rendered: the guard always sends the browser on.
   { path: '/', name: 'start', component: { render: () => null }, beforeEnter: startTarget },
-  { path: '/', component: AppLayout, children: areaRoutes },
+  {
+    path: '/',
+    component: AppLayout,
+    children: [
+      ...areaRoutes,
+      {
+        path: PROFILE_PATH.slice(1),
+        name: 'profile',
+        component: ProfileView,
+        meta: { page: 'profile', requiresSession: true },
+      },
+    ],
+  },
   // Reachable without sign-in, outside the app's frame (§2.5.2).
   {
     path: '/',
@@ -87,33 +136,74 @@ export const routes: RouteRecordRaw[] = [
       meta: { legal: page },
     })),
   },
+  // Signing in: one quiet, centred frame (decided 2026-12-18).
   {
     path: '/f/:slug',
-    component: PublicLayout,
-    children: FAMILY_PAGES.map((page) => ({
-      path: page,
-      name: `family-${page}`,
-      component: FamilyLoginView,
-      props: (route) => ({ slug: String(route.params.slug), page }),
-      meta: { familyPage: page },
-    })),
+    component: AuthLayout,
+    children: [
+      {
+        path: 'login',
+        name: 'family-login',
+        component: FamilyLoginView,
+        props: (route) => ({ slug: String(route.params.slug) }),
+        meta: { familyPage: 'login' },
+        beforeEnter: skipOwnLogin,
+      },
+      {
+        path: 'invite',
+        name: 'family-invite',
+        component: FamilyInviteView,
+        meta: { familyPage: 'invite' },
+      },
+    ],
+  },
+  {
+    path: '/',
+    component: AuthLayout,
+    children: [
+      {
+        path: WELCOME_PATH.slice(1),
+        name: 'welcome',
+        component: WelcomeView,
+        meta: { page: 'welcome' },
+      },
+    ],
   },
   ...devRoutes,
   { path: '/:pathMatch(.*)*', redirect: START_PATH },
 ];
 
+/**
+ * The session guard: a page that needs a session asks for one (a refresh on
+ * the first navigation) and leads to a sign-in without. Returns what removes
+ * it, for the tests' own routers.
+ */
+export function guardSession(target: Router): () => void {
+  return target.beforeEach(async (to) => {
+    if (!to.meta.requiresSession || (await ensureSession())) return true;
+    return signInTarget(to.fullPath);
+  });
+}
+
 export const router = createRouter({
   history: createWebHistory(),
   routes,
 });
+guardSession(router);
 
 /** The window title names the page, so tabs, history and screen readers can tell them apart. */
 export function pageTitle(meta: {
   area?: Area;
   legal?: LegalPage;
   familyPage?: FamilyPage;
+  page?: 'profile' | 'welcome';
 }): string {
   const { t } = i18n.global;
+  if (meta.page) {
+    return t('app.pageTitle', {
+      page: meta.page === 'profile' ? t('profile.title') : t('welcome.page'),
+    });
+  }
   if (meta.familyPage) {
     return t('app.pageTitle', {
       page: meta.familyPage === 'invite' ? t('family.invitePage') : t('family.loginPage'),

@@ -262,3 +262,16 @@ export function createMailer(deps: MailerDeps): Mailer {
 
   return { send };
 }
+
+/**
+ * Whether mail can go out now: switched on and complete. The family login
+ * page offers a sign-in code only then (Slice 8), and a family member may
+ * give up their last passkey only then — the code is their other way in.
+ */
+export async function isMailReady(
+  pool: Queryable,
+  config: Pick<AppConfig, 'configEncryptionKey'>,
+): Promise<boolean> {
+  const { settings } = await readSettings(pool, config.configEncryptionKey);
+  return mailConfigProblem(settings) === null;
+}
