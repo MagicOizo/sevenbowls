@@ -740,6 +740,11 @@ Veröffentlichung durch den Autor.
   Tastatur bedienbar, Fokus bleibt am Knopf). Lesen `dishes.read`, ändern `dishes.write`, löschen
   `dishes.delete`; Inhalte werden nicht auditiert. Farben der Warengruppen sind in jedem Theme
   gleich (`--sb-category-*`, Kontrast in `CONTRAST.md`).
+- **Backlog — Vorgabe-Zutaten** (2026-12-18): eine neue Familie bekommt neben den Warengruppen
+  einen Grundstock der wichtigsten Zutaten (je mit Warengruppe und Standardeinheit), damit der
+  Katalog nicht leer startet. Offen: Umfang der Liste; Namen in der Sprache der Familie
+  (`families.locale`) oder Vorgabe-Schlüssel wie bei den Warengruppen; ob bestehende Familien den
+  Grundstock nachträglich (z. B. per Knopf „Vorgaben ergänzen“, ohne Dubletten) übernehmen können.
 - **Slice 12 — Gerichte:** Liste als Karten mit Suche und Filtern, Anzeige-/Bearbeiten-Maske,
   Zutatenliste, Bewertung, Kindertauglichkeit, Frequenz, Monate/Wochentage/Mahlzeiten.
 - **Slice 13 — Dateien:** Speicher-Schnittstelle, Bild- und PDF-Upload, Auslieferung. Datei-Volume
