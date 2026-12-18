@@ -4,6 +4,8 @@ import {
   type Role,
   isFamilyTheme,
   isRole,
+  type SessionInfo,
+  type SignInMethod,
 } from '@sevenbowls/shared';
 
 import type { Queryable } from '../db/pool.js';
@@ -85,6 +87,30 @@ function toAuthUser(row: UserRow): AuthUser {
   };
 }
 
+/**
+ * The user of an access token, if its session still lives: a live
+ * (unrevoked, unexpired) refresh token of that session in that world. One
+ * query, the one every request makes anyway (Slice 9a). Null for an unknown
+ * user; `sessionLive` false for a session signed out.
+ */
+export async function findSessionUser(
+  db: Queryable,
+  userId: string,
+  sessionId: string,
+  audience: Audience,
+): Promise<{ user: AuthUser; sessionLive: boolean } | null> {
+  const result = await db.query<UserRow & { session_live: boolean }>(
+    `SELECT ${USER_COLUMNS},
+            EXISTS (SELECT 1 FROM refresh_tokens t
+                     WHERE t.session_id = $2 AND t.user_id = u.id AND t.audience = $3
+                       AND t.revoked_at IS NULL AND t.expires_at > now()) AS session_live
+       FROM ${USER_FROM} WHERE u.id = $1`,
+    [userId, sessionId, audience],
+  );
+  const row = result.rows[0];
+  return row ? { user: toAuthUser(row), sessionLive: row.session_live } : null;
+}
+
 /** The user with this ID, with their family, or null. */
 export async function findUserById(db: Queryable, id: string): Promise<AuthUser | null> {
   const result = await db.query<UserRow>(
@@ -117,6 +143,9 @@ export async function findFamilyUserByEmail(
 export interface RefreshTokenRecord {
   id: string;
   audience: Audience;
+  sessionId: string;
+  deviceLabel: string | null;
+  method: SignInMethod | null;
   sessionStartedAt: Date;
   expiresAt: Date;
   revokedAt: Date | null;
@@ -126,6 +155,9 @@ export interface RefreshTokenRecord {
 interface RefreshTokenRow extends UserRow {
   token_id: string;
   audience: Audience;
+  session_id: string;
+  device_label: string | null;
+  sign_in_method: SignInMethod | null;
   session_started_at: Date;
   expires_at: Date;
   revoked_at: Date | null;
@@ -137,7 +169,8 @@ export async function findRefreshToken(
   tokenHash: string,
 ): Promise<RefreshTokenRecord | null> {
   const result = await db.query<RefreshTokenRow>(
-    `SELECT t.id AS token_id, t.audience, t.session_started_at, t.expires_at, t.revoked_at,
+    `SELECT t.id AS token_id, t.audience, t.session_id, t.device_label, t.sign_in_method,
+            t.session_started_at, t.expires_at, t.revoked_at,
             ${USER_COLUMNS}
        FROM refresh_tokens t
        JOIN ${USER_FROM} ON u.id = t.user_id
@@ -149,6 +182,9 @@ export async function findRefreshToken(
   return {
     id: row.token_id,
     audience: row.audience,
+    sessionId: row.session_id,
+    deviceLabel: row.device_label,
+    method: row.sign_in_method,
     sessionStartedAt: row.session_started_at,
     expiresAt: row.expires_at,
     revokedAt: row.revoked_at,
@@ -163,17 +199,102 @@ export async function insertRefreshToken(
     userId: string;
     audience: Audience;
     tokenHash: string;
+    sessionId: string;
+    deviceLabel: string | null;
+    method: SignInMethod | null;
     sessionStartedAt: Date;
     expiresAt: Date;
   },
 ): Promise<string> {
   const id = generateId('refreshToken');
   await db.query(
-    `INSERT INTO refresh_tokens (id, user_id, audience, token_hash, session_started_at, expires_at)
-     VALUES ($1, $2, $3, $4, $5, $6)`,
-    [id, token.userId, token.audience, token.tokenHash, token.sessionStartedAt, token.expiresAt],
+    `INSERT INTO refresh_tokens
+       (id, user_id, audience, token_hash, session_id, device_label, sign_in_method,
+        session_started_at, expires_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+    [
+      id,
+      token.userId,
+      token.audience,
+      token.tokenHash,
+      token.sessionId,
+      token.deviceLabel,
+      token.method,
+      token.sessionStartedAt,
+      token.expiresAt,
+    ],
   );
   return id;
+}
+
+/**
+ * The live sessions of a user in one world, newest activity first: one row
+ * per session, its live token. `current` marks the session of the request.
+ */
+export async function listUserSessions(
+  db: Queryable,
+  userId: string,
+  audience: Audience,
+  currentSessionId: string,
+): Promise<SessionInfo[]> {
+  const result = await db.query<{
+    session_id: string;
+    device_label: string | null;
+    sign_in_method: SignInMethod | null;
+    session_started_at: Date;
+    created_at: Date;
+  }>(
+    `SELECT session_id, device_label, sign_in_method, session_started_at, created_at
+       FROM refresh_tokens
+      WHERE user_id = $1 AND audience = $2 AND revoked_at IS NULL AND expires_at > now()
+      ORDER BY created_at DESC, session_id`,
+    [userId, audience],
+  );
+  return result.rows.map((row) => ({
+    id: row.session_id,
+    deviceLabel: row.device_label,
+    method: row.sign_in_method,
+    startedAt: row.session_started_at.toISOString(),
+    lastActiveAt: row.created_at.toISOString(),
+    current: row.session_id === currentSessionId,
+  }));
+}
+
+/**
+ * Ends sessions of a user in one world: one (`only`), or all but one
+ * (`except`). Returns how many ended — 0 for a session that is not theirs.
+ */
+export async function revokeUserSessions(
+  db: Queryable,
+  userId: string,
+  audience: Audience,
+  which: { only: string } | { except: string },
+): Promise<number> {
+  const [condition, sessionId] =
+    'only' in which ? ['session_id = $3', which.only] : ['session_id <> $3', which.except];
+  const result = await db.query(
+    `UPDATE refresh_tokens SET revoked_at = now()
+      WHERE user_id = $1 AND audience = $2 AND ${condition}
+        AND revoked_at IS NULL AND expires_at > now()`,
+    [userId, audience, sessionId],
+  );
+  return result.rowCount ?? 0;
+}
+
+/**
+ * Whether a token was rotated, not ended: only a rotation adds a row to a
+ * session, so a later row of its session is its successor (Slice 9a). Earlier
+ * rows are its own predecessors and say nothing.
+ */
+export async function wasRotated(db: Queryable, record: RefreshTokenRecord): Promise<boolean> {
+  const result = await db.query(
+    `SELECT 1 FROM refresh_tokens later
+       JOIN refresh_tokens token ON token.id = $2
+      WHERE later.session_id = $1 AND later.id <> token.id AND later.created_at >= token.created_at
+      LIMIT 1`,
+    [record.sessionId, record.id],
+  );
+  return (result.rowCount ?? 0) > 0;
 }
 
 /**

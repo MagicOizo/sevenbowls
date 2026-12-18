@@ -131,7 +131,13 @@ exception is listed there with its reason.
 **Sessions** (`auth/sessions.ts`): access token 15 minutes for families, 5 for admins; the refresh
 token rotates on every use; family sessions die after 90 days unused, admin sessions 8 hours after
 sign-in, however often they are refreshed. A rotated refresh token shown again ends every session of
-that user in that world. The signing keys are random on every start and live only in memory, so a
+that user in that world; one that was ended on purpose (signed out, logout, disabled) is just
+refused. Since Slice 9a a session is the chain of rotated tokens sharing a `session_id`; the access
+token carries it as `sid`, and `requireAuth` checks in its one user query that the session still
+lives, so signing a device out takes effect at its next request. Each session keeps a short device
+label from the User-Agent (`lib/device-label.ts`, no IP) and the sign-in method; users list and end
+their sessions at `/sessions` in each world (`auth/device-routes.ts`). The family app leads to the
+sign-in as soon as a session in use cannot be renewed (`followSessionEnd`). The signing keys are random on every start and live only in memory, so a
 restart of the API costs each client one refresh. Server admins sign in with passkeys (Slice 7,
 below). Family members sign in on `/f/<slug>/login` with a passkey or a six-digit code by mail
 (`auth/login-codes.ts`, `auth/family-login-routes.ts`; table `login_codes`, code hashed with its row
@@ -185,6 +191,7 @@ machine, and the Dockerfile deletes it from the image.
 | `AUTH_UNAUTHENTICATED`             | warn      | a request without a valid access token (an expired one stays silent) |
 | `AUTH_FORBIDDEN`                   | warn      | a signed-in user lacked the permission                               |
 | `AUTH_REFRESH_REUSE`               | warn      | a rotated refresh token came back; every session of the user ended   |
+| `AUTH_SESSION_REVOKED`             | info      | a user signed out one of their devices, or all others (Slice 9a)     |
 | `ADMIN_SETUP_LINK_CREATED`         | warn      | `admin-create` issued a setup link                                   |
 | `ADMIN_RECOVERY_LINK_CREATED`      | warn      | `admin-recover` issued a recovery link (nothing changed yet)         |
 | `ADMIN_SETUP_COMPLETED`            | warn      | a setup, recovery or invitation link was redeemed with a passkey     |

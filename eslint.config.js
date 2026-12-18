@@ -104,6 +104,8 @@ export default tseslint.config(
             // theme by name.
             '/^members\\.(roles|roleHints)\\./',
             '/^familySettings\\.themes\\./',
+            // How a device signed in (Slice 9a).
+            '/^sessions\\.methods\\./',
           ],
         },
       ],

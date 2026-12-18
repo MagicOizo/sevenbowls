@@ -49,6 +49,13 @@ export class ApiError extends Error {
 export type SessionState = 'unknown' | 'signedIn' | 'signedOut';
 
 export const sessionState = ref<SessionState>('unknown');
+
+/**
+ * Set when a session in use could not be renewed — this device signed out
+ * from another one, the member disabled, the session run out (Slice 9a). The
+ * router then leads to the sign-in; a deliberate sign-out never sets it.
+ */
+export const sessionLost = ref(false);
 export const session = ref<SessionDescription | null>(null);
 let accessToken: string | null = null;
 let firstRefresh: Promise<boolean> | null = null;
@@ -85,6 +92,7 @@ function startSession(body: unknown): void {
   accessToken = body.accessToken;
   session.value = { user: body.user, family: body.family, permissions: body.permissions };
   sessionState.value = 'signedIn';
+  sessionLost.value = false;
   if (body.family) rememberFamily(body.family.slug);
   applyProfileLocale(body.user.locale);
 }
@@ -111,6 +119,7 @@ export async function refreshSession(): Promise<boolean> {
     startSession(await response.json());
     return true;
   } catch {
+    if (sessionState.value === 'signedIn') sessionLost.value = true;
     forgetSession();
     return false;
   }
@@ -268,4 +277,5 @@ export function resetSession(): void {
   firstRefresh = null;
   session.value = null;
   sessionState.value = 'unknown';
+  sessionLost.value = false;
 }

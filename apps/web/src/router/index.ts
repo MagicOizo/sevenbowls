@@ -16,7 +16,7 @@ import PublicLayout from '../layouts/PublicLayout.vue';
 import { fetchDefaultFamily } from '../lib/families';
 import { i18n } from '../lib/i18n';
 import { lastFamily } from '../lib/last-family';
-import { ensureSession, session } from '../lib/session';
+import { ensureSession, session, sessionLost } from '../lib/session';
 import AreaView from '../views/AreaView.vue';
 import FamilyInviteView from '../views/FamilyInviteView.vue';
 import FamilyLoginView from '../views/FamilyLoginView.vue';
@@ -198,11 +198,26 @@ export function guardSession(target: Router): () => void {
   });
 }
 
+/**
+ * A session lost while a page needs it (see `sessionLost`, Slice 9a) leads to
+ * the sign-in at once, not only at the next navigation; after signing in
+ * again the member is back on that page. Returns what removes the watch, for
+ * the tests' own routers.
+ */
+export function followSessionEnd(target: Router): () => void {
+  return watch(sessionLost, async (lost) => {
+    const current = target.currentRoute.value;
+    if (!lost || !current.meta.requiresSession) return;
+    await target.replace(await signInTarget(current.fullPath));
+  });
+}
+
 export const router = createRouter({
   history: createWebHistory(),
   routes,
 });
 guardSession(router);
+followSessionEnd(router);
 
 /** The window title names the page, so tabs, history and screen readers can tell them apart. */
 export function pageTitle(meta: {

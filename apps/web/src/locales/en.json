@@ -208,6 +208,33 @@
     "copy": "Copy",
     "copied": "Link copied."
   },
+  "sessions": {
+    "title": "Signed-in devices",
+    "intro": "You are signed in here. Sign out any device you don't recognise or no longer use.",
+    "loading": "Loading devices …",
+    "loadFailed": "The devices could not be loaded.",
+    "unknown": "Unknown device",
+    "current": "This device",
+    "started": "signed in {date}",
+    "lastActive": "last active {date}",
+    "methods": {
+      "code": "by code",
+      "link": "by mail link",
+      "passkey": "by passkey",
+      "invitation": "by invitation",
+      "setup": "by setup link",
+      "recovery": "by recovery link"
+    },
+    "signOut": "Sign out",
+    "signOutDevice": "Sign out device",
+    "signOutLabel": "Sign out {name}",
+    "signOutTitle": "Sign out device?",
+    "signOutConfirm": "{name} will be signed out. Whoever uses it has to sign in there again.",
+    "signOutOthers": "Sign out all other devices",
+    "othersTitle": "Sign out all other devices?",
+    "othersConfirm": "Every device but this one will be signed out and has to sign in again.",
+    "cancel": "Cancel"
+  },
   "members": {
     "title": "Members",
     "intro": "Who belongs to your family and what they may do. Nobody can change you here – not even you.",

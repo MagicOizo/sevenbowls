@@ -225,6 +225,20 @@ describe('admin passkeys and accounts', () => {
         if (call.path === '/admin/api/v1/passkeys' && call.method === 'GET') {
           return json({ passkeys: [PASSKEY] });
         }
+        if (call.path === '/admin/api/v1/sessions') {
+          return json({
+            sessions: [
+              {
+                id: 'nAAAAAAAAAAA',
+                deviceLabel: 'Firefox · Linux',
+                method: 'passkey',
+                startedAt: '2026-12-18T08:00:00Z',
+                lastActiveAt: '2026-12-18T08:00:00Z',
+                current: true,
+              },
+            ],
+          });
+        }
         if (call.path === '/admin/api/v1/passkeys/options') {
           return json({ ceremonyId: 'c3', options: { challenge: 'add' } });
         }
@@ -240,11 +254,14 @@ describe('admin passkeys and accounts', () => {
     const remove = wrapper.get('button[aria-label="Entfernen: Laptop"]');
     expect(remove.attributes('disabled')).toBeDefined();
     expect(wrapper.text()).toContain('Der letzte Passkey lässt sich nicht entfernen');
+    // The signed-in devices, from the admin world (Slice 9a).
+    expect(wrapper.text()).toContain('Firefox · Linux');
+    expect(wrapper.text()).toContain('Dieses Gerät');
     expect(await axeViolations(document.body)).toEqual([]);
 
     await button(wrapper, 'Passkey hinzufügen').trigger('click');
     await flushPromises();
-    const dialog = document.querySelector('dialog')!;
+    const dialog = document.querySelector('dialog[open]')!;
     const field = dialog.querySelector('input')!;
     field.value = 'Key';
     field.dispatchEvent(new Event('input'));

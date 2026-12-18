@@ -15,6 +15,7 @@ import { useRouter } from 'vue-router';
 
 import SbButton from '../design-system/components/SbButton.vue';
 import SbDialog from '../design-system/components/SbDialog.vue';
+import SessionList from '../components/SessionList.vue';
 import SbTextField from '../design-system/components/SbTextField.vue';
 import { errorText, isCancelled } from '../lib/error-text';
 import { suggestPasskeyName } from '../lib/passkeys';
@@ -24,7 +25,8 @@ import { familyPath, WELCOME_PATH } from '../router/paths';
 /**
  * The signed-in member's own page (Notes/sevenbowls-plan.md §2.5, Slice 8):
  * who they are, their passkeys — add, rename, remove — and signing out. Since
- * Slice 9 also their name and language; "like this device" leaves the
+ * Slice 9 also their name and language, since Slice 9a the devices they are
+ * signed in on; "like this device" leaves the
  * language to the footer's switch and the browser. Unlike an admin, a member may give up the
  * last passkey: a code by mail is their other way in (the API refuses it only
  * while the instance cannot mail). A list rather than a table: it is read on
@@ -282,6 +284,8 @@ const dialogTitle = (current: Dialog): string =>
         </div>
       </template>
     </section>
+
+    <SessionList :api="api" :describe-error="(error) => errorText(t, error)" />
 
     <section class="sb-profile__section" aria-labelledby="session-title">
       <h2 id="session-title">{{ t('profile.signOut') }}</h2>

@@ -7,7 +7,7 @@ import type { ApiDeps } from '../auth/deps.js';
 import { createRequireAuth, createRequirePermission, getAuthUser } from '../auth/middleware.js';
 import { findUserById, revokeUserRefreshTokens } from '../auth/repository.js';
 import { sendSession } from '../auth/session-routes.js';
-import { issueSession, sessionRefusal } from '../auth/sessions.js';
+import { issueSession, originOf, sessionRefusal } from '../auth/sessions.js';
 import { withTransaction } from '../db/transaction.js';
 import { ApiError, notFound } from '../lib/api-error.js';
 import {
@@ -150,7 +150,8 @@ export function addAdminPasskeyAuthRoutes(
       await client.query(`UPDATE users SET status = 'active' WHERE id = $1`, [locked.userId]);
       const user = await findUserById(client, locked.userId);
       if (!user) throw new Error(`User ${locked.userId} vanished during setup`);
-      const session = await issueSession(client, keys, 'admin', user);
+      const origin = originOf(req, locked.kind === 'recovery' ? 'recovery' : 'setup');
+      const session = await issueSession(client, keys, 'admin', user, origin);
       return { session, passkey, passkeysRemoved, sessionsEnded, kind: locked.kind };
     });
     if (done === null) throw fail(req, 'setup', 'link_invalid', link.userId);
@@ -198,7 +199,7 @@ export function addAdminPasskeyAuthRoutes(
     if (!verified.ok) throw fail(req, 'sign_in', verified.reason, passkey.userId);
 
     await markPasskeyUsed(pool, passkey.id, verified.value);
-    const session = await issueSession(pool, keys, 'admin', user);
+    const session = await issueSession(pool, keys, 'admin', user, originOf(req, 'passkey'));
     auditAdminSignedIn({ user: user.id, passkey: passkey.id, ip: req.ip });
     await sendSession(deps, res, 'admin', session);
   });

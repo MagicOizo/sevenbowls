@@ -1,8 +1,11 @@
-import { ROLES } from '@sevenbowls/shared';
+import { ROLES, type SignInMethod } from '@sevenbowls/shared';
+import type { Request } from 'express';
 
 import type { Pool, Queryable } from '../db/pool.js';
 import { withTransaction } from '../db/transaction.js';
 import { type AuthFailure, type SourceIp, auditLogout, auditRefreshReuse } from '../lib/audit.js';
+import { deviceLabel } from '../lib/device-label.js';
+import { generateId } from '../lib/ids.js';
 import { invalidRefreshToken } from './errors.js';
 import {
   type AuthUser,
@@ -10,6 +13,7 @@ import {
   insertRefreshToken,
   revokeRefreshToken,
   revokeUserRefreshTokens,
+  wasRotated,
 } from './repository.js';
 import {
   type Audience,
@@ -29,8 +33,26 @@ import {
 export const FAMILY_REFRESH_IDLE_MS = 90 * 24 * 60 * 60 * 1000;
 export const ADMIN_SESSION_MAX_MS = 8 * 60 * 60 * 1000;
 
+/** Where a session began: the device's label and the way in (Slice 9a). */
+export interface SessionOrigin {
+  deviceLabel: string | null;
+  method: SignInMethod | null;
+}
+
+/** The origin of a sign-in from this request: its User-Agent, read into a label. */
+export function originOf(req: Request, method: SignInMethod): SessionOrigin {
+  return { deviceLabel: deviceLabel(req.get('user-agent')), method };
+}
+
+/** A session carried on by a rotation: same ID, start, device and method. */
+interface ContinuedSession extends SessionOrigin {
+  sessionId: string;
+  startedAt: Date;
+}
+
 /** What a sign-in or a refresh hands to the client. */
 export interface IssuedSession {
+  sessionId: string;
   accessToken: string;
   /** The opaque refresh token for the httpOnly cookie. */
   refreshToken: string;
@@ -63,17 +85,21 @@ function refreshExpiry(audience: Audience, startedAt: Date, now: Date): Date {
 }
 
 /**
- * Signs an access token and stores a fresh refresh token. `sessionStartedAt`
- * is carried through every rotation; a sign-in starts a new session. Every
- * sign-in method ends here (passkeys since Slice 7).
+ * Signs an access token and stores a fresh refresh token. A sign-in starts a
+ * new session from its origin; a rotation passes the session on, with its ID,
+ * start, device and method. Every sign-in method ends here (passkeys since
+ * Slice 7).
  */
 export async function issueSession(
   db: Queryable,
   keys: SigningKeys,
   audience: Audience,
   user: AuthUser,
-  sessionStartedAt: Date = new Date(),
+  from: SessionOrigin | ContinuedSession,
 ): Promise<IssuedSession> {
+  const continued = 'sessionId' in from ? from : null;
+  const sessionId = continued?.sessionId ?? generateId('session');
+  const sessionStartedAt = continued?.startedAt ?? new Date();
   if (sessionRefusal(user, audience) !== null) {
     throw new Error(`User ${user.id} may not hold a ${audience} session`);
   }
@@ -83,11 +109,14 @@ export async function issueSession(
     userId: user.id,
     audience,
     tokenHash,
+    sessionId,
+    deviceLabel: from.deviceLabel,
+    method: from.method,
     sessionStartedAt,
     expiresAt: refreshExpiresAt,
   });
-  const accessToken = await signAccessToken(keys, audience, user.id);
-  return { accessToken, refreshToken, refreshExpiresAt, user };
+  const accessToken = await signAccessToken(keys, audience, { userId: user.id, sessionId });
+  return { sessionId, accessToken, refreshToken, refreshExpiresAt, user };
 }
 
 /**
@@ -120,7 +149,13 @@ export async function refreshSession(
     throw invalidRefreshToken();
   };
 
-  if (record.revokedAt !== null) return endChain();
+  if (record.revokedAt !== null) {
+    // A rotated token shown again was copied: end every session. One that was
+    // ended on purpose (signed out on another device, logout, disabled) is
+    // merely stale; the device it lived on just has to sign in again.
+    if (await wasRotated(pool, record)) return endChain();
+    throw invalidRefreshToken();
+  }
   if (record.expiresAt.getTime() <= Date.now()) throw invalidRefreshToken();
   if (sessionRefusal(record.user, audience) !== null) throw invalidRefreshToken();
 
@@ -130,7 +165,12 @@ export async function refreshSession(
     // Conditional, so two requests racing with the same token cannot both
     // rotate it: the loser is treated exactly like a replay.
     if (!(await revokeRefreshToken(client, record.id))) return null;
-    return issueSession(client, keys, audience, record.user, record.sessionStartedAt);
+    return issueSession(client, keys, audience, record.user, {
+      sessionId: record.sessionId,
+      startedAt: record.sessionStartedAt,
+      deviceLabel: record.deviceLabel,
+      method: record.method,
+    });
   });
   return rotated ?? endChain();
 }

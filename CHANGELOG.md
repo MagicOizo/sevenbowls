@@ -6,6 +6,32 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.2.0-slice.8 — 2026-12-18
+
+See and sign out the devices you are signed in on.
+
+- **Signed-in devices** on the profile page, and for server admins on their account page: each
+  device with a short name from its browser (“Firefox · Android”), when it signed in, when it was
+  last active and how (code, mail link, passkey, invitation, setup or recovery link); this device is
+  marked. Sign out any other device, or all others at once. Only that short name is stored, no IP
+  address.
+- **Signing out takes effect at once.** A device that was signed out, a disabled member and a
+  stolen refresh token lose access with their next request, not when their access token runs out
+  (up to 15 minutes in the family app). The check rides on the user lookup every request already
+  makes.
+- A device whose session ends while it is in use — signed out elsewhere, disabled, run out — goes to
+  the sign-in at its next step, and back to the same page after signing in.
+- A device signed out on purpose that tries its old refresh token is simply refused; only a
+  _rotated_ token shown again counts as stolen and ends every session of the user.
+- **API:** `GET /api/v1/sessions`, `DELETE /api/v1/sessions/:id`, `POST
+/api/v1/sessions/revoke-others`, and the same under `/admin/api/v1` (`admin.users`). Access
+  tokens carry the session as `sid`.
+- **Log event** `AUTH_SESSION_REVOKED` (audience, user, session or `others`, count).
+
+**Upgrade:** migration 008 extends `refresh_tokens`; it runs on start. Existing sessions stay signed
+in and show as “Unknown device”. An access token issued before the upgrade has no `sid` and is
+refused once; the app refreshes it without the user noticing.
+
 ## 0.2.0-slice.7 — 2026-12-18
 
 Family admins look after their own family; everyone keeps their own profile; a family chooses its

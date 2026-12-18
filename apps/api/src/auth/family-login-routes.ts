@@ -34,7 +34,7 @@ import {
 } from './login-codes.js';
 import { type AuthUser, findFamilyUserByEmail, findUserById } from './repository.js';
 import { sendSession } from './session-routes.js';
-import { issueSession, sessionRefusal } from './sessions.js';
+import { issueSession, originOf, sessionRefusal } from './sessions.js';
 
 /**
  * Signing in to a family without a passkey (Notes/sevenbowls-plan.md §2.5,
@@ -105,7 +105,7 @@ export function addFamilyLoginRoutes(router: Router, deps: ApiDeps): void {
     user: AuthUser,
     method: FamilySignInMethod,
   ): Promise<void> {
-    const session = await issueSession(pool, keys, 'family', user);
+    const session = await issueSession(pool, keys, 'family', user, originOf(req, method));
     auditFamilySignedIn({ user: user.id, family: user.family?.id ?? '', method, ip: req.ip });
     await sendSession(deps, res, 'family', session);
   }
@@ -225,7 +225,8 @@ export function addFamilyLoginRoutes(router: Router, deps: ApiDeps): void {
       await acceptInvitation(client, invitation);
       const user = await findUserById(client, invitation.userId);
       if (!user) throw new Error(`User ${invitation.userId} vanished while accepting`);
-      return { invitation, session: await issueSession(client, keys, 'family', user) };
+      const session = await issueSession(client, keys, 'family', user, originOf(req, 'invitation'));
+      return { invitation, session };
     });
     if (accepted === null) throw fail(req, 'invitation', 'invitation_invalid', null);
     const { invitation, session } = accepted;

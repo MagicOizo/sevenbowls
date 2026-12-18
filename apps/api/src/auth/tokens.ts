@@ -4,9 +4,10 @@ import { SignJWT, jwtVerify } from 'jose';
 
 /**
  * The two kinds of token (Notes/sevenbowls-plan.md §2.5, §2.5.1):
- *  - the access token is a short-lived HS256 JWT with only the user ID as
- *    `sub`; permissions are read from the database on every request, so a
- *    changed role counts at once;
+ *  - the access token is a short-lived HS256 JWT with the user ID as `sub`
+ *    and the session as `sid`; permissions, the user and whether the session
+ *    still lives are read from the database on every request, so a changed
+ *    role counts at once and a device signed out is out at once (Slice 9a);
  *  - the refresh token is an opaque random string, stored only as its SHA-256.
  *
  * Family and admin sessions are two separate worlds: each has its own
@@ -47,14 +48,21 @@ export function createSigningKeys(): SigningKeys {
   return { family: randomBytes(KEY_BYTES), admin: randomBytes(KEY_BYTES) };
 }
 
-/** Signs an access token for `userId` in the given world. */
+/** What an access token says: whose it is, and of which session. */
+export interface AccessClaims {
+  userId: string;
+  sessionId: string;
+}
+
+/** Signs an access token for a user's session in the given world. */
 export async function signAccessToken(
   keys: SigningKeys,
   audience: Audience,
-  userId: string,
+  claims: AccessClaims,
 ): Promise<string> {
   const now = Math.floor(Date.now() / 1000);
-  return new SignJWT({})
+  const userId = claims.userId;
+  return new SignJWT({ sid: claims.sessionId })
     .setProtectedHeader({ alg: ALGORITHM })
     .setSubject(userId)
     .setIssuer(ISSUER)
@@ -65,14 +73,15 @@ export async function signAccessToken(
 }
 
 /**
- * Verifies an access token of the given world and returns its user ID.
- * Rejects on a wrong key, a wrong audience, an expiry or a missing subject.
+ * Verifies an access token of the given world and returns its claims.
+ * Rejects on a wrong key, a wrong audience, an expiry, or a missing subject
+ * or session (a token from before Slice 9a: the client refreshes).
  */
 export async function verifyAccessToken(
   keys: SigningKeys,
   audience: Audience,
   token: string,
-): Promise<string> {
+): Promise<AccessClaims> {
   const { payload } = await jwtVerify(token, keys[audience], {
     issuer: ISSUER,
     audience: JWT_AUDIENCE[audience],
@@ -81,7 +90,10 @@ export async function verifyAccessToken(
   if (typeof payload.sub !== 'string' || payload.sub === '') {
     throw new Error('Access token has no subject');
   }
-  return payload.sub;
+  if (typeof payload.sid !== 'string' || payload.sid === '') {
+    throw new Error('Access token has no session');
+  }
+  return { userId: payload.sub, sessionId: payload.sid };
 }
 
 /** SHA-256 hex of an opaque token — the only form that is ever stored. */

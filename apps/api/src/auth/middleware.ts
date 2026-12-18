@@ -5,11 +5,12 @@ import { errors as joseErrors } from 'jose';
 import type { Pool } from '../db/pool.js';
 import { forbidden, unauthenticated } from './errors.js';
 import { hasPermission } from './permissions.js';
-import { type AuthUser, findUserById } from './repository.js';
+import { type AuthUser, findSessionUser } from './repository.js';
 import { sessionRefusal } from './sessions.js';
 import { type Audience, type SigningKeys, verifyAccessToken } from './tokens.js';
 
 const AUTH_USER_KEY = 'authUser';
+const SESSION_ID_KEY = 'sessionId';
 
 /**
  * Marks a middleware as a guard, so the route test can read a route's chain
@@ -38,6 +39,14 @@ export function tryGetAuthUser(res: Response): AuthUser | undefined {
   return res.locals[AUTH_USER_KEY] as AuthUser | undefined;
 }
 
+/** The session of the request (Slice 9a); throws when requireAuth is missing from the chain. */
+export function getSessionId(res: Response): string {
+  const sessionId = res.locals[SESSION_ID_KEY] as string | undefined;
+  if (sessionId === undefined)
+    throw new Error('getSessionId called without requireAuth in the chain');
+  return sessionId;
+}
+
 /** The signed-in user; throws when requireAuth is missing from the chain. */
 export function getAuthUser(res: Response): AuthUser {
   const user = tryGetAuthUser(res);
@@ -62,9 +71,9 @@ export function createRequireAuth(pool: Pool, keys: SigningKeys, audience: Audie
       const token = bearerToken(req.headers.authorization);
       if (!token) throw unauthenticated(audience, 'no_token');
 
-      let userId: string;
+      let claims: { userId: string; sessionId: string };
       try {
-        userId = await verifyAccessToken(keys, audience, token);
+        claims = await verifyAccessToken(keys, audience, token);
       } catch (error) {
         throw unauthenticated(
           audience,
@@ -72,12 +81,16 @@ export function createRequireAuth(pool: Pool, keys: SigningKeys, audience: Audie
         );
       }
 
-      const user = await findUserById(pool, userId);
-      if (!user) throw unauthenticated(audience, 'unknown_user');
-      const refusal = sessionRefusal(user, audience);
+      // The user and whether the session still lives, in the one query every
+      // request makes anyway: a device signed out is out at once (Slice 9a).
+      const found = await findSessionUser(pool, claims.userId, claims.sessionId, audience);
+      if (!found) throw unauthenticated(audience, 'unknown_user');
+      const refusal = sessionRefusal(found.user, audience);
       if (refusal !== null) throw unauthenticated(audience, refusal);
+      if (!found.sessionLive) throw unauthenticated(audience, 'session_ended');
 
-      res.locals[AUTH_USER_KEY] = user;
+      res.locals[AUTH_USER_KEY] = found.user;
+      res.locals[SESSION_ID_KEY] = claims.sessionId;
     })().then(() => next(), next);
   };
   return Object.assign(requireAuth, { [GUARD]: { kind: 'auth', audience } as GuardInfo });

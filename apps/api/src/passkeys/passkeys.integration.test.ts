@@ -21,7 +21,7 @@ import { createAdminRecoveryLink, createAdminSetupLink } from '../cli/admin-crea
 import type { Pool } from '../db/pool.js';
 import type { MailTransport } from '../mail/mailer.js';
 import { SoftAuthenticator, type Tweaks } from '../test/authenticator.js';
-import { TEST_PUBLIC_URL, insertUsers, testConfig, USERS } from '../test/fixtures.js';
+import { TEST_ORIGIN, TEST_PUBLIC_URL, insertUsers, testConfig, USERS } from '../test/fixtures.js';
 import { migratedWithAppRole, openTestDatabase } from '../test/harness.js';
 
 const keys = createSigningKeys();
@@ -332,7 +332,7 @@ describe('admin passkeys', () => {
         response: lost.register(options.body.options as never),
       });
     assert.equal(added.status, 201, JSON.stringify(added.body));
-    await issueSession(pool, keys, 'admin', (await findUserById(pool, userId))!);
+    await issueSession(pool, keys, 'admin', (await findUserById(pool, userId))!, TEST_ORIGIN);
 
     const recovery = await createAdminRecoveryLink(owner!, 'lost@example.test');
     const info = await request(app).post(`${BASE}/auth/setup/info`).send({ token: recovery.token });

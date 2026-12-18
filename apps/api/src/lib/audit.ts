@@ -35,6 +35,7 @@ export const AUDIT_EVENTS = [
   'AUTH_UNAUTHENTICATED',
   'AUTH_FORBIDDEN',
   'AUTH_REFRESH_REUSE',
+  'AUTH_SESSION_REVOKED',
   'ADMIN_SETUP_LINK_CREATED',
   'ADMIN_RECOVERY_LINK_CREATED',
   'ADMIN_SETUP_COMPLETED',
@@ -94,7 +95,8 @@ export type AuthFailure =
   | 'invalid_token'
   | 'unknown_user'
   | 'user_inactive'
-  | 'family_inactive';
+  | 'family_inactive'
+  | 'session_ended';
 
 /** A session ended by its owner. `user` is null when the cookie matched nothing. */
 export function auditLogout(fields: {
@@ -105,6 +107,26 @@ export function auditLogout(fields: {
   logEvent('info', 'AUTH_LOGOUT', {
     audience: fields.audience,
     user: fields.user ?? 'unknown',
+    ip: fields.ip,
+  });
+}
+
+/**
+ * A user signed out one of their devices, or all but the current one
+ * (`session: 'others'`, Slice 9a). `count` is the number of token rows ended.
+ */
+export function auditSessionRevoked(fields: {
+  audience: Audience;
+  user: string;
+  session: string;
+  count: number;
+  ip: SourceIp;
+}): void {
+  logEvent('info', 'AUTH_SESSION_REVOKED', {
+    audience: fields.audience,
+    user: fields.user,
+    session: fields.session,
+    count: fields.count,
     ip: fields.ip,
   });
 }

@@ -18,7 +18,7 @@ import { issueSession } from '../auth/sessions.js';
 import { type Audience, createSigningKeys, hashToken } from '../auth/tokens.js';
 import type { Pool } from '../db/pool.js';
 import type { MailTransport } from '../mail/mailer.js';
-import { insertUsers, testConfig, USERS } from '../test/fixtures.js';
+import { TEST_ORIGIN, insertUsers, testConfig, USERS } from '../test/fixtures.js';
 import { FAMILY_A, FAMILY_B, migratedWithAppRole, openTestDatabase } from '../test/harness.js';
 
 const keys = createSigningKeys();
@@ -118,7 +118,7 @@ describe('families', () => {
 
   async function token(audience: Audience, userId: string): Promise<string> {
     const user = await findUserById(pool!, userId);
-    return (await issueSession(pool!, keys, audience, user!)).accessToken;
+    return (await issueSession(pool!, keys, audience, user!, TEST_ORIGIN)).accessToken;
   }
 
   async function asAdmin(
@@ -293,7 +293,7 @@ describe('families', () => {
   test('locking ends the family sessions; the moves follow the status machine', async (t) => {
     if (!pool) return t.skip('no database');
     const user = await findUserById(pool, USERS.member.id);
-    const session = await issueSession(pool, keys, 'family', user!);
+    const session = await issueSession(pool, keys, 'family', user!, TEST_ORIGIN);
 
     let response!: request.Response;
     const log = await captureLog(async () => {

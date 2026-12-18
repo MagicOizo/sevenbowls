@@ -6,7 +6,7 @@ import type { ApiDeps } from '../auth/deps.js';
 import { createRequireAuth, getAuthUser } from '../auth/middleware.js';
 import { findUserById } from '../auth/repository.js';
 import { sendSession } from '../auth/session-routes.js';
-import { issueSession, sessionRefusal } from '../auth/sessions.js';
+import { issueSession, originOf, sessionRefusal } from '../auth/sessions.js';
 import { withTransaction } from '../db/transaction.js';
 import { ApiError, notFound } from '../lib/api-error.js';
 import {
@@ -105,7 +105,7 @@ export function addFamilyPasskeyAuthRoutes(
     if (!verified.ok) throw fail(req, verified.reason, user.id);
 
     await markPasskeyUsed(pool, passkey.id, verified.value);
-    const session = await issueSession(pool, keys, 'family', user);
+    const session = await issueSession(pool, keys, 'family', user, originOf(req, 'passkey'));
     auditFamilySignedIn({
       user: user.id,
       family: user.family.id,

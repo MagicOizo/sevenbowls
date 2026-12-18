@@ -92,6 +92,20 @@ export function stubFamilyApi(options: FamilyApiOptions = {}): Call[] {
       }
       if (input === '/api/v1/legal') return Response.json({ imprint: {}, privacy: {} });
       if (input === '/api/v1/passkeys') return Response.json({ passkeys: [] });
+      if (input === '/api/v1/sessions') {
+        return Response.json({
+          sessions: [
+            {
+              id: 'nAAAAAAAAAAA',
+              deviceLabel: 'Firefox · Android',
+              method: 'code',
+              startedAt: '2026-12-01T08:00:00Z',
+              lastActiveAt: '2026-12-18T08:00:00Z',
+              current: true,
+            },
+          ],
+        });
+      }
       return Response.json({ name: 'Sevenbowls', version: '0.1.0-slice.6', environment: 'test' });
     }),
   );

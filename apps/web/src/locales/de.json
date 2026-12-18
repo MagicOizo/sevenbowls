@@ -208,6 +208,33 @@
     "copy": "Kopieren",
     "copied": "Link kopiert."
   },
+  "sessions": {
+    "title": "Angemeldete Geräte",
+    "intro": "Hier bist du gerade angemeldet. Ein Gerät, das du nicht kennst oder nicht mehr nutzt, meldest du einfach ab.",
+    "loading": "Geräte werden geladen …",
+    "loadFailed": "Die Geräte konnten nicht geladen werden.",
+    "unknown": "Unbekanntes Gerät",
+    "current": "Dieses Gerät",
+    "started": "angemeldet am {date}",
+    "lastActive": "zuletzt aktiv {date}",
+    "methods": {
+      "code": "per Code",
+      "link": "per Mail-Link",
+      "passkey": "per Passkey",
+      "invitation": "per Einladung",
+      "setup": "per Einrichtungslink",
+      "recovery": "per Wiederherstellungslink"
+    },
+    "signOut": "Abmelden",
+    "signOutDevice": "Gerät abmelden",
+    "signOutLabel": "{name} abmelden",
+    "signOutTitle": "Gerät abmelden?",
+    "signOutConfirm": "{name} wird abgemeldet. Wer es benutzt, muss sich dort neu anmelden.",
+    "signOutOthers": "Alle anderen Geräte abmelden",
+    "othersTitle": "Alle anderen Geräte abmelden?",
+    "othersConfirm": "Alle Geräte außer diesem werden abgemeldet und müssen sich neu anmelden.",
+    "cancel": "Abbrechen"
+  },
   "members": {
     "title": "Mitglieder",
     "intro": "Wer zu eurer Familie gehört und was er darf. Dich selbst kann hier niemand ändern – auch du nicht.",

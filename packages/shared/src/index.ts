@@ -13,5 +13,6 @@ export * from './families.js';
 export * from './locales.js';
 export * from './login.js';
 export * from './permissions.js';
+export * from './sessions.js';
 export * from './settings.js';
 export * from './themes.js';

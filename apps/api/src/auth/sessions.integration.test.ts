@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, test } from 'node:test';
 
 import type { Pool } from '../db/pool.js';
-import { insertUsers, USERS } from '../test/fixtures.js';
+import { generateId } from '../lib/ids.js';
+import { TEST_ORIGIN, insertUsers, USERS } from '../test/fixtures.js';
 import { FAMILY_A, migratedWithAppRole, openTestDatabase } from '../test/harness.js';
 import { findUserById } from './repository.js';
 import {
@@ -54,9 +55,18 @@ describe('sessions', () => {
 
   test('a family session: access token for the family world, refresh 90 days ahead, only the hash stored', async (t) => {
     if (!app) return t.skip('no database');
-    const session = await issueSession(app, keys, 'family', await user(USERS.member.id));
+    const session = await issueSession(
+      app,
+      keys,
+      'family',
+      await user(USERS.member.id),
+      TEST_ORIGIN,
+    );
 
-    assert.equal(await verifyAccessToken(keys, 'family', session.accessToken), USERS.member.id);
+    assert.deepEqual(await verifyAccessToken(keys, 'family', session.accessToken), {
+      userId: USERS.member.id,
+      sessionId: session.sessionId,
+    });
     await assert.rejects(verifyAccessToken(keys, 'admin', session.accessToken));
     const ahead = session.refreshExpiresAt.getTime() - Date.now();
     assert.ok(Math.abs(ahead - FAMILY_REFRESH_IDLE_MS) < 60_000, String(ahead));
@@ -67,13 +77,17 @@ describe('sessions', () => {
 
   test('nobody gets a session in the wrong world', async (t) => {
     if (!app) return t.skip('no database');
-    await assert.rejects(issueSession(app, keys, 'admin', await user(USERS.familyAdmin.id)));
-    await assert.rejects(issueSession(app, keys, 'family', await user(USERS.serverAdmin.id)));
+    await assert.rejects(
+      issueSession(app, keys, 'admin', await user(USERS.familyAdmin.id), TEST_ORIGIN),
+    );
+    await assert.rejects(
+      issueSession(app, keys, 'family', await user(USERS.serverAdmin.id), TEST_ORIGIN),
+    );
   });
 
   test('refresh rotates: the new token works, the old one is gone', async (t) => {
     if (!app) return t.skip('no database');
-    const first = await issueSession(app, keys, 'family', await user(USERS.member.id));
+    const first = await issueSession(app, keys, 'family', await user(USERS.member.id), TEST_ORIGIN);
     const second = await refreshSession(app, keys, 'family', first.refreshToken, undefined);
 
     assert.notEqual(second.refreshToken, first.refreshToken);
@@ -84,8 +98,8 @@ describe('sessions', () => {
   test('a rotated token shown again ends every session of the user in that world', async (t) => {
     if (!app) return t.skip('no database');
     const member = await user(USERS.member.id);
-    const stolen = await issueSession(app, keys, 'family', member);
-    await issueSession(app, keys, 'family', member); // a second device
+    const stolen = await issueSession(app, keys, 'family', member, TEST_ORIGIN);
+    await issueSession(app, keys, 'family', member, TEST_ORIGIN); // a second device
     const rotated = await refreshSession(app, keys, 'family', stolen.refreshToken, undefined);
 
     await assert.rejects(
@@ -98,7 +112,13 @@ describe('sessions', () => {
 
   test('a token of the other world is unknown, and costs nothing', async (t) => {
     if (!app) return t.skip('no database');
-    const admin = await issueSession(app, keys, 'admin', await user(USERS.serverAdmin.id));
+    const admin = await issueSession(
+      app,
+      keys,
+      'admin',
+      await user(USERS.serverAdmin.id),
+      TEST_ORIGIN,
+    );
     await assert.rejects(refreshSession(app, keys, 'family', admin.refreshToken, undefined));
     assert.equal(await liveTokens(USERS.serverAdmin.id), 1);
   });
@@ -106,13 +126,12 @@ describe('sessions', () => {
   test('an admin session ends 8 hours after sign-in, however often it is refreshed', async (t) => {
     if (!app) return t.skip('no database');
     const startedAt = new Date(Date.now() - ADMIN_SESSION_MAX_MS + 60_000);
-    const session = await issueSession(
-      app,
-      keys,
-      'admin',
-      await user(USERS.serverAdmin.id),
+    const session = await issueSession(app, keys, 'admin', await user(USERS.serverAdmin.id), {
+      sessionId: generateId('session'),
       startedAt,
-    );
+      deviceLabel: null,
+      method: null,
+    });
     const refreshed = await refreshSession(app, keys, 'admin', session.refreshToken, undefined);
     assert.equal(refreshed.refreshExpiresAt.getTime(), startedAt.getTime() + ADMIN_SESSION_MAX_MS);
 
@@ -124,14 +143,26 @@ describe('sessions', () => {
 
   test('a family token unused for 90 days is expired', async (t) => {
     if (!app) return t.skip('no database');
-    const session = await issueSession(app, keys, 'family', await user(USERS.child.id));
+    const session = await issueSession(
+      app,
+      keys,
+      'family',
+      await user(USERS.child.id),
+      TEST_ORIGIN,
+    );
     await owner!.query(`UPDATE refresh_tokens SET expires_at = now() - interval '1 second'`);
     await assert.rejects(refreshSession(app, keys, 'family', session.refreshToken, undefined));
   });
 
   test('locking the family or disabling the user stops the refresh', async (t) => {
     if (!app) return t.skip('no database');
-    const session = await issueSession(app, keys, 'family', await user(USERS.familyAdmin.id));
+    const session = await issueSession(
+      app,
+      keys,
+      'family',
+      await user(USERS.familyAdmin.id),
+      TEST_ORIGIN,
+    );
     await owner!.query(`UPDATE families SET status = 'locked' WHERE id = $1`, [FAMILY_A.id]);
     try {
       await assert.rejects(refreshSession(app, keys, 'family', session.refreshToken, undefined));
@@ -142,7 +173,13 @@ describe('sessions', () => {
 
   test('logout revokes the token; an unknown token is no error', async (t) => {
     if (!app) return t.skip('no database');
-    const session = await issueSession(app, keys, 'family', await user(USERS.member.id));
+    const session = await issueSession(
+      app,
+      keys,
+      'family',
+      await user(USERS.member.id),
+      TEST_ORIGIN,
+    );
     await endSession(app, 'family', session.refreshToken, undefined);
     assert.equal(await liveTokens(USERS.member.id), 0);
     await endSession(app, 'family', 'not-a-token', undefined);

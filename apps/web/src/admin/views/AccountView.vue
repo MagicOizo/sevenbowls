@@ -4,6 +4,7 @@ import { PASSKEY_NAME_MAX_LENGTH, type PasskeyInfo, type PasskeyList } from '@se
 import { onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
+import SessionList from '../../components/SessionList.vue';
 import SbButton from '../../design-system/components/SbButton.vue';
 import SbDialog from '../../design-system/components/SbDialog.vue';
 import SbTextField from '../../design-system/components/SbTextField.vue';
@@ -14,7 +15,8 @@ import { adminPageName } from '../router';
 
 /**
  * The signed-in admin's own account (Slice 7): their passkeys — add, rename,
- * remove, never the last — and signing out.
+ * remove, never the last — the devices they are signed in on (Slice 9a) and
+ * signing out.
  */
 const { t, locale } = useI18n();
 
@@ -194,6 +196,8 @@ const dialogTitle = (current: Dialog): string =>
         </div>
       </template>
     </section>
+
+    <SessionList :api="adminApi" :describe-error="(error) => accountErrorText(t, error)" />
 
     <section class="sb-account__section" aria-labelledby="session-title">
       <h2 id="session-title">{{ t('admin.session.signOut') }}</h2>

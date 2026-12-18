@@ -18,10 +18,10 @@ import request from 'supertest';
 import { createApp } from '../app.js';
 import { findUserById } from '../auth/repository.js';
 import { issueSession } from '../auth/sessions.js';
-import { createSigningKeys, signAccessToken } from '../auth/tokens.js';
+import { createSigningKeys } from '../auth/tokens.js';
 import type { Pool } from '../db/pool.js';
 import type { MailTransport } from '../mail/mailer.js';
-import { insertUsers, testConfig, USERS } from '../test/fixtures.js';
+import { TEST_ORIGIN, insertUsers, testConfig, USERS } from '../test/fixtures.js';
 import { FAMILY_A, FAMILY_B, migratedWithAppRole, openTestDatabase } from '../test/harness.js';
 
 const keys = createSigningKeys();
@@ -95,8 +95,12 @@ describe('family members', () => {
     await owner?.end();
   });
 
-  const bearer = async (userId: string): Promise<string> =>
-    `Bearer ${await signAccessToken(keys, 'family', userId)}`;
+  // A real session, since requireAuth checks it lives (Slice 9a).
+  const bearer = async (userId: string): Promise<string> => {
+    const user = await findUserById(pool!, userId);
+    const session = await issueSession(pool!, keys, 'family', user!, TEST_ORIGIN);
+    return `Bearer ${session.accessToken}`;
+  };
 
   const as = async (userId: string) => {
     const auth = await bearer(userId);
@@ -242,7 +246,7 @@ describe('family members', () => {
     if (!pool || !owner) return t.skip('no test database');
     const user = await findUserById(owner, USERS.member.id);
     assert.ok(user);
-    const session = await issueSession(owner, keys, 'family', user);
+    const session = await issueSession(owner, keys, 'family', user, TEST_ORIGIN);
     await owner.query(
       `INSERT INTO login_codes (id, user_id, code_hash, link_hash, expires_at)
        VALUES ('cAAAAAAAAAAA', $1, repeat('a', 64), repeat('b', 64), now() + interval '10 minutes')`,
@@ -256,7 +260,10 @@ describe('family members', () => {
     assert.equal(list.members.find((m) => m.id === USERS.member.id)?.status, 'disabled');
 
     // The access token dies at once, the refresh token is revoked, the code burnt.
-    assert.equal((await (await as(USERS.member.id)).get('/me')).status, 401);
+    const stale = await request(app)
+      .get('/api/v1/me')
+      .auth(session.accessToken, { type: 'bearer' });
+    assert.equal(stale.status, 401);
     const refreshed = await request(app)
       .post('/api/v1/auth/refresh')
       .set('Cookie', `sb_refresh=${session.refreshToken}`);

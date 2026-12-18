@@ -19,6 +19,7 @@ export const ENTITY_PREFIX = {
   invitation: 'i',
   passkey: 'k',
   loginCode: 'c',
+  session: 'n',
 } as const;
 
 export type EntityName = keyof typeof ENTITY_PREFIX;

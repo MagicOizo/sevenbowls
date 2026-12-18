@@ -208,7 +208,12 @@ Aktionen bleiben sichtbar und deaktiviert, Masken öffnen nur lesend.
 - **OIDC:** zentral und je Familie; Konten werden über eine Einladung oder die bestätigte E-Mail
   verknüpft, nie stillschweigend angelegt (nach eunomias OIDC-Blueprint).
 - **Sitzung** wie in eunomia: Access-Token (JWT) im Speicher, als Bearer gesendet; Refresh-Token als
-  httpOnly-Cookie, pfadgebunden, mit Wiederverwendungs-Erkennung.
+  httpOnly-Cookie, pfadgebunden, mit Wiederverwendungs-Erkennung. Seit Slice 9a ist eine Sitzung
+  die Kette rotierter Refresh-Tokens mit derselben `session_id`, das Access-Token trägt sie als
+  `sid`, und die Middleware prüft bei jeder Anfrage in derselben Abfrage wie den Nutzer, dass die
+  Sitzung noch lebt: Abmelden, Deaktivieren und Diebstahl-Erkennung wirken sofort, nicht erst nach
+  dem Ablauf des Access-Tokens. Jede Sitzung merkt sich ein kurzes Geräte-Label aus dem User-Agent
+  und die Anmeldeart (keine IP); Nutzer sehen ihre Geräte und melden sie ab.
 - **Mail** nur zentral: der Server-Admin konfiguriert SMTP in der Oberfläche. Mails: Einladung,
   Anmelde-Code, Bestätigung der Selbstregistrierung. Ohne Mail-Konfiguration funktionieren
   Passkey und OIDC weiter; die Einstellungsseite sagt, was fehlt.
@@ -671,6 +676,23 @@ im Dev-Stack und im Produktions-Image gegen eine frische Datenbank, Veröffentli
   Person einer anderen Familie ist ein `404`. Das Theme liegt auf `families` (Migration 007), weil die
   Anmeldeseite es vor jeder Sitzung braucht. Kein eigenes Rate-Limit fürs Einladen (angemeldete
   Familien-Admins, globales Limit).
+- **Slice 9a — Angemeldete Geräte:** jeder sieht im Profil (Server-Admins auf ihrer Kontoseite) die
+  Geräte, auf denen er angemeldet ist, und meldet einzelne oder alle anderen ab.
+  **Umgesetzt (0.2.0-slice.8, 2026-12-18).** Entscheidungen des Autors: **Abmelden wirkt sofort** —
+  die Middleware las den Nutzer ohnehin bei jeder Anfrage; die Sitzungsprüfung ist ein `EXISTS` in
+  derselben Abfrage über einen Index. Angezeigt werden **Geräte-Label** („Firefox · Android“, nur
+  das Label wird gespeichert, keine IP), angemeldet seit, zuletzt aktiv (letzter Refresh),
+  Anmeldeart und „Dieses Gerät“. **Server-Admins gleich mit** (`admin.users` wie die
+  Admin-Passkeys). Weitere Festlegungen: Migration 008 erweitert `refresh_tokens` (`session_id`,
+  `device_label`, `sign_in_method`), alte Sitzungen erscheinen als „Unbekanntes Gerät“. Nur ein
+  rotiertes Token gilt beim erneuten Vorzeigen als gestohlen (beendet alle Sitzungen); ein absichtlich
+  beendetes ist bloß ungültig — sonst würde ein abgemeldetes Gerät mit seinem nächsten Refresh alle
+  anderen mit abmelden. Das aktuelle Gerät meldet sich über den bestehenden Abmelden-Knopf ab.
+- **Backlog — Profilbild und Profilfarbe** (nach Slice 13): ein Bild (über die Datei-Schnittstelle
+  aus Slice 13, quadratisch zugeschnitten) ersetzt die Initialen überall — Profilknopf,
+  Mitgliederlisten, später „wer hat's eingetragen“. Ohne Bild färbt eine Profilfarbe aus einer festen
+  Palette den Initialen-Kreis, damit man in Listen schneller sieht, wer es ist; mit Bild höchstens als
+  Rand. Der Kontrast der Initialen je Palettenfarbe kommt in `contrast.test.ts`.
 - **Slice 10 — Selbstregistrierung:** abschaltbar, Bestätigung per Code, Rate-Limits; Verweis auf die
   Datenschutzerklärung (§2.5.2).
 

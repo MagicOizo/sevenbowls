@@ -10,7 +10,7 @@ import { findUserById } from '../auth/repository.js';
 import { issueSession } from '../auth/sessions.js';
 import { createSigningKeys } from '../auth/tokens.js';
 import type { Pool } from '../db/pool.js';
-import { insertUsers, testConfig, USERS } from '../test/fixtures.js';
+import { TEST_ORIGIN, insertUsers, testConfig, USERS } from '../test/fixtures.js';
 import { migratedWithAppRole, openTestDatabase } from '../test/harness.js';
 
 const keys = createSigningKeys();
@@ -33,7 +33,7 @@ describe('legal pages', () => {
     await insertUsers(owner, Object.values(USERS));
     app = createApp({ api: { pool, keys, config: testConfig() } });
     const admin = await findUserById(pool, USERS.serverAdmin.id);
-    bearer = (await issueSession(pool, keys, 'admin', admin!)).accessToken;
+    bearer = (await issueSession(pool, keys, 'admin', admin!, TEST_ORIGIN)).accessToken;
   });
 
   beforeEach(async () => {

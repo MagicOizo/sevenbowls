@@ -12,7 +12,7 @@ import { issueSession } from '../auth/sessions.js';
 import { type Audience, createSigningKeys } from '../auth/tokens.js';
 import type { Pool } from '../db/pool.js';
 import type { MailTransport, MailTransportOptions } from '../mail/mailer.js';
-import { insertUsers, testConfig, USERS } from '../test/fixtures.js';
+import { TEST_ORIGIN, insertUsers, testConfig, USERS } from '../test/fixtures.js';
 import { migratedWithAppRole, openTestDatabase } from '../test/harness.js';
 
 const keys = createSigningKeys();
@@ -82,7 +82,7 @@ describe('system settings', () => {
 
   async function token(audience: Audience, userId: string): Promise<string> {
     const user = await findUserById(pool!, userId);
-    return (await issueSession(pool!, keys, audience, user!)).accessToken;
+    return (await issueSession(pool!, keys, audience, user!, TEST_ORIGIN)).accessToken;
   }
 
   async function adminToken(): Promise<string> {

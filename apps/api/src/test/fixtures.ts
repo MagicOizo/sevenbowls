@@ -7,6 +7,7 @@
 import { ROLES, type Role } from '@sevenbowls/shared';
 
 import { type AppConfig, loadConfig } from '../config/env.js';
+import type { SessionOrigin } from '../auth/sessions.js';
 import type { Pool } from '../db/pool.js';
 import { FAMILY_A } from './harness.js';
 
@@ -77,3 +78,6 @@ export async function insertUsers(owner: Pool, users: readonly TestUser[]): Prom
     );
   }
 }
+
+/** The origin of a session a test makes without a browser: no device, no method. */
+export const TEST_ORIGIN: SessionOrigin = { deviceLabel: null, method: null };

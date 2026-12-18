@@ -46,7 +46,10 @@ export async function devAdminSession(owner: Pool, email: string): Promise<strin
   if (!id) throw new Error(`No server admin ${email} — create one with npm run admin:create`);
   const user = await findUserById(owner, id);
   if (!user) throw new Error(`Server admin ${email} vanished`);
-  const session = await issueSession(owner, createSigningKeys(), 'admin', user);
+  const session = await issueSession(owner, createSigningKeys(), 'admin', user, {
+    deviceLabel: 'Dev-Sitzung',
+    method: null,
+  });
   return session.refreshToken;
 }
 

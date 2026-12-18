@@ -5,7 +5,7 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 import { i18n } from '../lib/i18n';
 import { resetLegal } from '../lib/legal';
 import { resetSession, saveProfileLocale, session } from '../lib/session';
-import { guardSession, routes } from '../router';
+import { followSessionEnd, guardSession, routes } from '../router';
 import { axeViolations } from '../test/axe';
 import { type Call, stubFamilyApi, TEST_SESSION } from '../test/family-api';
 
@@ -73,6 +73,45 @@ describe('the profile (Slice 9)', () => {
     expect(i18n.global.locale.value).toBe('en');
     expect(wrapper.text()).toContain('Saved.');
     expect(await axeViolations(wrapper.element)).toEqual([]);
+    wrapper.unmount();
+  });
+
+  test('shows the devices the member is signed in on (Slice 9a)', async () => {
+    const calls = stubProfile();
+    const wrapper = await mountProfile();
+    expect(calls.some((call) => call.path === '/api/v1/sessions')).toBe(true);
+    const section = wrapper.get('section[aria-labelledby="sessions-title"]');
+    expect(section.text()).toContain('Angemeldete Geräte');
+    expect(section.text()).toContain('Firefox · Android');
+    expect(section.text()).toContain('Dieses Gerät');
+    expect(await axeViolations(wrapper.element)).toEqual([]);
+    wrapper.unmount();
+  });
+
+  test('a device signed out elsewhere lands on the sign-in, and comes back after it', async () => {
+    let refreshes = 0;
+    stubFamilyApi({
+      session: TEST_SESSION,
+      handler: (call) => {
+        const refused = Response.json(
+          { error: { code: 'unauthenticated', message: 'x' } },
+          { status: 401 },
+        );
+        if (call.path === '/api/v1/auth/refresh') return refreshes++ === 0 ? undefined : refused;
+        return call.path === '/api/v1/passkeys' ? refused : undefined;
+      },
+    });
+    const router = createRouter({ history: createMemoryHistory(), routes });
+    guardSession(router);
+    followSessionEnd(router);
+    await router.push('/profile');
+    const wrapper = mount(
+      { template: '<RouterView />' },
+      { attachTo: document.body, global: { plugins: [router] } },
+    );
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe('/f/mueller/login');
+    expect(router.currentRoute.value.query).toEqual({ redirect: '/profile' });
     wrapper.unmount();
   });
 

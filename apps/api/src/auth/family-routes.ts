@@ -6,6 +6,7 @@ import { addMemberRoutes } from '../members/routes.js';
 import { createCeremonyStore } from '../passkeys/ceremonies.js';
 import { addFamilyPasskeyAuthRoutes, addFamilyPasskeyRoutes } from '../passkeys/family-routes.js';
 import type { ApiDeps } from './deps.js';
+import { addDeviceRoutes } from './device-routes.js';
 import { addFamilyLoginRoutes } from './family-login-routes.js';
 import { createRequireAuth } from './middleware.js';
 import { addSessionRoutes } from './session-routes.js';
@@ -23,6 +24,7 @@ export function createFamilyRouter(deps: ApiDeps): Router {
   const router = Router();
   const requireAuth = createRequireAuth(deps.pool, deps.keys, 'family');
   addSessionRoutes(router, deps, 'family', [requireAuth]);
+  addDeviceRoutes(router, deps, 'family', [requireAuth]);
   addFamilyLoginRoutes(router, deps);
   // One store per router, so per process, apart from the admin's.
   const ceremonies = createCeremonyStore();

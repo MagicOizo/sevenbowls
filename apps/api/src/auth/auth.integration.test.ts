@@ -7,7 +7,8 @@ import request from 'supertest';
 
 import { createApp } from '../app.js';
 import type { Pool } from '../db/pool.js';
-import { insertUsers, testConfig, USERS } from '../test/fixtures.js';
+import { generateId } from '../lib/ids.js';
+import { TEST_ORIGIN, insertUsers, testConfig, USERS } from '../test/fixtures.js';
 import { FAMILY_A, migratedWithAppRole, openTestDatabase } from '../test/harness.js';
 import { REFRESH_COOKIE } from './http.js';
 import { findUserById } from './repository.js';
@@ -48,7 +49,7 @@ describe('session endpoints', () => {
 
   async function session(audience: Audience, userId: string) {
     const user = await findUserById(pool!, userId);
-    return issueSession(pool!, keys, audience, user!);
+    return issueSession(pool!, keys, audience, user!, TEST_ORIGIN);
   }
 
   test('/me without a token is 401 in both worlds', async (t) => {
@@ -108,12 +109,14 @@ describe('session endpoints', () => {
   test('a token with the right key but the wrong audience, or a foreign key, is refused', async (t) => {
     if (!pool) return t.skip('no database');
     // Signed with the admin key, but for the family audience: neither world takes it.
-    const forged = await signAccessToken(
-      { family: keys.admin, admin: keys.admin },
-      'family',
-      USERS.serverAdmin.id,
-    );
-    const foreign = await signAccessToken(createSigningKeys(), 'family', USERS.member.id);
+    const forged = await signAccessToken({ family: keys.admin, admin: keys.admin }, 'family', {
+      userId: USERS.serverAdmin.id,
+      sessionId: generateId('session'),
+    });
+    const foreign = await signAccessToken(createSigningKeys(), 'family', {
+      userId: USERS.member.id,
+      sessionId: generateId('session'),
+    });
     for (const [path, token] of [
       ['/admin/api/v1/me', forged],
       ['/api/v1/me', foreign],

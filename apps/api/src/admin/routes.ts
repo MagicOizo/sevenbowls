@@ -3,6 +3,7 @@ import { Router } from 'express';
 
 import { addAdminAccountRoutes } from '../admins/routes.js';
 import type { ApiDeps } from '../auth/deps.js';
+import { addDeviceRoutes } from '../auth/device-routes.js';
 import { createRequireAuth, createRequirePermission } from '../auth/middleware.js';
 import { addSessionRoutes } from '../auth/session-routes.js';
 import { addFamilyAdminRoutes } from '../families/routes.js';
@@ -22,10 +23,9 @@ export function createAdminRouter(deps: ApiDeps): Router {
   const requireAuth = createRequireAuth(deps.pool, deps.keys, 'admin');
   // Every server admin holds admin.users; the guard is there so that no
   // admin route at all goes without an admin permission (I-5).
-  addSessionRoutes(router, deps, 'admin', [
-    requireAuth,
-    createRequirePermission(deps.pool, PERMISSIONS.ADMIN_USERS),
-  ]);
+  const adminGuards = [requireAuth, createRequirePermission(deps.pool, PERMISSIONS.ADMIN_USERS)];
+  addSessionRoutes(router, deps, 'admin', adminGuards);
+  addDeviceRoutes(router, deps, 'admin', adminGuards);
   // One store per router, so per process: the open passkey challenges.
   const ceremonies = createCeremonyStore();
   addAdminPasskeyAuthRoutes(router, deps, ceremonies);
