@@ -125,7 +125,7 @@ describe('AppLayout', () => {
   test('the round button with the initials leads to the profile', async () => {
     const { router, wrapper } = await mountApp();
     const link = wrapper.get('[data-testid="profile-link"]');
-    expect(link.text()).toContain('AM');
+    expect(link.get('[data-initials]').attributes('data-initials')).toBe('AM');
     expect(link.attributes('aria-label')).toBe('Profil von Anna Müller');
     await link.trigger('click');
     await flushPromises();
@@ -134,6 +134,25 @@ describe('AppLayout', () => {
     expect(document.title).toBe('Profil · Sevenbowls');
     wrapper.unmount();
   });
+
+  // WCAG 2.5.3 Label in Name: with a name of two words the initials ("AB")
+  // once stood in the link's text but not in its label, "Profil von Alex Beispiel".
+  test.each(['de', 'en'] as const)(
+    'the profile link keeps its visible name inside its label (%s)',
+    async (locale) => {
+      i18n.global.locale.value = locale;
+      stubFamilyApi({
+        session: { ...TEST_SESSION, user: { ...TEST_SESSION.user, displayName: 'Alex Beispiel' } },
+        active: ['mueller'],
+      });
+      const { wrapper } = await mountApp('/profile');
+      const link = wrapper.get('[data-testid="profile-link"]');
+      expect(link.text()).toBe('Alex Beispiel');
+      expect(link.attributes('aria-label')).toContain('Alex Beispiel');
+      expect(await axeViolations(document.body)).toEqual([]);
+      wrapper.unmount();
+    },
+  );
 
   test.each(['de', 'en'] as const)('has no detectable violations (%s)', async (locale) => {
     i18n.global.locale.value = locale;

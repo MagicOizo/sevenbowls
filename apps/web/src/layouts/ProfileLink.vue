@@ -10,6 +10,11 @@ import { PROFILE_PATH } from '../router/paths';
  * the member's initials — on a phone at the top right beside the logo, on a
  * wide screen at the foot of the sidebar with the name beside it. Outside the
  * main navigation, which stays as fixed in Slice 4.
+ *
+ * The initials are drawn by CSS from `data-initials`, not written as text:
+ * WCAG 2.5.3 (Label in Name) wants the visible text inside the accessible
+ * name, and "AB Alex Beispiel" is not inside "Profil von Alex Beispiel". So
+ * the visible text is the name alone (wide screen) or nothing (phone).
  */
 const { t } = useI18n();
 
@@ -33,7 +38,7 @@ const initials = computed(() => {
       :aria-label="t('profile.link', { name })"
       data-testid="profile-link"
     >
-      <span class="sb-profile-link__avatar" aria-hidden="true">{{ initials }}</span>
+      <span class="sb-profile-link__avatar" :data-initials="initials" aria-hidden="true"></span>
       <span class="sb-profile-link__name" aria-hidden="true">{{ name }}</span>
     </RouterLink>
   </nav>
@@ -61,6 +66,10 @@ const initials = computed(() => {
   color: var(--sb-color-on-primary);
   background-color: var(--sb-color-primary);
   border-radius: 50%;
+}
+
+.sb-profile-link__avatar::before {
+  content: attr(data-initials);
 }
 
 .sb-profile-link[aria-current='page'] .sb-profile-link__avatar {
