@@ -36,6 +36,13 @@ Families can register themselves, where the server admin allows it.
 count as created by the admin); it runs on start. Nothing changes until an admin switches
 self-registration on.
 
+**Fixes:**
+
+- **Icons in the admin area keep their size.** FontAwesome inserted its CSS as a `<style>` element,
+  which the admin area's Content-Security-Policy blocks (it allows no inline styles), so in the
+  image every icon grew to fill its box — the plus on "Create family" as tall as the button. The
+  CSS now comes bundled as a file; the development server, without that policy, never showed it.
+
 ## 0.2.0-slice.8 — 2026-12-18
 
 See and sign out the devices you are signed in on.

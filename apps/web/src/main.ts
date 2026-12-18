@@ -1,3 +1,5 @@
+// First: FontAwesome must be configured before anything loads it (lib/icons.ts).
+import './lib/icons';
 import './design-system/fonts.css';
 import './design-system/tokens.css';
 import './design-system/global.css';
