@@ -37,7 +37,6 @@ const testSchema = z.object({ locale: z.string().optional() }).optional();
 /** The page's view of the settings: values, secret states, status and hints. */
 export function snapshotOf(
   stored: StoredSettings,
-  publicUrl: string | undefined,
   legalMissing: SettingsSnapshot['hints']['legalMissing'],
 ): SettingsSnapshot {
   const { settings, secrets } = stored;
@@ -55,7 +54,6 @@ export function snapshotOf(
     hints: {
       mailFromDiffersFromUser:
         from !== null && user !== null && from.toLowerCase() !== user.toLowerCase(),
-      publicUrlMissing: publicUrl === undefined,
       legalMissing,
     },
   };
@@ -81,7 +79,6 @@ export function addSettingsRoutes(router: Router, deps: ApiDeps): void {
   async function snapshot(): Promise<SettingsSnapshot> {
     return snapshotOf(
       await readSettings(pool, config.configEncryptionKey),
-      config.publicUrl,
       missingLegalPages(await readLegal(pool)),
     );
   }

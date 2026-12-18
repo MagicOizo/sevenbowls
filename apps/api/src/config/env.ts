@@ -40,10 +40,21 @@ export interface RateLimit {
 export interface RateLimitConfig {
   /** Every request under /api and /admin/api. */
   global: RateLimit;
-  /** The family session endpoints (/api/v1/auth/…), and later the sign-in. */
+  /** The session endpoints of both worlds (refresh, logout), and later the family sign-in. */
   auth: RateLimit;
-  /** The admin session endpoints (/admin/api/v1/auth/…): stricter. */
+  /** The admin sign-in and setup links (/admin/api/v1/auth/passkey|setup/…): stricter. */
   adminAuth: RateLimit;
+}
+
+/**
+ * The WebAuthn relying party (Notes/sevenbowls-plan.md §2.5.1): the RP ID is
+ * the host name of PUBLIC_URL, the origin is what a browser reports in a
+ * passkey answer. A passkey works only on this host — moving the instance to
+ * another domain invalidates every passkey.
+ */
+export interface WebAuthnConfig {
+  rpId: string;
+  origin: string;
 }
 
 export interface AppConfig {
@@ -63,11 +74,15 @@ export interface AppConfig {
   admin: AdminConfig;
   rateLimit: RateLimitConfig;
   /**
-   * The address the instance is reached at, e.g. `https://sevenbowls.de`,
-   * without a trailing slash. Optional for now: only the setup link of
-   * `admin-create.sh` uses it.
+   * `PUBLIC_URL`: the one address the instance is reached at, e.g.
+   * `https://sevenbowls.de`, without a trailing slash. Required since Slice 7
+   * (plan §2.14 point 3): passkeys are bound to its host name, and every link
+   * in a mail or a setup link starts with it — never with a `Host` header a
+   * client chose.
    */
-  publicUrl: string | undefined;
+  publicUrl: string;
+  /** What passkeys are bound to, derived from {@link publicUrl}. */
+  webAuthn: WebAuthnConfig;
   /**
    * `CONFIG_ENCRYPTION_KEY`, decoded: the key for the secrets in the system
    * settings (lib/secret-box.ts, invariant I-3). Required (decided
@@ -132,10 +147,18 @@ function optionalBoolean(env: Env, name: string, fallback: boolean): boolean {
   throw new Error(`Environment variable ${name} must be true or false, got: ${value}`);
 }
 
-/** Reads PUBLIC_URL: an http(s) origin, kept without a trailing slash. */
-function optionalPublicUrl(env: Env): string | undefined {
+/**
+ * Reads PUBLIC_URL: an http(s) origin — no path, query or credentials, since
+ * passkeys and links hang on exactly this address. Kept without a trailing
+ * slash.
+ */
+function publicUrl(env: Env): string {
   const value = optionalString(env, 'PUBLIC_URL');
-  if (value === undefined) return undefined;
+  if (value === undefined) {
+    throw new Error(
+      'Missing required environment variable: PUBLIC_URL — the address the instance is reached at, e.g. https://sevenbowls.example. Passkeys are bound to its host name, and links in mails start with it.',
+    );
+  }
   let url: URL;
   try {
     url = new URL(value.trim());
@@ -145,7 +168,18 @@ function optionalPublicUrl(env: Env): string | undefined {
   if (url.protocol !== 'https:' && url.protocol !== 'http:') {
     throw new Error(`PUBLIC_URL must start with https:// or http://, got: ${value}`);
   }
-  return url.href.replace(/\/+$/, '');
+  if (
+    url.pathname !== '/' ||
+    url.search !== '' ||
+    url.hash !== '' ||
+    url.username ||
+    url.password
+  ) {
+    throw new Error(
+      `PUBLIC_URL must be the bare address without a path, e.g. https://sevenbowls.example, got: ${value}`,
+    );
+  }
+  return url.origin;
 }
 
 /**
@@ -254,6 +288,7 @@ export function loadDatabaseConfig(env: Env = process.env): DatabaseConfig {
 
 /** Reads the whole configuration of the API process. */
 export function loadConfig(env: Env = process.env): AppConfig {
+  const url = publicUrl(env);
   return {
     port: optionalPort(env, 'PORT', DEFAULT_PORT),
     database: loadDatabaseConfig(env),
@@ -278,7 +313,8 @@ export function loadConfig(env: Env = process.env): AppConfig {
         windowMs: 15 * MINUTE_MS,
       },
     },
-    publicUrl: optionalPublicUrl(env),
+    publicUrl: url,
+    webAuthn: { rpId: new URL(url).hostname, origin: url },
     configEncryptionKey: encryptionKey(env),
   };
 }

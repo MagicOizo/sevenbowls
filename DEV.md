@@ -132,19 +132,34 @@ exception is listed there with its reason.
 token rotates on every use; family sessions die after 90 days unused, admin sessions 8 hours after
 sign-in, however often they are refreshed. A rotated refresh token shown again ends every session of
 that user in that world. The signing keys are random on every start and live only in memory, so a
-restart of the API costs each client one refresh. There are no sign-in methods yet (passkeys come in
-Slice 7, mail codes in Slice 8); tests make sessions with `issueSession()`.
+restart of the API costs each client one refresh. Server admins sign in with passkeys (Slice 7,
+below); family members get their sign-in with mail codes and passkeys in Slice 8. Tests make sessions
+with `issueSession()`.
+
+**Passkeys** (`passkeys/`): WebAuthn through `@simplewebauthn/server`, with the instance's rules in
+`passkeys/webauthn.ts` — discoverable passkeys, user verification required, no attestation, and only
+answers without a certificate chain (a chain would make the library fetch revocation lists from
+addresses a client chose). RP ID and origin come from `PUBLIC_URL` (`config.webAuthn`); the dev
+stack sets `http://localhost:5173`, so the RP ID is `localhost`. Challenges wait in memory
+(`passkeys/ceremonies.ts`) for 5 minutes and answer once. The integration tests use a software
+authenticator (`test/authenticator.ts`) that builds the WebAuthn bytes by hand.
 
 **A server admin for development:**
 
 ```bash
 npm run admin:create -- you@example.test "Your Name"   # prints a one-time setup link
+npm run admin:recover -- you@example.test              # recovery link for an active admin
 ```
 
-Production runs the same through `scripts/admin-create.sh` inside the container (README, "Admin
-area").
+Open the link and create a passkey. Without a real authenticator, use Chrome's DevTools: ⋮ → More
+tools → WebAuthn → "Enable virtual authenticator environment", add an authenticator with protocol
+`ctap2`, transport `internal`, "Supports resident keys" and "Supports user verification" ticked.
+Playwright does the same over CDP (`WebAuthn.enable`, `WebAuthn.addVirtualAuthenticator` with
+`hasResidentKey` and `hasUserVerification`, `isUserVerified: true`). Production runs the same tools
+through `scripts/admin-create.sh` and `scripts/admin-recover.sh` inside the container (README,
+"Admin area").
 
-**Signing in as that admin before Slice 7** (no passkey yet) — development only:
+**A session without a passkey** — development only, for quick checks:
 
 ```bash
 npm run admin:session -- you@example.test   # activates the admin, prints a refresh cookie
@@ -166,6 +181,15 @@ machine, and the Dockerfile deletes it from the image.
 | `AUTH_FORBIDDEN`              | warn  | a signed-in user lacked the permission                               |
 | `AUTH_REFRESH_REUSE`          | warn  | a rotated refresh token came back; every session of the user ended   |
 | `ADMIN_SETUP_LINK_CREATED`    | warn  | `admin-create` issued a setup link                                   |
+| `ADMIN_RECOVERY_LINK_CREATED` | warn  | `admin-recover` issued a recovery link (nothing changed yet)         |
+| `ADMIN_SETUP_COMPLETED`       | warn  | a setup, recovery or invitation link was redeemed with a passkey     |
+| `ADMIN_SIGNED_IN`             | info  | a server admin signed in with a passkey                              |
+| `ADMIN_SIGN_IN_FAILED`        | warn  | a passkey sign-in, setup or registration failed; `reason` says why   |
+| `ADMIN_PASSKEY_ADDED`         | warn  | an admin added a passkey to their account                            |
+| `ADMIN_PASSKEY_RENAMED`       | info  | an admin renamed one of their passkeys                               |
+| `ADMIN_PASSKEY_REMOVED`       | warn  | an admin removed one of their passkeys                               |
+| `ADMIN_INVITED`               | warn  | an admin invited another server admin, or sent the link again        |
+| `ADMIN_STATUS_CHANGED`        | warn  | an admin disabled, enabled or withdrew another admin                 |
 | `ADMIN_ACCESS_BLOCKED`        | warn  | a request to `/admin/` from outside `ADMIN_ALLOWED_NETWORKS`         |
 | `ADMIN_SETTINGS_CHANGED`      | warn  | a server admin changed system settings (keys only, never values)     |
 | `ADMIN_FAMILY_CREATED`        | info  | a server admin created a family                                      |

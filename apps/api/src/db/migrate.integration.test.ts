@@ -9,6 +9,7 @@ const EXPECTED_TABLES = [
   'admin_setup_tokens',
   'families',
   'invitations',
+  'passkeys',
   'permissions',
   'refresh_tokens',
   'role_permissions',

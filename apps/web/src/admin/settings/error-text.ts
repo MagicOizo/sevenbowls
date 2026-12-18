@@ -11,7 +11,6 @@ const KNOWN = [
   'setting_readonly',
   'mail_not_configured',
   'mail_send_failed',
-  'mail_public_url_missing',
   'unauthenticated',
   'rate_limited',
 ] as const;

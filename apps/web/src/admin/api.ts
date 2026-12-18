@@ -1,5 +1,17 @@
-import { ERROR_CODES, type ErrorBody, type ErrorCode, type ErrorDetails } from '@sevenbowls/shared';
+import {
+  ERROR_CODES,
+  type ErrorBody,
+  type ErrorCode,
+  type ErrorDetails,
+  type SetupLinkInfo,
+} from '@sevenbowls/shared';
+import type {
+  PublicKeyCredentialCreationOptionsJSON,
+  PublicKeyCredentialRequestOptionsJSON,
+} from '@simplewebauthn/browser';
 import { ref } from 'vue';
+
+import { createPasskey, usePasskey } from '../lib/passkeys';
 
 /**
  * The admin area's way to the API under /admin/api/v1 (Notes/sevenbowls-plan.md
@@ -59,6 +71,13 @@ async function errorFrom(response: Response): Promise<AdminApiError> {
   }
 }
 
+/** Takes over a session the API handed out (sign-in, setup link, refresh). */
+function startSession(body: SessionAnswer): void {
+  accessToken = body.accessToken;
+  currentAdmin.value = body.user;
+  sessionState.value = 'signedIn';
+}
+
 /**
  * Trades the refresh cookie for an access token. False when there is no
  * session (no cookie, expired, revoked): the page then says so.
@@ -71,10 +90,7 @@ export async function refreshSession(): Promise<boolean> {
       credentials: 'same-origin',
     });
     if (!response.ok) throw await errorFrom(response);
-    const body = (await response.json()) as SessionAnswer;
-    accessToken = body.accessToken;
-    currentAdmin.value = body.user;
-    sessionState.value = 'signedIn';
+    startSession((await response.json()) as SessionAnswer);
     return true;
   } catch {
     accessToken = null;
@@ -87,7 +103,7 @@ export async function refreshSession(): Promise<boolean> {
 /** One call; JSON in, JSON out (`undefined` for a 204). Throws AdminApiError. */
 export async function adminApi<T>(
   path: string,
-  options: { method?: 'GET' | 'POST' | 'PATCH' | 'PUT'; body?: unknown } = {},
+  options: { method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'; body?: unknown } = {},
 ): Promise<T> {
   const send = (): Promise<Response> =>
     fetch(`${BASE}${path}`, {
@@ -107,4 +123,89 @@ export async function adminApi<T>(
   // A 204 has no body; the caller asked for `T = void` then.
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
+}
+
+/**
+ * A call before any session exists (the passkey ceremonies): no access
+ * token, and a 401 is an answer, not a reason to refresh.
+ */
+async function publicCall<T>(path: string, body: unknown): Promise<T> {
+  const response = await fetch(`${BASE}${path}`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    credentials: 'same-origin',
+  });
+  if (!response.ok) throw await errorFrom(response);
+  return (await response.json()) as T;
+}
+
+interface Ceremony<O> {
+  ceremonyId: string;
+  options: O;
+}
+
+/**
+ * Signs in with a passkey (Slice 7): the browser offers the passkeys it holds
+ * for this site; no address is asked. Throws PasskeyError when the browser
+ * part fails, AdminApiError when the API refuses.
+ */
+export async function signInWithPasskey(): Promise<void> {
+  const ceremony = await publicCall<Ceremony<PublicKeyCredentialRequestOptionsJSON>>(
+    '/auth/passkey/options',
+    {},
+  );
+  const response = await usePasskey(ceremony.options);
+  startSession(
+    await publicCall<SessionAnswer>('/auth/passkey/verify', {
+      ceremonyId: ceremony.ceremonyId,
+      response,
+    }),
+  );
+}
+
+/** What a setup link is for, before anything happens. */
+export function readSetupLink(token: string): Promise<SetupLinkInfo> {
+  return publicCall<SetupLinkInfo>('/auth/setup/info', { token });
+}
+
+/** Redeems a setup link with a new passkey, and signs in with it. */
+export async function redeemSetupLink(token: string, name: string): Promise<void> {
+  const ceremony = await publicCall<Ceremony<PublicKeyCredentialCreationOptionsJSON>>(
+    '/auth/setup/options',
+    { token },
+  );
+  const response = await createPasskey(ceremony.options);
+  startSession(
+    await publicCall<SessionAnswer>('/auth/setup/verify', {
+      token,
+      ceremonyId: ceremony.ceremonyId,
+      name,
+      response,
+    }),
+  );
+}
+
+/** Adds a passkey to the signed-in admin's account; returns the API's answer (the new list). */
+export async function addPasskey<T>(name: string): Promise<T> {
+  const ceremony = await adminApi<Ceremony<PublicKeyCredentialCreationOptionsJSON>>(
+    '/passkeys/options',
+    { method: 'POST' },
+  );
+  const response = await createPasskey(ceremony.options);
+  return adminApi<T>('/passkeys', {
+    method: 'POST',
+    body: { ceremonyId: ceremony.ceremonyId, name, response },
+  });
+}
+
+/** Ends the session: the cookie is revoked on the server, the token forgotten here. */
+export async function signOut(): Promise<void> {
+  try {
+    await fetch(`${BASE}/auth/logout`, { method: 'POST', credentials: 'same-origin' });
+  } finally {
+    accessToken = null;
+    currentAdmin.value = null;
+    sessionState.value = 'signedOut';
+  }
 }

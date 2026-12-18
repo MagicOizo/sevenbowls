@@ -56,7 +56,7 @@ export const MAIL_DEFAULT_PORT: Readonly<Record<MailSecurity, number>> = {
 };
 
 /** What a mail was sent for; the settings page names the last one. */
-export const MAIL_PURPOSES = ['test', 'invitation'] as const;
+export const MAIL_PURPOSES = ['test', 'invitation', 'admin_invitation'] as const;
 
 export type MailPurpose = (typeof MAIL_PURPOSES)[number];
 
@@ -99,8 +99,6 @@ export interface SettingsSnapshot {
   hints: {
     /** The sender differs from the SMTP account; many servers refuse that. */
     mailFromDiffersFromUser: boolean;
-    /** PUBLIC_URL is unset, so mails can carry no link. */
-    publicUrlMissing: boolean;
     /** The legal pages that have no content in any language (§2.5.2). */
     legalMissing: LegalPage[];
   };

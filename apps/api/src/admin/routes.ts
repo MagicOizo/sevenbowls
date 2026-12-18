@@ -1,17 +1,21 @@
 import { PERMISSIONS } from '@sevenbowls/shared';
 import { Router } from 'express';
 
+import { addAdminAccountRoutes } from '../admins/routes.js';
 import type { ApiDeps } from '../auth/deps.js';
 import { createRequireAuth, createRequirePermission } from '../auth/middleware.js';
 import { addSessionRoutes } from '../auth/session-routes.js';
 import { addFamilyAdminRoutes } from '../families/routes.js';
+import { addAdminPasskeyAuthRoutes, addAdminPasskeyRoutes } from '../passkeys/admin-routes.js';
+import { createCeremonyStore } from '../passkeys/ceremonies.js';
 import { addSettingsRoutes } from '../settings/routes.js';
 
 /**
  * The server-admin API under /admin/api/v1 (Notes/sevenbowls-plan.md §2.5.1):
  * its own audience, key and cookie. Every route here carries an admin
  * permission, except the session endpoints that are authenticated by the
- * refresh cookie (auth/route-guards.test.ts holds that list).
+ * refresh cookie and the passkey ceremonies that lead to a session
+ * (auth/route-guards.test.ts holds that list).
  */
 export function createAdminRouter(deps: ApiDeps): Router {
   const router = Router();
@@ -22,6 +26,11 @@ export function createAdminRouter(deps: ApiDeps): Router {
     requireAuth,
     createRequirePermission(deps.pool, PERMISSIONS.ADMIN_USERS),
   ]);
+  // One store per router, so per process: the open passkey challenges.
+  const ceremonies = createCeremonyStore();
+  addAdminPasskeyAuthRoutes(router, deps, ceremonies);
+  addAdminPasskeyRoutes(router, deps, ceremonies);
+  addAdminAccountRoutes(router, deps);
   addSettingsRoutes(router, deps);
   addFamilyAdminRoutes(router, deps);
   return router;

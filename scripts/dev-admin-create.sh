@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 #
 # The development twin of scripts/admin-create.sh: creates a server admin in
-# the local dev database and prints the setup link.
+# the local dev database and prints the setup link; with --recover
+# (npm run admin:recover) the recovery link of an active admin.
 #
 #   npm run admin:create -- admin@example.test [Name]
 #

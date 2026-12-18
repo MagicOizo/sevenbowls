@@ -1,6 +1,4 @@
-import { ERROR_CODES, type Locale } from '@sevenbowls/shared';
-
-import { ApiError } from '../lib/api-error.js';
+import type { Locale } from '@sevenbowls/shared';
 
 /**
  * Mail templates (Notes/sevenbowls-plan.md §2.5, Slice 5). A mail is written
@@ -37,17 +35,9 @@ export interface RenderedMail {
 /**
  * The link to a page of the instance, built from PUBLIC_URL and nothing else
  * — never from the request's Host header, which a client chooses (operating
- * note 3, §2.14). Without PUBLIC_URL a mail that needs a link is refused
- * rather than sent with a guessed one.
+ * note 3, §2.14).
  */
-export function mailLink(publicUrl: string | undefined, path: string): string {
-  if (publicUrl === undefined) {
-    throw new ApiError(
-      409,
-      ERROR_CODES.MAIL_PUBLIC_URL_MISSING,
-      'This mail needs a link, and PUBLIC_URL is not set',
-    );
-  }
+export function mailLink(publicUrl: string, path: string): string {
   if (!path.startsWith('/')) throw new Error(`A mail link path must start with /: ${path}`);
   return `${publicUrl}${path}`;
 }
@@ -112,10 +102,7 @@ export function renderMail(content: MailContent, locale: Locale): RenderedMail {
 }
 
 /** The test mail from the settings page. */
-export function testMail(
-  locale: Locale,
-  fields: { name: string; publicUrl: string | undefined },
-): MailContent {
+export function testMail(locale: Locale, fields: { name: string; publicUrl: string }): MailContent {
   const { name, publicUrl } = fields;
   const de = locale === 'de';
   const blocks: MailBlock[] = [
@@ -127,21 +114,45 @@ export function testMail(
         : 'this test mail comes from your Sevenbowls instance: sending mail works.',
     },
   ];
-  if (publicUrl === undefined) {
-    blocks.push({
-      kind: 'paragraph',
-      text: de
-        ? 'PUBLIC_URL ist nicht gesetzt. Mails mit einem Link, etwa Einladungen, verschickt Sevenbowls erst, wenn es gesetzt ist.'
-        : 'PUBLIC_URL is not set. Sevenbowls sends mails with a link, such as invitations, only once it is.',
-    });
-  } else {
-    blocks.push({
-      kind: 'link',
-      label: de ? 'Sevenbowls öffnen' : 'Open Sevenbowls',
-      href: mailLink(publicUrl, '/'),
-    });
-  }
+  blocks.push({
+    kind: 'link',
+    label: de ? 'Sevenbowls öffnen' : 'Open Sevenbowls',
+    href: mailLink(publicUrl, '/'),
+  });
   return { subject: de ? 'Sevenbowls: Testmail' : 'Sevenbowls: test mail', blocks };
+}
+
+/**
+ * The invitation of another server admin (Slice 7). It leads straight to
+ * registering a passkey: admins never sign in by mail (§2.5.1).
+ */
+export function adminInvitationMail(
+  locale: Locale,
+  fields: { name: string; inviterName: string; link: string; validHours: number },
+): MailContent {
+  const { name, inviterName, link, validHours } = fields;
+  const de = locale === 'de';
+  return {
+    subject: de
+      ? 'Sevenbowls: Einladung als Server-Admin'
+      : 'Sevenbowls: invitation as server admin',
+    blocks: [
+      { kind: 'paragraph', text: de ? `Hallo ${name},` : `Hello ${name},` },
+      {
+        kind: 'paragraph',
+        text: de
+          ? `${inviterName} lädt dich ein, diese Sevenbowls-Instanz als Server-Admin mitzuverwalten. Über den Link legst du einen Passkey an; mit ihm meldest du dich künftig an.`
+          : `${inviterName} invites you to help run this Sevenbowls instance as a server admin. The link lets you create a passkey, which is how you will sign in from then on.`,
+      },
+      { kind: 'link', label: de ? 'Passkey anlegen' : 'Create your passkey', href: link },
+      {
+        kind: 'paragraph',
+        text: de
+          ? `Der Link gilt ${String(validHours)} Stunden und nur einmal. Wenn du mit dieser Einladung nichts anfangen kannst, ignoriere diese Mail einfach.`
+          : `The link is valid for ${String(validHours)} hours and works once. If this invitation means nothing to you, simply ignore this mail.`,
+      },
+    ],
+  };
 }
 
 /**

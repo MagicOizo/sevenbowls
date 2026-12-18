@@ -8,9 +8,9 @@ import { loadDatabaseConfig } from '../config/env.js';
 import { createPool, ownerCredentials, waitForDatabase, type Pool } from '../db/pool.js';
 
 /**
- * DEVELOPMENT ONLY: a server-admin session without a passkey, until Slice 7
- * brings the real sign-in (decided 2026-12-17). Prints the value of the admin
- * refresh cookie; set it in the browser (or with Playwright), and the admin
+ * DEVELOPMENT ONLY: a server-admin session without a passkey, for quick
+ * checks without a (virtual) authenticator; the real sign-in is the passkey
+ * (Slice 7). Prints the value of the admin refresh cookie; set it in the browser (or with Playwright), and the admin
  * page's own refresh turns it into a session.
  *
  *   npm run admin:session -- admin@example.test
@@ -31,8 +31,8 @@ export function refusal(env: Record<string, string | undefined>): string | null 
 }
 
 /**
- * Finds the server admin by address, makes a pending one active (no passkey
- * can exist before Slice 7), and issues an admin session. Returns the refresh
+ * Finds the server admin by address, makes a pending one active (as if set
+ * up, but without a passkey), and issues an admin session. Returns the refresh
  * token; the access token is signed with throwaway keys and of no use.
  */
 export async function devAdminSession(owner: Pool, email: string): Promise<string> {

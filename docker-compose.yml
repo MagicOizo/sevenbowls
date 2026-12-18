@@ -32,6 +32,8 @@ services:
       # The server-admin area /admin/ (README, "Admin area").
       ADMIN_ENABLED: ${ADMIN_ENABLED:-true}
       ADMIN_ALLOWED_NETWORKS: ${ADMIN_ALLOWED_NETWORKS:-}
+      # The address of the instance; passkeys and links hang on it. The app
+      # does not start without it.
       PUBLIC_URL: ${PUBLIC_URL:-}
       # Encrypts the secrets in the system settings (the mail password). The
       # app does not start without it; keep it with your backups.

@@ -55,7 +55,7 @@ function toFamily(row: FamilyRow): AdminFamily {
 /** PostgreSQL's code for a unique violation. */
 const UNIQUE_VIOLATION = '23505';
 
-function isUniqueViolation(error: unknown, constraint: string): boolean {
+export function isUniqueViolation(error: unknown, constraint: string): boolean {
   if (!(error instanceof Error)) return false;
   // pg hangs these on an ordinary Error.
   const fields = error as Error & { code?: unknown; constraint?: unknown };

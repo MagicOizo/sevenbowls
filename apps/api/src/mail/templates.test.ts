@@ -1,22 +1,15 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import { ERROR_CODES } from '@sevenbowls/shared';
-
-import { ApiError } from '../lib/api-error.js';
 import { invitationMail, mailLink, renderMail, testMail } from './templates.js';
 
 describe('mail templates', () => {
-  test('a link is PUBLIC_URL plus the path — and refused without PUBLIC_URL', () => {
+  test('a link is PUBLIC_URL plus an absolute path', () => {
     assert.equal(
       mailLink('https://sevenbowls.example', '/f/x/login'),
       'https://sevenbowls.example/f/x/login',
     );
-    assert.throws(
-      () => mailLink(undefined, '/'),
-      (error: unknown) =>
-        error instanceof ApiError && error.code === ERROR_CODES.MAIL_PUBLIC_URL_MISSING,
-    );
+    assert.throws(() => mailLink('https://sevenbowls.example', 'f/x'), /must start with/);
   });
 
   test('both parts carry the same content; the text part stands on its own', () => {
@@ -55,7 +48,7 @@ describe('mail templates', () => {
     assert.match(mail.html, /href="https:\/\/e.example\/\?a=&quot;&gt;&lt;script&gt;"/);
   });
 
-  test('the test mail links to PUBLIC_URL, or says that it is missing', () => {
+  test('the test mail links to PUBLIC_URL', () => {
     const withUrl = renderMail(
       testMail('en', { name: 'Ada', publicUrl: 'https://sevenbowls.example' }),
       'en',
@@ -63,10 +56,11 @@ describe('mail templates', () => {
     assert.match(withUrl.text, /Hello Ada,/);
     assert.match(withUrl.text, /https:\/\/sevenbowls.example\//);
 
-    const withoutUrl = renderMail(testMail('de', { name: 'Ada', publicUrl: undefined }), 'de');
-    assert.match(withoutUrl.subject, /Testmail/);
-    assert.match(withoutUrl.text, /PUBLIC_URL ist nicht gesetzt/);
-    assert.ok(!withoutUrl.text.includes('http'));
+    const german = renderMail(
+      testMail('de', { name: 'Ada', publicUrl: 'https://s.example' }),
+      'de',
+    );
+    assert.match(german.subject, /Testmail/);
   });
 
   test('the invitation names the family, carries the link and says how long it lasts', () => {

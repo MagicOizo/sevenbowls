@@ -75,7 +75,6 @@ describe('families', () => {
   let owner: Pool | undefined;
   let pool: Pool | undefined;
   let app: Express;
-  let appWithoutUrl: Express;
 
   before(async () => {
     const opened = await openTestDatabase();
@@ -83,10 +82,7 @@ describe('families', () => {
     owner = opened.owner;
     pool = await migratedWithAppRole(opened);
     const api = { pool, keys, mailTransport };
-    app = createApp({
-      api: { ...api, config: testConfig({ PUBLIC_URL: 'https://sevenbowls.example' }) },
-    });
-    appWithoutUrl = createApp({ api: { ...api, config: testConfig() } });
+    app = createApp({ api: { ...api, config: testConfig() } });
   });
 
   beforeEach(async () => {
@@ -254,7 +250,7 @@ describe('families', () => {
     assert.equal(created.status, 201);
   });
 
-  test('without mail or PUBLIC_URL the family is still created, and the answer says why', async (t) => {
+  test('without mail the family is still created, and the answer says why', async (t) => {
     if (!pool) return t.skip('no database');
     refuseMail = true;
     const refused = (await createFamily()).delivery;
@@ -266,16 +262,10 @@ describe('families', () => {
       kind: 'not_configured',
       reason: 'disabled',
     });
-
-    const noUrl = await asAdmin(
-      'post',
-      '/families',
-      { ...NEW_FAMILY, slug: 'no-url' },
-      appWithoutUrl,
+    assert.match(
+      (off.body as CreatedFamilyAnswer).link,
+      /^https:\/\/sevenbowls\.example\/f\/off\/invite#/,
     );
-    assert.equal(noUrl.status, 201);
-    assert.equal((noUrl.body as CreatedFamilyAnswer).link, null);
-    assert.deepEqual((noUrl.body as CreatedFamilyAnswer).delivery, { kind: 'no_public_url' });
   });
 
   test('rename and move the slug; not while deleted', async (t) => {

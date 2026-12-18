@@ -64,8 +64,8 @@ function refreshExpiry(audience: Audience, startedAt: Date, now: Date): Date {
 
 /**
  * Signs an access token and stores a fresh refresh token. `sessionStartedAt`
- * is carried through every rotation; a sign-in starts a new session. The
- * sign-in methods (Slice 7 ff.) end here; until then the tests do.
+ * is carried through every rotation; a sign-in starts a new session. Every
+ * sign-in method ends here (passkeys since Slice 7).
  */
 export async function issueSession(
   db: Queryable,

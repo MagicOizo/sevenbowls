@@ -196,10 +196,11 @@ describe('session endpoints', () => {
     }
   });
 
-  test('the admin session endpoints have their own, stricter limit', async (t) => {
+  test('the admin session endpoints count apart from the family ones', async (t) => {
     if (!pool) return t.skip('no database');
+    // The strict admin budget is for the sign-in (passkeys.integration.test.ts).
     const limited = createApp({
-      api: { pool, keys, config: testConfig({ RATE_LIMIT_ADMIN_AUTH_MAX: '2' }) },
+      api: { pool, keys, config: testConfig({ RATE_LIMIT_AUTH_MAX: '2' }) },
     });
     const statuses: number[] = [];
     for (let attempt = 0; attempt < 3; attempt += 1) {

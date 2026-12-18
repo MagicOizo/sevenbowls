@@ -26,6 +26,16 @@ const ADMIN_WITHOUT_PERMISSION: Record<string, string> = {
     'authenticated by the admin refresh cookie; there is no access token yet',
   'POST /admin/api/v1/auth/logout':
     'must work with an expired access token; only revokes the presented cookie',
+  'POST /admin/api/v1/auth/setup/info':
+    'the setup page names the admin of a setup link before any session exists; needs the token',
+  'POST /admin/api/v1/auth/setup/options':
+    'starts registering the first (or recovery) passkey; needs a valid setup-link token',
+  'POST /admin/api/v1/auth/setup/verify':
+    'redeems a setup link with a verified passkey; this is what creates the session',
+  'POST /admin/api/v1/auth/passkey/options':
+    'starts a sign-in: a challenge, no account named (discoverable passkeys)',
+  'POST /admin/api/v1/auth/passkey/verify':
+    'the sign-in itself, authenticated by the passkey signature; only active server admins pass',
 };
 
 /** Family routes reachable without signing in, each with why. */

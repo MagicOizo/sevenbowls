@@ -127,7 +127,13 @@ async function submit(): Promise<void> {
     :title="result ? t('admin.families.create.doneTitle') : t('admin.families.create.title')"
     @close="emit('close')"
   >
-    <InvitationResult v-if="result" :answer="result" />
+    <InvitationResult
+      v-if="result"
+      :email="result.invitation.email"
+      :link="result.link"
+      :expires-at="result.invitation.expiresAt"
+      :delivery="result.delivery"
+    />
     <form v-else id="create-family" class="sb-create-family" novalidate @submit.prevent="submit">
       <SbTextField
         v-model="name"

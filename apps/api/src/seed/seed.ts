@@ -18,8 +18,9 @@ export const SEED_FAMILIES = [
 
 /**
  * One user per role in each demo family, and one server admin. All `active`
- * except the admin, who is `pending` until passkeys arrive (Slice 7) — the
- * family users can be signed in by tests and, from Slice 8, by mail code.
+ * except the admin, who is `pending`: `npm run admin:create -- admin@sevenbowls.example`
+ * prints the setup link for their passkey. The family users can be signed in
+ * by tests and, from Slice 8, by mail code.
  * Addresses under `.example`, which can never receive mail.
  */
 export const SEED_USERS = [

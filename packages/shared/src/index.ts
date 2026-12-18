@@ -24,6 +24,7 @@ export function isFamilyTheme(value: unknown): value is FamilyTheme {
   return typeof value === 'string' && (FAMILY_THEMES as readonly string[]).includes(value);
 }
 
+export * from './admins.js';
 export * from './errors.js';
 export * from './families.js';
 export * from './locales.js';

@@ -5,19 +5,19 @@
     "navigation": "Verwaltung",
     "nav": {
       "families": "Familien",
-      "settings": "Einstellungen"
+      "settings": "Einstellungen",
+      "admins": "Admins",
+      "account": "Konto"
     },
-    "areas": {
-      "settings": "Hier stellst du Mail-Versand, Anmeldung und Selbstregistrierung der Instanz ein.",
-      "setup": "Mit dem Einrichtungslink legst du hier deinen Passkey an.",
-      "comingWith": "Noch leer – kommt mit Slice {slice}."
-    },
-    "setupTitle": "Einrichtung",
     "session": {
       "loading": "Sitzung wird geprüft …",
-      "signedOutTitle": "Nicht angemeldet",
-      "signedOut": "Für die Server-Verwaltung brauchst du eine Anmeldung als Server-Admin.",
-      "signedOutHow": "Die Anmeldung per Passkey kommt mit Slice 7. Bis dahin richtest du einen neuen Server-Admin mit dem Einrichtungslink von admin-create.sh ein."
+      "signedOutTitle": "Anmelden",
+      "signedOut": "Server-Admins melden sich mit einem Passkey an – ein Schlüssel, den dein Gerät, ein Passwort-Manager oder ein Sicherheitsschlüssel aufbewahrt und mit PIN, Fingerabdruck oder Gesicht freigibt.",
+      "signIn": "Mit Passkey anmelden",
+      "signingIn": "Warte auf den Passkey …",
+      "failed": "Die Anmeldung hat nicht geklappt. Wähle einen Passkey, der für diesen Admin-Bereich angelegt wurde.",
+      "recoveryHint": "Passkey verloren? Wer Zugriff auf den Server hat, erzeugt mit admin-recover.sh einen Wiederherstellungslink.",
+      "signOut": "Abmelden"
     },
     "settings": {
       "intro": "Was hier steht, gilt für die ganze Instanz.",
@@ -51,7 +51,6 @@
         "fromAddressHint": "Leer lassen, dann ist es der Benutzername – das nehmen die meisten Server an.",
         "fromDiffers": "Die Absender-Adresse weicht vom Benutzernamen ab. Viele Server lehnen solche Mails ab oder sie landen im Spam.",
         "fromName": "Absender-Name",
-        "publicUrlMissing": "PUBLIC_URL ist nicht gesetzt. Mails mit Link, etwa Einladungen, gehen erst raus, wenn es gesetzt ist.",
         "problem": {
           "disabled": "Der Mail-Versand ist ausgeschaltet.",
           "host": "Es fehlt der SMTP-Server.",
@@ -67,7 +66,8 @@
         "resultError": "Fehlgeschlagen",
         "purpose": {
           "test": "Testmail",
-          "invitation": "Einladung"
+          "invitation": "Einladung",
+          "admin_invitation": "Admin-Einladung"
         },
         "serverAnswer": "Antwort des Servers",
         "lastSendSummary": "{purpose} am {at}"
@@ -78,7 +78,6 @@
         "setting_readonly": "Diese Einstellung setzt Sevenbowls selbst.",
         "mail_not_configured": "Die Mail-Einstellungen sind noch nicht vollständig gespeichert.",
         "mail_send_failed": "Der Mail-Server hat die Mail nicht angenommen.",
-        "mail_public_url_missing": "Für diese Mail muss PUBLIC_URL gesetzt sein.",
         "unauthenticated": "Deine Sitzung ist abgelaufen.",
         "rate_limited": "Zu viele Anfragen – versuch es gleich noch einmal.",
         "other": "Das hat nicht geklappt. Versuch es noch einmal."
@@ -231,7 +230,6 @@
         "sent": "Die Einladung ging per Mail an {email}.",
         "failed": "Der Mail-Server hat die Einladung an {email} nicht angenommen. Gib den Link unten selbst weiter oder sende sie später erneut.",
         "notConfigured": "Der Mail-Versand ist nicht eingerichtet. Gib den Link unten selbst weiter.",
-        "noPublicUrl": "PUBLIC_URL ist nicht gesetzt, deshalb gibt es keinen Link. Setze PUBLIC_URL und sende die Einladung erneut.",
         "serverAnswer": "Antwort des Servers:",
         "link": "Einladungslink",
         "linkHint": "Nur jetzt sichtbar – gespeichert wird nur ein Fingerabdruck. Gültig bis {until}, nur einmal verwendbar.",
@@ -253,6 +251,113 @@
         "not_found": "Diese Familie gibt es nicht (mehr).",
         "bad_request": "Die Eingaben passen nicht."
       }
+    },
+    "setup": {
+      "title": "Einrichtung",
+      "loading": "Prüfe den Link …",
+      "noToken": "Dieser Seite fehlt der Einrichtungslink. Öffne den vollständigen Link aus admin-create.sh oder aus deiner Einladung.",
+      "invalid": "Dieser Link ist unbekannt, schon verwendet oder abgelaufen. Lass dir einen neuen geben: admin-create.sh, admin-recover.sh oder eine neue Einladung.",
+      "intro": {
+        "setup": "Hallo {name}! Lege jetzt den Passkey an, mit dem du dich als Server-Admin ({email}) anmeldest.",
+        "invitation": "Hallo {name}! Du bist als Server-Admin ({email}) eingeladen. Lege jetzt den Passkey an, mit dem du dich künftig anmeldest.",
+        "recovery": "Hallo {name}! Lege einen neuen Passkey für {email} an."
+      },
+      "recoveryWarning": "Mit diesem Schritt werden alle bisherigen Passkeys dieses Kontos entfernt und alle seine Sitzungen beendet. Danach gilt nur noch der neue Passkey.",
+      "name": "Name des Passkeys",
+      "nameHint": "Damit du ihn später in der Liste wiedererkennst, etwa „Laptop“ oder „YubiKey“.",
+      "submit": "Passkey anlegen",
+      "working": "Warte auf den Passkey …"
+    },
+    "passkeys": {
+      "title": "Passkeys",
+      "intro": "Mit jedem dieser Passkeys kannst du dich anmelden. Lege am besten einen zweiten an – etwa einen Sicherheitsschlüssel –, falls ein Gerät verloren geht.",
+      "tableCaption": "Deine Passkeys",
+      "name": "Name",
+      "created": "Angelegt",
+      "lastUsed": "Zuletzt verwendet",
+      "never": "noch nie",
+      "kind": "Art",
+      "synced": "synchronisiert",
+      "device": "an ein Gerät gebunden",
+      "actions": "Aktionen",
+      "add": "Passkey hinzufügen",
+      "addTitle": "Passkey hinzufügen",
+      "addSubmit": "Passkey anlegen",
+      "rename": "Umbenennen",
+      "renameTitle": "Passkey umbenennen",
+      "renameLabel": "Umbenennen: {name}",
+      "removeLabel": "Entfernen: {name}",
+      "save": "Speichern",
+      "remove": "Entfernen",
+      "removeTitle": "Passkey entfernen?",
+      "removeConfirm": "„{name}“ wird entfernt. Mit diesem Passkey kannst du dich danach nicht mehr anmelden.",
+      "lastHint": "Der letzte Passkey lässt sich nicht entfernen – sonst käme niemand mehr in dieses Konto.",
+      "cancel": "Abbrechen",
+      "loadFailed": "Die Passkeys konnten nicht geladen werden."
+    },
+    "account": {
+      "intro": "Angemeldet als {name} ({email}).",
+      "signOutHint": "Die Sitzung endet auch, wenn du den Browser schließt, spätestens nach 8 Stunden."
+    },
+    "admins": {
+      "intro": "Alle Server-Admins dieser Instanz. Jede und jeder meldet sich mit eigenem Passkey an; du kannst dich nicht selbst deaktivieren.",
+      "tableCaption": "Server-Admins",
+      "name": "Name",
+      "email": "E-Mail",
+      "status": "Status",
+      "passkeys": "Passkeys",
+      "lastSignIn": "Letzte Anmeldung",
+      "never": "noch nie",
+      "actions": "Aktionen",
+      "you": "du",
+      "statuses": {
+        "pending": "eingeladen",
+        "active": "aktiv",
+        "disabled": "deaktiviert"
+      },
+      "linkUntil": "Link gültig bis {until}",
+      "linkExpired": "Link abgelaufen",
+      "invite": "Admin einladen",
+      "inviteTitle": "Server-Admin einladen",
+      "inviteIntro": "Die eingeladene Person bekommt einen Link, über den sie einen Passkey anlegt. Er gilt 24 Stunden.",
+      "inviteSubmit": "Einladen",
+      "inviting": "Lade ein …",
+      "invitedTitle": "Einladung erstellt",
+      "resentTitle": "Neuer Link erstellt",
+      "fieldEmail": "E-Mail-Adresse",
+      "fieldName": "Name",
+      "fieldLocale": "Sprache der Einladung",
+      "resend": "Erneut senden",
+      "resendLabel": "Erneut senden: {name}",
+      "disable": "Deaktivieren",
+      "disableLabel": "Deaktivieren: {name}",
+      "disableTitle": "Admin deaktivieren?",
+      "disableConfirm": "{name} kann sich danach nicht mehr anmelden; laufende Sitzungen enden sofort. Du kannst das Konto später wieder aktivieren.",
+      "enable": "Aktivieren",
+      "enableLabel": "Aktivieren: {name}",
+      "withdraw": "Zurückziehen",
+      "withdrawLabel": "Einladung zurückziehen: {name}",
+      "withdrawTitle": "Einladung zurückziehen?",
+      "withdrawConfirm": "Die Einladung an {name} wird entfernt, der Link funktioniert nicht mehr.",
+      "cancel": "Abbrechen",
+      "done": "Fertig",
+      "required": "Bitte ausfüllen.",
+      "emailInvalid": "Bitte eine E-Mail-Adresse eingeben.",
+      "loadFailed": "Die Admins konnten nicht geladen werden."
+    },
+    "accountErrors": {
+      "unsupported": "Dieser Browser kann hier keine Passkeys verwenden. Passkeys brauchen eine sichere Verbindung (https) oder localhost.",
+      "cancelled": "Abgebrochen – es wurde kein Passkey verwendet.",
+      "exists": "Auf diesem Gerät oder Schlüssel liegt schon ein Passkey für dieses Konto.",
+      "authenticator": "Dieser Schlüssel kann keinen Passkey speichern oder keine PIN prüfen. Nimm ein anderes Gerät oder einen neueren Sicherheitsschlüssel.",
+      "failed": "Der Passkey hat nicht geantwortet. Versuche es noch einmal.",
+      "passkey_failed": "Der Passkey konnte nicht geprüft werden. Versuche es noch einmal.",
+      "setup_link_invalid": "Dieser Link ist unbekannt, schon verwendet oder abgelaufen.",
+      "passkey_last": "Der letzte Passkey lässt sich nicht entfernen.",
+      "admin_self": "Das geht nicht mit deinem eigenen Konto.",
+      "admin_email_taken": "Ein Server-Admin hat diese Adresse schon.",
+      "admin_state": "Das geht in diesem Status nicht (mehr) – lade die Seite neu.",
+      "not_found": "Nicht gefunden – lade die Seite neu."
     }
   }
 }

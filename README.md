@@ -31,7 +31,7 @@ Sevenbowls ships as a Docker image (`ghcr.io/magicoizo/sevenbowls`) with a Postg
 A host needs only `docker-compose.yml` and a `.env`:
 
 ```bash
-cp .env.example .env    # then set DB_PASSWORD and CONFIG_ENCRYPTION_KEY
+cp .env.example .env    # then set DB_PASSWORD, CONFIG_ENCRYPTION_KEY and PUBLIC_URL
 docker compose up -d
 curl http://127.0.0.1:3000/api/v1/version
 ```
@@ -48,6 +48,12 @@ a copy of that folder: files copied from a running database are not a consistent
 system settings, such as the mail password; the app does not start without it. Keep it with your
 backups: a backup restored without the same key has lost its secrets, and they have to be entered
 again on the settings page. **Updating from 0.2.0-slice.1 or older: set it before the update.**
+
+`PUBLIC_URL` is the one address your instance is reached at, without a path
+(`https://sevenbowls.example`); the app does not start without it. Passkeys are bound to its host
+name, and every link in a mail or a setup link is built from it — never from the `Host` header of a
+request. Choose it for good: moving to another domain later makes every passkey useless, and each
+admin then needs a recovery link. **Updating from 0.2.0-slice.4 or older: set it before the update.**
 
 ### Behind a reverse proxy
 
@@ -129,17 +135,32 @@ Behind the proxy, the app has a fence of its own (in `.env`):
 The client address comes from the proxy only if `TRUST_PROXY` fits your setup (see "Behind a
 reverse proxy"); trust a sender that is not your proxy, and a client can pass this fence.
 
-Server admins sign in with a passkey (or later through OIDC), never with a mail code. The first one
-is created from the host — there is no setup page that the first visitor of a fresh instance could
-claim:
+Server admins sign in with a passkey (or later through OIDC), never with a mail code: a key kept by
+the device, a password manager or a security key, unlocked with PIN, fingerprint or face. The
+sign-in asks for no address, so it tells nobody which admins exist. The first admin is created from
+the host — there is no setup page that the first visitor of a fresh instance could claim:
 
 ```bash
 docker compose exec app /app/scripts/admin-create.sh admin@example.com "Your Name"
 ```
 
 It prints a one-time link, valid for 60 minutes, that leads to registering the passkey. Run it again
-before the admin has finished, and the old link stops working. Set `PUBLIC_URL` to get the link with
-your address in front.
+before the admin has finished, and the old link stops working. Add a second passkey afterwards (a
+security key, say) on the **Account** page, in case a device gets lost.
+
+**Lost every passkey?** Recovery runs from the host as well, never by mail:
+
+```bash
+docker compose exec app /app/scripts/admin-recover.sh admin@example.com
+```
+
+It prints a one-time link, valid for 60 minutes. Nothing changes until it is opened; then every
+earlier passkey of that admin is removed and all of their sessions end, and the new passkey is the
+only one.
+
+**Further admins** are invited on the **Admins** page: the invitation goes out by mail and its link is
+also shown once, valid for 24 hours, and leads straight to registering a passkey. An admin can
+disable and enable other admins, never themselves — so one active admin always remains.
 
 ### Mail
 
@@ -151,8 +172,7 @@ later, sign-in codes. Passkeys work without mail. The rules:
 - **The sender is the SMTP account** unless you set another address; the page warns when they
   differ, because most servers refuse or spam-file such mail.
 - **One mail per recipient**, each with a plain-text part next to the HTML.
-- **Links come from `PUBLIC_URL` only**, never from the request; without it, mails that need a link
-  are not sent. The test mail on the settings page goes to your own address and shows the server's
+- **Links come from `PUBLIC_URL` only**, never from the request. The test mail on the settings page goes to your own address and shows the server's
   answer.
 
 The log carries `MAIL_SENT` / `MAIL_SEND_FAILED` with user IDs and error codes, never addresses;

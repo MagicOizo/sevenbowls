@@ -33,7 +33,8 @@ export async function describeUser(
   };
 }
 
-async function sendSession(
+/** Answers a sign-in or refresh: the refresh cookie, and the access token with the user. */
+export async function sendSession(
   deps: ApiDeps,
   res: Response,
   audience: Audience,

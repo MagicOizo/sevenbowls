@@ -184,16 +184,8 @@ const statusTime = computed(() =>
     <h2 id="mail-title">{{ t('admin.settings.mail.title') }}</h2>
     <p class="sb-mail__intro">{{ t('admin.settings.mail.intro') }}</p>
 
-    <ul
-      v-if="snapshot.mailProblem !== null || snapshot.hints.publicUrlMissing"
-      class="sb-mail__notes"
-    >
-      <li v-if="snapshot.mailProblem !== null">
-        {{ t(`admin.settings.mail.problem.${snapshot.mailProblem}`) }}
-      </li>
-      <li v-if="snapshot.hints.publicUrlMissing">
-        {{ t('admin.settings.mail.publicUrlMissing') }}
-      </li>
+    <ul v-if="snapshot.mailProblem !== null" class="sb-mail__notes">
+      <li>{{ t(`admin.settings.mail.problem.${snapshot.mailProblem}`) }}</li>
     </ul>
 
     <form class="sb-mail__form" novalidate @submit.prevent="save">

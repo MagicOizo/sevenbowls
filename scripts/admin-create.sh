@@ -5,6 +5,6 @@
 #   docker compose exec app /app/scripts/admin-create.sh <e-mail> [<name>]
 #
 # Run it again for an admin who has not finished the setup, and the old link
-# stops working. Set PUBLIC_URL in .env to get the link with the address.
+# stops working. The link starts with PUBLIC_URL. Lost passkey: admin-recover.sh.
 set -eu
 exec node /app/apps/api/dist/cli/admin-create.js "$@"

@@ -3,15 +3,16 @@ import { after, before, describe, test } from 'node:test';
 
 import { ROLES } from '@sevenbowls/shared';
 
+import { SETUP_LINK_TTL_MS, setupLinkUrl } from '../admins/setup-links.js';
 import { hashToken } from '../auth/tokens.js';
 import type { Pool } from '../db/pool.js';
 import { freshDatabase, openTestDatabase } from '../test/harness.js';
 import { runMigrations } from '../db/migrate.js';
 import {
   AdminAlreadyActiveError,
-  SETUP_LINK_TTL_MS,
+  AdminNotActiveError,
+  createAdminRecoveryLink,
   createAdminSetupLink,
-  setupLinkText,
 } from './admin-create.js';
 
 describe('admin-create', () => {
@@ -45,14 +46,16 @@ describe('admin-create', () => {
       role_id: ROLES.SERVER_ADMIN,
       status: 'pending',
     });
-    const tokens = await owner.query<{ token_hash: string; expires_at: Date }>(
-      'SELECT token_hash, expires_at FROM admin_setup_tokens WHERE user_id = $1',
+    const tokens = await owner.query<{ token_hash: string; expires_at: Date; kind: string }>(
+      'SELECT token_hash, expires_at, kind FROM admin_setup_tokens WHERE user_id = $1',
       [link.userId],
     );
     assert.equal(tokens.rows.length, 1);
     assert.equal(tokens.rows[0]?.token_hash, hashToken(link.token));
+    assert.equal(tokens.rows[0]?.kind, 'setup');
     const ttl = (tokens.rows[0]?.expires_at.getTime() ?? 0) - Date.now();
-    assert.ok(ttl > SETUP_LINK_TTL_MS - 60_000 && ttl <= SETUP_LINK_TTL_MS, String(ttl));
+    const limit = SETUP_LINK_TTL_MS.setup;
+    assert.ok(ttl > limit - 60_000 && ttl <= limit, String(ttl));
   });
 
   test('a second run for a pending admin replaces the link', async (t) => {
@@ -99,8 +102,31 @@ describe('admin-create', () => {
     await assert.rejects(createAdminSetupLink(owner, { email: 'not-an-address' }));
   });
 
+  test('a recovery link is only for an active admin, and changes nothing yet', async (t) => {
+    if (!owner) return t.skip('no database');
+    const setup = await createAdminSetupLink(owner, { email: 'lost@example.test' });
+    await assert.rejects(createAdminRecoveryLink(owner, 'lost@example.test'), AdminNotActiveError);
+
+    await owner.query(`UPDATE users SET status = 'active' WHERE id = $1`, [setup.userId]);
+    const recovery = await createAdminRecoveryLink(owner, 'Lost@Example.test');
+    assert.equal(recovery.userId, setup.userId);
+    const tokens = await owner.query<{ token_hash: string; kind: string }>(
+      'SELECT token_hash, kind FROM admin_setup_tokens WHERE user_id = $1',
+      [setup.userId],
+    );
+    assert.deepEqual(tokens.rows, [{ token_hash: hashToken(recovery.token), kind: 'recovery' }]);
+    const status = await owner.query('SELECT status FROM users WHERE id = $1', [setup.userId]);
+    assert.equal(status.rows[0]?.status, 'active');
+
+    await owner.query(`UPDATE users SET status = 'disabled' WHERE id = $1`, [setup.userId]);
+    await assert.rejects(createAdminRecoveryLink(owner, 'lost@example.test'), AdminNotActiveError);
+    await assert.rejects(
+      createAdminRecoveryLink(owner, 'nobody@example.test'),
+      AdminNotActiveError,
+    );
+  });
+
   test('the token travels in the fragment, never in the path or query', () => {
-    assert.equal(setupLinkText('tok', 'https://sb.example'), 'https://sb.example/admin/setup#tok');
-    assert.equal(setupLinkText('tok', undefined), '/admin/setup#tok');
+    assert.equal(setupLinkUrl('https://sb.example', 'tok'), 'https://sb.example/admin/setup#tok');
   });
 });

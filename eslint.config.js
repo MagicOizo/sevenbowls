@@ -85,13 +85,17 @@ export default tseslint.config(
             '/^navShort\\./',
             '/^areas\\./',
             '/^locales\\./',
-            '/^admin\\.(nav|areas)\\./',
+            '/^admin\\.nav\\./',
             // The page's sentences for an error code, a missing mail setting
             // and a mail's purpose (admin/settings): typed against the codes.
             '/^admin\\.settings\\.(errors|mail\\.problem|mail\\.purpose)\\./',
             // The families pages (admin/families): a status, role or user
             // status by name, an action's texts, the sentence for an error code.
             '/^admin\\.families\\.(status|userStatus|roles|statusIntro|actions|errors)\\./',
+            // Passkeys and admins (Slice 7): the setup page's sentence per kind
+            // of link, an admin's status, the sentence for a passkey problem
+            // or an error code (admin/account/error-text.ts).
+            '/^admin\\.(setup\\.intro|admins\\.statuses|accountErrors)\\./',
             '/^components\\.dishCard\\.kids\\d$/',
           ],
         },

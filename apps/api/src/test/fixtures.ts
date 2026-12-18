@@ -13,6 +13,9 @@ import { FAMILY_A } from './harness.js';
 /** The encryption key of {@link testConfig}: fixed, so a test can read what another wrote. */
 export const TEST_ENCRYPTION_KEY = Buffer.alloc(32, 7);
 
+/** The PUBLIC_URL of {@link testConfig}; passkeys in the tests are made for its host. */
+export const TEST_PUBLIC_URL = 'https://sevenbowls.example';
+
 /** A full config from a minimal environment plus `overrides` (env-variable names). */
 export function testConfig(overrides: Record<string, string> = {}): AppConfig {
   return loadConfig({
@@ -21,6 +24,7 @@ export function testConfig(overrides: Record<string, string> = {}): AppConfig {
     DB_PASSWORD: 'unused',
     DB_NAME: 'sevenbowls_test',
     CONFIG_ENCRYPTION_KEY: TEST_ENCRYPTION_KEY.toString('base64'),
+    PUBLIC_URL: TEST_PUBLIC_URL,
     ...overrides,
   });
 }

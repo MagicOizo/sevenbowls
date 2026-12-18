@@ -6,6 +6,35 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.2.0-slice.5 — 2026-12-18
+
+Server admins sign in with passkeys.
+
+- **Sign in with a passkey** at `/admin/`: one button, no address — the browser offers the passkeys
+  it keeps for the instance. Passkeys must verify their user (PIN, fingerprint, face); the sign-in
+  never says which part of a failed attempt was wrong. Admins never sign in by mail.
+- **The setup link** of `admin-create.sh` now leads to creating the first passkey, and signs the new
+  admin in.
+- **Account page:** list, add, rename and remove your passkeys — the last one stays — and sign out.
+- **Recovery from the host:** `docker compose exec app /app/scripts/admin-recover.sh <e-mail>`
+  prints a one-time link (60 minutes). Opening it removes every earlier passkey of that admin and
+  ends all of their sessions; the new passkey is the only one.
+- **Admins page:** invite further server admins (by mail, and the link shown once, valid for 24
+  hours), send the link again, withdraw an invitation, disable and enable an admin — never yourself,
+  so one active admin always remains. Disabling ends the admin's sessions at once.
+- **`PUBLIC_URL` is now required** and must be the bare address of the instance
+  (`https://sevenbowls.example`): passkeys are bound to its host name. Changing the domain later
+  makes every passkey useless; admins then need a recovery link.
+- The strict rate limit of the admin area now covers the sign-in and the setup links; refreshing a
+  session counts under the ordinary limit, so reloading the page cannot lock an admin out.
+- Passkeys are verified with `@simplewebauthn/server`; the instance asks for no attestation and
+  accepts no certificate chain, so verifying a passkey never makes the server fetch anything.
+- **Log events** `ADMIN_RECOVERY_LINK_CREATED`, `ADMIN_SETUP_COMPLETED`, `ADMIN_SIGNED_IN`,
+  `ADMIN_SIGN_IN_FAILED` (with the reason), `ADMIN_PASSKEY_ADDED`, `ADMIN_PASSKEY_RENAMED`,
+  `ADMIN_PASSKEY_REMOVED`, `ADMIN_INVITED` and `ADMIN_STATUS_CHANGED` (IDs only).
+
+**Upgrade note:** set `PUBLIC_URL` in `.env` before updating; the app does not start without it.
+
 ## 0.2.0-slice.4 — 2026-12-17
 
 The server admin manages the families of the instance on the new families page.

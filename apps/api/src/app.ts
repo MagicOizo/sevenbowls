@@ -39,6 +39,12 @@ const CSP_DIRECTIVES = {
   // send this origin's own assets to an https port where nothing answers.
 };
 
+/** The admin sign-in and setup-link endpoints, under the strict admin rate limit. */
+const ADMIN_CEREMONY_PATHS = ['/admin/api/v1/auth/passkey', '/admin/api/v1/auth/setup'];
+
+/** The admin session endpoints, under the ordinary auth limit (and counted apart from the family's). */
+const ADMIN_SESSION_PATHS = ['/admin/api/v1/auth/refresh', '/admin/api/v1/auth/logout'];
+
 /** The system settings route, which takes a larger body than the rest. */
 const SETTINGS_PATH = '/admin/api/v1/settings';
 
@@ -189,7 +195,11 @@ export function createApp(options: AppOptions = {}): Express {
     const { rateLimit: limits } = api.config;
     app.use(['/api', '/admin/api'], limiter(limits.global));
     app.use('/api/v1/auth', limiter(limits.auth));
-    app.use('/admin/api/v1/auth', limiter(limits.adminAuth));
+    // The passkey ceremonies — sign-in and setup links — get the strict
+    // budget; refresh and logout the ordinary one, or reloading the page a
+    // few times (each reload is a refresh) would lock an admin out of signing in.
+    app.use(ADMIN_CEREMONY_PATHS, limiter(limits.adminAuth));
+    app.use(ADMIN_SESSION_PATHS, limiter(limits.auth));
     for (const mount of API_MOUNTS) app.use(mount.path, mount.create(api));
   }
 

@@ -1,4 +1,10 @@
-import type { FamilyStatus, MailPurpose, Permission, SettingKey } from '@sevenbowls/shared';
+import type {
+  FamilyStatus,
+  MailPurpose,
+  Permission,
+  SettingKey,
+  SetupLinkKind,
+} from '@sevenbowls/shared';
 
 import { logEvent } from './log.js';
 
@@ -29,6 +35,15 @@ export const AUDIT_EVENTS = [
   'AUTH_FORBIDDEN',
   'AUTH_REFRESH_REUSE',
   'ADMIN_SETUP_LINK_CREATED',
+  'ADMIN_RECOVERY_LINK_CREATED',
+  'ADMIN_SETUP_COMPLETED',
+  'ADMIN_SIGNED_IN',
+  'ADMIN_SIGN_IN_FAILED',
+  'ADMIN_PASSKEY_ADDED',
+  'ADMIN_PASSKEY_RENAMED',
+  'ADMIN_PASSKEY_REMOVED',
+  'ADMIN_INVITED',
+  'ADMIN_STATUS_CHANGED',
   'ADMIN_ACCESS_BLOCKED',
   'ADMIN_SETTINGS_CHANGED',
   'ADMIN_FAMILY_CREATED',
@@ -137,6 +152,153 @@ export function auditAdminSetupLinkCreated(fields: { user: string; created: bool
   logEvent('warn', 'ADMIN_SETUP_LINK_CREATED', {
     user: fields.user,
     created: fields.created,
+  });
+}
+
+/**
+ * `admin-create.sh --recover` issued a recovery link. Nothing has changed
+ * yet; redeeming it replaces every passkey of the admin.
+ */
+export function auditAdminRecoveryLinkCreated(fields: { user: string }): void {
+  logEvent('warn', 'ADMIN_RECOVERY_LINK_CREATED', { user: fields.user });
+}
+
+/**
+ * A setup link was redeemed with a new passkey. For a `recovery`, the counts
+ * say what ended with it: the admin's earlier passkeys and sessions.
+ */
+export function auditAdminSetupCompleted(fields: {
+  user: string;
+  kind: SetupLinkKind;
+  passkey: string;
+  passkeysRemoved: number;
+  sessionsEnded: number;
+  ip: SourceIp;
+}): void {
+  logEvent('warn', 'ADMIN_SETUP_COMPLETED', {
+    user: fields.user,
+    kind: fields.kind,
+    passkey: fields.passkey,
+    passkeysRemoved: fields.passkeysRemoved,
+    sessionsEnded: fields.sessionsEnded,
+    ip: fields.ip,
+  });
+}
+
+/** A server admin signed in with a passkey. */
+export function auditAdminSignedIn(fields: { user: string; passkey: string; ip: SourceIp }): void {
+  logEvent('info', 'ADMIN_SIGNED_IN', {
+    user: fields.user,
+    passkey: fields.passkey,
+    ip: fields.ip,
+  });
+}
+
+/**
+ * Why a passkey ceremony failed. The caller always hears the same answer;
+ * only this line tells them apart.
+ */
+export type PasskeyFailure =
+  | 'ceremony_expired'
+  | 'malformed'
+  | 'attestation'
+  | 'unknown_credential'
+  | 'user_handle_mismatch'
+  | 'not_admin'
+  | 'user_inactive'
+  | 'verification_failed'
+  | 'counter'
+  | 'link_invalid';
+
+/**
+ * A sign-in or setup with a passkey failed. `user` is set when the answer
+ * named a known passkey — a `counter` failure there hints at a cloned key.
+ */
+export function auditAdminSignInFailed(fields: {
+  step: 'sign_in' | 'setup' | 'add';
+  reason: PasskeyFailure;
+  user: string | null;
+  ip: SourceIp;
+}): void {
+  logEvent('warn', 'ADMIN_SIGN_IN_FAILED', {
+    step: fields.step,
+    reason: fields.reason,
+    user: fields.user ?? 'unknown',
+    ip: fields.ip,
+  });
+}
+
+/** An admin added a passkey to their own account. */
+export function auditAdminPasskeyAdded(fields: {
+  user: string;
+  passkey: string;
+  ip: SourceIp;
+}): void {
+  logEvent('warn', 'ADMIN_PASSKEY_ADDED', {
+    user: fields.user,
+    passkey: fields.passkey,
+    ip: fields.ip,
+  });
+}
+
+/** An admin renamed one of their passkeys. */
+export function auditAdminPasskeyRenamed(fields: {
+  user: string;
+  passkey: string;
+  ip: SourceIp;
+}): void {
+  logEvent('info', 'ADMIN_PASSKEY_RENAMED', {
+    user: fields.user,
+    passkey: fields.passkey,
+    ip: fields.ip,
+  });
+}
+
+/** An admin removed one of their passkeys. */
+export function auditAdminPasskeyRemoved(fields: {
+  user: string;
+  passkey: string;
+  ip: SourceIp;
+}): void {
+  logEvent('warn', 'ADMIN_PASSKEY_REMOVED', {
+    user: fields.user,
+    passkey: fields.passkey,
+    ip: fields.ip,
+  });
+}
+
+/** An admin invited another server admin, or sent the link again. */
+export function auditAdminInvited(fields: {
+  user: string;
+  invitee: string;
+  resent: boolean;
+  ip: SourceIp;
+}): void {
+  logEvent('warn', 'ADMIN_INVITED', {
+    user: fields.user,
+    invitee: fields.invitee,
+    resent: fields.resent,
+    ip: fields.ip,
+  });
+}
+
+/**
+ * An admin changed another admin's status: `disabled`, `active` again, or
+ * `withdrawn` (a pending invitation, removed with the account).
+ */
+export function auditAdminStatusChanged(fields: {
+  user: string;
+  target: string;
+  status: 'active' | 'disabled' | 'withdrawn';
+  sessionsEnded: number;
+  ip: SourceIp;
+}): void {
+  logEvent('warn', 'ADMIN_STATUS_CHANGED', {
+    user: fields.user,
+    target: fields.target,
+    status: fields.status,
+    sessionsEnded: fields.sessionsEnded,
+    ip: fields.ip,
   });
 }
 

@@ -1,6 +1,6 @@
 {
   "name": "sevenbowls",
-  "version": "0.2.0-slice.4",
+  "version": "0.2.0-slice.5",
   "private": true,
   "description": "Self-hosted web app for planning family meals, weekly plans and shopping lists.",
   "license": "MIT",
@@ -32,6 +32,7 @@
     "dev:seed": "bash scripts/dev-seed.sh",
     "dev:reset": "bash scripts/dev-seed.sh --reset",
     "admin:create": "bash scripts/dev-admin-create.sh",
+    "admin:recover": "bash scripts/dev-admin-create.sh --recover",
     "admin:session": "bash scripts/dev-admin-session.sh",
     "prepare": "node -e \"import('husky').then((m) => console.log(m.default()), () => {})\""
   },

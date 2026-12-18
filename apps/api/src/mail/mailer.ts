@@ -102,10 +102,7 @@ export function mailConfigProblem(settings: ResolvedSettings): MailConfigProblem
 }
 
 /** The transport and sender from complete settings. */
-export function buildMailConfig(
-  settings: ResolvedSettings,
-  publicUrl: string | undefined,
-): MailConfig {
+export function buildMailConfig(settings: ResolvedSettings, publicUrl: string): MailConfig {
   const user = settings['mail.user'];
   const password = settings['mail.password'];
   const tls = settings['mail.security'] === 'tls';
@@ -116,7 +113,7 @@ export function buildMailConfig(
       secure: tls,
       requireTLS: !tls,
       ...(user !== null && password !== null ? { auth: { user, pass: password } } : {}),
-      ...(publicUrl !== undefined ? { name: new URL(publicUrl).hostname } : {}),
+      name: new URL(publicUrl).hostname,
       connectionTimeout: TIMEOUT_MS,
       greetingTimeout: TIMEOUT_MS,
       socketTimeout: TIMEOUT_MS,

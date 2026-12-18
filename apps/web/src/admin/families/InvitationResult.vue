@@ -1,31 +1,35 @@
 <script setup lang="ts">
 import { faCopy } from '@fortawesome/free-solid-svg-icons';
-import type { InvitationAnswer } from '@sevenbowls/shared';
+import type { InvitationDelivery } from '@sevenbowls/shared';
 import { computed, ref, useId } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import SbButton from '../../design-system/components/SbButton.vue';
 
 /**
- * What became of an invitation (Slice 6): whether the mail went out, and the
- * link itself — shown this once, because the instance keeps only its hash,
- * so the admin can hand it over when no mail arrives.
+ * What became of an invitation (Slice 6; admins since Slice 7): whether the
+ * mail went out, and the link itself — shown this once, because the instance
+ * keeps only its hash, so the admin can hand it over when no mail arrives.
  */
-const props = defineProps<{ answer: InvitationAnswer }>();
+const props = defineProps<{
+  email: string;
+  link: string;
+  expiresAt: string;
+  delivery: InvitationDelivery;
+}>();
 const { t, locale } = useI18n();
 const linkId = useId();
 const copied = ref(false);
 
 const validUntil = computed(() =>
   new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'short' }).format(
-    new Date(props.answer.invitation.expiresAt),
+    new Date(props.expiresAt),
   ),
 );
 
 async function copy(): Promise<void> {
-  if (props.answer.link === null) return;
   try {
-    await navigator.clipboard.writeText(props.answer.link);
+    await navigator.clipboard.writeText(props.link);
     copied.value = true;
   } catch {
     // No clipboard (plain http, or refused): the field stays there to copy by hand.
@@ -41,27 +45,24 @@ function selectAll(event: FocusEvent): void {
 
 <template>
   <div class="sb-invitation">
-    <p v-if="answer.delivery.kind === 'sent'" class="sb-invitation__ok">
-      {{ t('admin.families.invite.sent', { email: answer.invitation.email }) }}
+    <p v-if="delivery.kind === 'sent'" class="sb-invitation__ok">
+      {{ t('admin.families.invite.sent', { email }) }}
     </p>
     <div v-else class="sb-invitation__problem" role="alert">
-      <p v-if="answer.delivery.kind === 'failed'">
-        {{ t('admin.families.invite.failed', { email: answer.invitation.email }) }}
+      <p v-if="delivery.kind === 'failed'">
+        {{ t('admin.families.invite.failed', { email }) }}
       </p>
-      <p v-else-if="answer.delivery.kind === 'not_configured'">
-        {{ t('admin.families.invite.notConfigured') }}
-      </p>
-      <p v-else>{{ t('admin.families.invite.noPublicUrl') }}</p>
-      <p v-if="answer.delivery.kind === 'failed' && answer.delivery.response">
+      <p v-else>{{ t('admin.families.invite.notConfigured') }}</p>
+      <p v-if="delivery.kind === 'failed' && delivery.response">
         {{ t('admin.families.invite.serverAnswer') }}
-        <code>{{ answer.delivery.response }}</code>
+        <code>{{ delivery.response }}</code>
       </p>
     </div>
 
-    <div v-if="answer.link !== null" class="sb-invitation__link">
+    <div class="sb-invitation__link">
       <label :for="linkId">{{ t('admin.families.invite.link') }}</label>
       <div class="sb-invitation__row">
-        <input :id="linkId" :value="answer.link" readonly @focus="selectAll" />
+        <input :id="linkId" :value="link" readonly @focus="selectAll" />
         <SbButton variant="secondary" :icon="faCopy" @click="copy">
           {{ t('admin.families.invite.copy') }}
         </SbButton>

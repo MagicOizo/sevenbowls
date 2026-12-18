@@ -10,6 +10,7 @@ const BASE = {
   DB_PASSWORD: 'secret',
   DB_NAME: 'sevenbowls',
   CONFIG_ENCRYPTION_KEY: randomBytes(32).toString('base64'),
+  PUBLIC_URL: 'https://sevenbowls.example',
 };
 
 describe('loadConfig', () => {
@@ -55,7 +56,6 @@ describe('loadConfig: proxy, admin area and limits', () => {
     assert.ok(!config.trustProxy.contains('172.30.247.1'));
     assert.equal(config.admin.enabled, true);
     assert.equal(config.admin.allowedNetworks, null);
-    assert.equal(config.publicUrl, undefined);
     assert.equal(config.isProduction, false);
     assert.ok(config.rateLimit.adminAuth.max < config.rateLimit.auth.max);
   });
@@ -76,13 +76,40 @@ describe('loadConfig: proxy, admin area and limits', () => {
     );
   });
 
-  test('PUBLIC_URL loses its trailing slash and must be http(s)', () => {
+  test('PUBLIC_URL is required, loses its trailing slash and must be http(s)', () => {
     assert.equal(
       loadConfig({ ...BASE, PUBLIC_URL: 'https://sevenbowls.example/' }).publicUrl,
       'https://sevenbowls.example',
     );
+    assert.throws(() => loadConfig({ ...BASE, PUBLIC_URL: undefined }), /PUBLIC_URL/);
+    assert.throws(() => loadConfig({ ...BASE, PUBLIC_URL: ' ' }), /PUBLIC_URL/);
     assert.throws(() => loadConfig({ ...BASE, PUBLIC_URL: 'ftp://x.example' }), /PUBLIC_URL/);
     assert.throws(() => loadConfig({ ...BASE, PUBLIC_URL: 'sevenbowls.example' }), /PUBLIC_URL/);
+  });
+
+  test('PUBLIC_URL is a bare origin: no path, query or credentials', () => {
+    for (const value of [
+      'https://sevenbowls.example/app',
+      'https://sevenbowls.example/?x=1',
+      'https://sevenbowls.example/#top',
+      'https://user:pw@sevenbowls.example',
+    ]) {
+      assert.throws(() => loadConfig({ ...BASE, PUBLIC_URL: value }), /without a path/, value);
+    }
+  });
+
+  test('passkeys are bound to the host name of PUBLIC_URL', () => {
+    assert.deepEqual(
+      loadConfig({ ...BASE, PUBLIC_URL: 'https://Sevenbowls.Example:8443' }).webAuthn,
+      {
+        rpId: 'sevenbowls.example',
+        origin: 'https://sevenbowls.example:8443',
+      },
+    );
+    assert.deepEqual(loadConfig({ ...BASE, PUBLIC_URL: 'http://localhost:5173' }).webAuthn, {
+      rpId: 'localhost',
+      origin: 'http://localhost:5173',
+    });
   });
 
   test('TRUST_PROXY takes loopback, addresses and networks, IPv4 and IPv6', () => {

@@ -64,7 +64,7 @@ describe('system settings', () => {
       api: {
         pool,
         keys,
-        config: testConfig({ PUBLIC_URL: 'https://sevenbowls.example' }),
+        config: testConfig(),
         mailTransport,
       },
     });
@@ -107,7 +107,6 @@ describe('system settings', () => {
     assert.deepEqual(body.mailStatus, { at: null, purpose: null, result: null, response: null });
     assert.deepEqual(body.hints, {
       mailFromDiffersFromUser: false,
-      publicUrlMissing: false,
       legalMissing: ['imprint', 'privacy'],
     });
     assert.equal(response.headers['cache-control'], 'no-store');
@@ -311,7 +310,7 @@ describe('system settings', () => {
       api: {
         pool,
         keys,
-        config: testConfig({ PUBLIC_URL: 'https://sevenbowls.example' }),
+        config: testConfig(),
         mailTransport: () => ({
           sendMail: async (message) => {
             captured.push(message.text, message.html);

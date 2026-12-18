@@ -481,7 +481,7 @@ Scheiben zugeordnet.
 |---|---|---|
 | 1 | `/admin/` per IP-Allowlist auf ein VPN: löst der Hostname öffentlich auf, kommt der Admin-PC mit seiner öffentlichen IP an und sperrt sich aus; Lösung Split-DNS | **Kein eigener Admin-Hostname** (RP-ID der Passkeys, Cookies und OIDC-Redirects hängen am Namen): fester Pfad `/admin/` auf derselben Origin bleibt (§2.5.1). README-Fallstrick → Betriebsreife |
 | 2 | `TRUST_PROXY` heute nur Hop-Anzahl; ohne Proxy davor kann ein Client per `X-Forwarded-For` Allowlist und Rate-Limits umgehen | Nur Adressen/Netze (keine Hop-Anzahl: sie vertraut einer Position im Header, nicht dem Absender), App-Standard Loopback, im Compose zusätzlich das Gateway eines festen Subnetzes → **erledigt in Slice 4a** |
-| 3 | eine kanonische `PUBLIC_URL` für Passkeys, OIDC und Mail-Links, nie aus dem `Host`-Header | Pflicht ab Slice 7, Mail-Links in Slice 5; Weiterleitung weiterer Domains → README (Betriebsreife) |
+| 3 | eine kanonische `PUBLIC_URL` für Passkeys, OIDC und Mail-Links, nie aus dem `Host`-Header | Pflicht seit Slice 7 (**erledigt**, 0.2.0-slice.5), Mail-Links seit Slice 5; Weiterleitung weiterer Domains → README (Betriebsreife) |
 | 4 | OIDC: Redirect-URIs dokumentieren, zwei getrennte Clients | Paket OIDC |
 | 5 | Datenbank-Speicherort wählbar (`DB_DATA`), ebenso das Datei-Volume | `DB_DATA` → Slice 4a, `FILES_DATA` → Slice 13 |
 | 6 | Proxy im Container erreicht `127.0.0.1:3000` des Hosts nicht | README „Proxy in Docker“ → Betriebsreife |
@@ -610,8 +610,24 @@ im Dev-Stack und im Produktions-Image gegen eine frische Datenbank, Veröffentli
 - **Slice 7 — Passkeys:** registrieren, anmelden, verwalten; zuerst für Server-Admins (Einrichtungs-
   link aus Slice 3, Anmeldung unter `/admin/`, Wiederherstellung per `docker exec`), dann für Familien.
   RP-ID und erwartete Origin aus `PUBLIC_URL`, das damit Pflicht wird (§2.14 Punkt 3).
-- **Slice 8 — Anmeldung per Mail-Code (nur Familien):** `/f/<kennung>/login`, Code + Link, Einladung
-  annehmen, danach Angebot eines Passkeys.
+  **Umgesetzt (0.2.0-slice.5, 2026-12-18) — nur für Server-Admins.** Entscheidungen des Autors:
+  **Familien-Passkeys wandern in Slice 8**, weil Familienmitglieder erst dort eine Sitzung bekommen
+  können; die Bausteine (`passkeys`-Tabelle, `passkeys/webauthn.ts`, `lib/passkeys.ts` im Web) sind
+  dafür geschnitten. **Anmeldung ohne Adresse** (discoverable Passkeys, User Verification Pflicht).
+  **Wiederherstellung ersetzt alles:** `admin-recover.sh` druckt einen Link (60 Minuten); beim
+  Einlösen werden alle Passkeys des Admins gelöscht und alle seine Sitzungen beendet. **Weitere
+  Admins** lädt ein Admin auf der Seite „Admins“ ein (Mail und einmalig angezeigter Link, 24
+  Stunden); deaktivieren und aktivieren, nie sich selbst, damit bleibt immer ein aktiver Admin.
+  Umsetzung: `@simplewebauthn/server`, Bescheinigung `none` und nur Antworten **ohne
+  Zertifikatskette** (sonst lädt die Bibliothek Sperrlisten von Adressen aus einem vom Client
+  gesendeten Zertifikat, I-4). Challenges im Prozess (5 Minuten, einmalig). Die Einrichtungslinks
+  haben jetzt eine Art (`setup`, `recovery`, `invitation`, Migration 005). Der strenge
+  Admin-Rate-Limit gilt nur noch für Anmeldung und Einrichtungslinks; Refresh und Abmeldung zählen
+  unter dem normalen Auth-Limit, sonst sperrt wiederholtes Neuladen die Anmeldung. `PUBLIC_URL` ist
+  Pflicht und muss eine reine Origin sein.
+- **Slice 8 — Anmeldung per Mail-Code und Passkeys für Familien:** `/f/<kennung>/login`, Code + Link,
+  Einladung annehmen, danach Angebot eines Passkeys; Passkey-Anmeldung, -Verwaltung auf der
+  Profilseite (aus Slice 7 verschoben).
 - **Slice 9 — Mitglieder verwalten:** Familien-Admin lädt ein, vergibt Rollen, deaktiviert, entfernt;
   Profilseite (Name, Sprache); Theme der Familie wählen (§2.9).
 - **Slice 10 — Selbstregistrierung:** abschaltbar, Bestätigung per Code, Rate-Limits; Verweis auf die

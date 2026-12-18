@@ -27,8 +27,6 @@ export const ERROR_CODES = {
   MAIL_NOT_CONFIGURED: 'mail_not_configured',
   /** The mail server refused or did not answer; `details.response` has its words. */
   MAIL_SEND_FAILED: 'mail_send_failed',
-  /** A mail with a link needs PUBLIC_URL, and it is not set. */
-  MAIL_PUBLIC_URL_MISSING: 'mail_public_url_missing',
   /** The slug is malformed or reserved; `details.problem` says which. */
   FAMILY_SLUG_INVALID: 'family_slug_invalid',
   /** Another family has the slug (also a deleted one, until it is removed for good). */
@@ -43,6 +41,24 @@ export const ERROR_CODES = {
   EMAIL_TAKEN: 'email_taken',
   /** The invitation was accepted or withdrawn already. */
   INVITATION_NOT_PENDING: 'invitation_not_pending',
+  /**
+   * A passkey ceremony failed: signing in (always this one answer, whatever
+   * the reason) or registering a passkey. The reason goes to the audit trail only.
+   */
+  PASSKEY_FAILED: 'passkey_failed',
+  /** The setup link is unknown, used, expired, or its admin is in the wrong state. */
+  SETUP_LINK_INVALID: 'setup_link_invalid',
+  /** The last passkey of an account cannot be removed: nobody could sign in any more. */
+  PASSKEY_LAST: 'passkey_last',
+  /**
+   * An admin cannot disable themselves — which also means the last active
+   * admin can never be disabled: whoever does it is active.
+   */
+  ADMIN_SELF: 'admin_self',
+  /** A server admin with this address exists already. */
+  ADMIN_EMAIL_TAKEN: 'admin_email_taken',
+  /** The admin's status does not allow this step; `details.status` is the current one. */
+  ADMIN_STATE: 'admin_state',
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];

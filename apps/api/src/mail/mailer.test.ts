@@ -63,9 +63,8 @@ const NOW = new Date('2026-12-17T10:00:00Z');
 function mailer(
   settings: Record<string, string>,
   answer: () => Promise<{ response?: string }> = async () => ({ response: '250 2.0.0 Ok: queued' }),
-  options: { publicUrl?: string } = { publicUrl: 'https://sevenbowls.example' },
 ) {
-  const { publicUrl } = options;
+  const publicUrl = 'https://sevenbowls.example';
   const { pool, rows } = settingsPool(settings);
   const transport = recordingTransport(answer);
   return {
@@ -139,12 +138,6 @@ describe('mailer', () => {
       name: 'Küche',
       address: 'noreply@example.com',
     });
-  });
-
-  test('without PUBLIC_URL the server is greeted with nodemailer’s default name', async () => {
-    const { mailer: m, sent } = mailer(READY, undefined, {});
-    await m.send(TEST_MAIL);
-    assert.equal((sent[0] as Sent).options.name, undefined);
   });
 
   test('the outcome is recorded for the settings page', async () => {

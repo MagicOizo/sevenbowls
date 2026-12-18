@@ -35,10 +35,13 @@ describe('AdminApp', () => {
     wrapper.unmount();
   });
 
-  test('without a session the pages say so', async () => {
+  test('without a session every page shows the sign-in', async () => {
     stubApi({ signedIn: false });
     const wrapper = await mountAdmin('/settings');
-    expect(wrapper.get('h1').text()).toBe('Nicht angemeldet');
+    expect(wrapper.get('h1').text()).toBe('Anmelden');
+    expect(wrapper.text()).toContain('Mit Passkey anmelden');
+    // No account link without an account.
+    expect(wrapper.find('a[href="/admin/account"]').exists()).toBe(false);
     wrapper.unmount();
   });
 
@@ -63,7 +66,7 @@ describe('AdminApp', () => {
                   result: 'error',
                   response: '535 5.7.8 Authentication failed',
                 },
-                hints: { mailFromDiffersFromUser: true, publicUrlMissing: true, legalMissing: [] },
+                hints: { mailFromDiffersFromUser: true, legalMissing: [] },
               }),
             )
           : undefined,

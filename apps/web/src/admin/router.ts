@@ -2,19 +2,23 @@ import { watch } from 'vue';
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router';
 
 import { i18n } from '../lib/i18n';
-import AdminAreaView from './views/AdminAreaView.vue';
+import AccountView from './views/AccountView.vue';
+import AdminsView from './views/AdminsView.vue';
 import FamiliesView from './views/FamiliesView.vue';
 import FamilyView from './views/FamilyView.vue';
 import SettingsView from './views/SettingsView.vue';
+import SetupView from './views/SetupView.vue';
 
 /**
- * The pages of the admin area. `slice` names the slice that fills a page
- * still empty; `public` pages work without a session (the setup link).
+ * The pages of the admin area; `public` pages work without a session (the
+ * setup link, which is how a session begins).
  */
 export const ADMIN_AREAS = {
-  families: { slice: null, public: false },
-  settings: { slice: null, public: false },
-  setup: { slice: 7, public: true },
+  families: { public: false },
+  admins: { public: false },
+  settings: { public: false },
+  account: { public: false },
+  setup: { public: true },
 } as const;
 
 export type AdminArea = keyof typeof ADMIN_AREAS;
@@ -46,12 +50,23 @@ const routes: RouteRecordRaw[] = [
     component: SettingsView,
     meta: { adminArea: 'settings' },
   },
-  // Where the setup link from `admin-create.sh` leads (apps/api/src/cli/admin-create.ts, SETUP_PATH).
+  {
+    path: '/admins',
+    name: 'admins',
+    component: AdminsView,
+    meta: { adminArea: 'admins' },
+  },
+  {
+    path: '/account',
+    name: 'account',
+    component: AccountView,
+    meta: { adminArea: 'account' },
+  },
+  // Where setup, recovery and invitation links lead (apps/api/src/admins/setup-links.ts, SETUP_PATH).
   {
     path: '/setup',
     name: 'setup',
-    component: AdminAreaView,
-    props: { area: 'setup' },
+    component: SetupView,
     meta: { adminArea: 'setup' },
   },
   { path: '/:pathMatch(.*)*', redirect: '/families' },
@@ -69,7 +84,7 @@ export const adminRouter = createRouter({
 /** The heading of an admin page. */
 export function adminPageName(area: AdminArea): string {
   const { t } = i18n.global;
-  return area === 'setup' ? t('admin.setupTitle') : t(`admin.nav.${area}`);
+  return area === 'setup' ? t('admin.setup.title') : t(`admin.nav.${area}`);
 }
 
 /** The window title of an admin page. */

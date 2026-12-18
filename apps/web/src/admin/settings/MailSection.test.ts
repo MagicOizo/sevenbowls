@@ -148,12 +148,11 @@ describe('MailSection', () => {
       props: {
         snapshot: snapshot({
           mailProblem: 'host',
-          hints: { mailFromDiffersFromUser: false, publicUrlMissing: true, legalMissing: [] },
+          hints: { mailFromDiffersFromUser: false, legalMissing: [] },
         }),
       },
     });
     expect(wrapper.text()).toContain('Es fehlt der SMTP-Server.');
-    expect(wrapper.text()).toContain('PUBLIC_URL ist nicht gesetzt');
     const send = wrapper.findAll('button').find((b) => b.text() === 'Testmail an mich senden');
     expect(send!.attributes('disabled')).toBeDefined();
   });

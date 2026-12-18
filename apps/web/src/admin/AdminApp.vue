@@ -41,7 +41,7 @@ const legalPresent = computed(() =>
 const pageName = (page: 'imprint' | 'privacy'): string =>
   page === 'imprint' ? t('admin.legal.imprint') : t('admin.legal.privacy');
 
-/** A page that needs no session (the setup link), or a session to show the page. */
+/** A page that needs no session (the setup link), or a session to show the page; else the sign-in. */
 const showPage = computed(() => {
   const area = route.meta.adminArea;
   return (area !== undefined && ADMIN_AREAS[area].public) || sessionState.value === 'signedIn';
@@ -72,7 +72,13 @@ watch(
             <RouterLink to="/families">{{ t('admin.nav.families') }}</RouterLink>
           </li>
           <li>
+            <RouterLink to="/admins">{{ t('admin.nav.admins') }}</RouterLink>
+          </li>
+          <li>
             <RouterLink to="/settings">{{ t('admin.nav.settings') }}</RouterLink>
+          </li>
+          <li v-if="sessionState === 'signedIn'">
+            <RouterLink to="/account">{{ t('admin.nav.account') }}</RouterLink>
           </li>
         </ul>
       </nav>

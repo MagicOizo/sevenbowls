@@ -149,24 +149,22 @@ export interface AdminFamilyDetail {
 }
 
 /**
- * What became of the invitation mail. `sent` with the server's answer;
- * `failed` with its words; `not_configured` when mail is off or incomplete;
- * `no_public_url` when no link can be built at all.
+ * What became of an invitation mail. `sent` with the server's answer;
+ * `failed` with its words; `not_configured` when mail is off or incomplete.
  */
 export type InvitationDelivery =
   | { kind: 'sent'; status: MailSendStatus }
   | { kind: 'failed'; response: string | null }
-  | { kind: 'not_configured'; reason: string }
-  | { kind: 'no_public_url' };
+  | { kind: 'not_configured'; reason: string };
 
 /**
  * The answer to creating or re-sending an invitation. `link` is shown this
  * once — the database keeps only its hash — so the admin can hand it over
- * when no mail went out. Null without PUBLIC_URL.
+ * when no mail went out.
  */
 export interface InvitationAnswer {
   invitation: AdminInvitation;
-  link: string | null;
+  link: string;
   delivery: InvitationDelivery;
 }
 

@@ -526,7 +526,13 @@ const confirmTitle = computed(() =>
         :title="t('admin.families.invite.title')"
         @close="inviting = false"
       >
-        <InvitationResult v-if="invitationAnswer" :answer="invitationAnswer" />
+        <InvitationResult
+          v-if="invitationAnswer"
+          :email="invitationAnswer.invitation.email"
+          :link="invitationAnswer.link"
+          :expires-at="invitationAnswer.invitation.expiresAt"
+          :delivery="invitationAnswer.delivery"
+        />
         <form v-else id="invite-admin" novalidate @submit.prevent="invite">
           <AdminFields v-model="invitee" :errors="inviteErrors" />
           <p v-if="inviteError" class="sb-family__error" role="alert">{{ inviteError }}</p>
@@ -551,7 +557,13 @@ const confirmTitle = computed(() =>
         :title="t('admin.families.invitations.resentTitle')"
         @close="resendOpen = false"
       >
-        <InvitationResult v-if="invitationAnswer" :answer="invitationAnswer" />
+        <InvitationResult
+          v-if="invitationAnswer"
+          :email="invitationAnswer.invitation.email"
+          :link="invitationAnswer.link"
+          :expires-at="invitationAnswer.invitation.expiresAt"
+          :delivery="invitationAnswer.delivery"
+        />
         <template #footer>
           <SbButton @click="resendOpen = false">{{ t('admin.families.create.done') }}</SbButton>
         </template>
