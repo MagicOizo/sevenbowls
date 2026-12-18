@@ -1,4 +1,10 @@
-import type { LegalAnswer } from '@sevenbowls/shared';
+import {
+  isLocale,
+  LEGAL_PAGES,
+  type LegalAnswer,
+  type LegalPage,
+  pickLegal,
+} from '@sevenbowls/shared';
 import { ref } from 'vue';
 
 /**
@@ -52,4 +58,24 @@ export function reloadLegal(): Promise<LegalAnswer> {
 export function resetLegal(): void {
   pending = null;
   legal.value = null;
+}
+
+/** A legal page to link to: kept as a link elsewhere (`url`), or our own page (`url` null). */
+export interface LegalLink {
+  page: LegalPage;
+  url: string | null;
+}
+
+/**
+ * The legal pages the instance has, in the language shown (else the other
+ * one, as `pickLegal` decides) — for the footers of both front ends.
+ */
+export function legalLinks(answer: LegalAnswer | null, language: string): LegalLink[] {
+  if (answer === null) return [];
+  const locale = isLocale(language) ? language : 'de';
+  return LEGAL_PAGES.flatMap((page) => {
+    const content = pickLegal(answer[page], locale);
+    if (content === null) return [];
+    return [{ page, url: content.kind === 'url' ? content.url : null }];
+  });
 }

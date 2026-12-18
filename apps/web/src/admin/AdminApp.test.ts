@@ -31,6 +31,7 @@ describe('AdminApp', () => {
     expect(adminRouter.currentRoute.value.path).toBe('/families');
     expect(wrapper.get('h1').text()).toBe('Familien');
     expect(wrapper.get('nav').attributes('aria-label')).toBe('Verwaltung');
+    expect(wrapper.find('[data-testid="version"]').exists()).toBe(true);
     expect(document.title).toBe('Familien · Server-Verwaltung · Sevenbowls');
     wrapper.unmount();
   });
@@ -40,15 +41,22 @@ describe('AdminApp', () => {
     const wrapper = await mountAdmin('/settings');
     expect(wrapper.get('h1').text()).toBe('Anmelden');
     expect(wrapper.text()).toContain('Mit Passkey anmelden');
-    // No account link without an account.
-    expect(wrapper.find('a[href="/admin/account"]').exists()).toBe(false);
+    expect(wrapper.text()).toContain('Server-Verwaltung');
+    // Nothing of the area without a session: no navigation, no version.
+    expect(wrapper.find('nav[aria-label="Verwaltung"]').exists()).toBe(false);
+    expect(wrapper.find('a[href="/admin/families"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="version"]').exists()).toBe(false);
+    // The language switch is there.
+    expect(wrapper.find('[role="group"][aria-label="Sprache"]').exists()).toBe(true);
+    expect(await axeViolations(document.body)).toEqual([]);
     wrapper.unmount();
   });
 
   test('the setup link has its page, also without a session', async () => {
     stubApi({ signedIn: false });
     const wrapper = await mountAdmin('/setup');
-    expect(wrapper.get('h1').text()).toBe('Einrichtung');
+    expect(wrapper.get('h1').text()).toBe('Passkey einrichten');
+    expect(wrapper.find('nav[aria-label="Verwaltung"]').exists()).toBe(false);
     wrapper.unmount();
   });
 

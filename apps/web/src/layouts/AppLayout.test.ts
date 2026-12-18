@@ -81,7 +81,9 @@ describe('AppLayout', () => {
     const { wrapper } = await mountApp('/dishes');
     expect(wrapper.get('[data-testid="version"]').text()).toBe('Version 0.1.0-slice.6');
 
-    await wrapper.get('select').setValue('en');
+    const english = wrapper.get('button[lang="en"]');
+    expect(english.attributes('aria-pressed')).toBe('false');
+    await english.trigger('click');
     await flushPromises();
     expect(i18n.global.locale.value).toBe('en');
     expect(wrapper.get('h1').text()).toBe('Dishes');
@@ -89,6 +91,8 @@ describe('AppLayout', () => {
     expect(shopping.get('.sb-nav__label--short').text()).toBe('Shopping');
     expect(shopping.get('.sb-nav__label--full').text()).toBe('Shopping list');
     expect(document.title).toBe('Dishes · Sevenbowls');
+    expect(english.attributes('aria-pressed')).toBe('true');
+    expect(wrapper.get('button[lang="de"]').attributes('aria-pressed')).toBe('false');
     wrapper.unmount();
   });
 

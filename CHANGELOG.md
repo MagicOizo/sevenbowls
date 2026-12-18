@@ -13,8 +13,13 @@ Server admins sign in with passkeys.
 - **Sign in with a passkey** at `/admin/`: one button, no address — the browser offers the passkeys
   it keeps for the instance. Passkeys must verify their user (PIN, fingerprint, face); the sign-in
   never says which part of a failed attempt was wrong. Admins never sign in by mail.
+- **The sign-in page** stands on its own: centred, the logo and "Server-Verwaltung" above a card with
+  the heading and the button, the language switch below. Nothing of the admin area — navigation,
+  version — shows before signing in.
 - **The setup link** of `admin-create.sh` now leads to creating the first passkey, and signs the new
-  admin in.
+  admin in. It uses the same quiet page; what a passkey is sits behind a question mark.
+- **Language switch:** both front ends switch language with a two-part pill (flag and code per
+  language) instead of a select list.
 - **Account page:** list, add, rename and remove your passkeys — the last one stays — and sign out.
 - **Recovery from the host:** `docker compose exec app /app/scripts/admin-recover.sh <e-mail>`
   prints a one-time link (60 minutes). Opening it removes every earlier passkey of that admin and

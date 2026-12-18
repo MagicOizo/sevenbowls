@@ -381,7 +381,8 @@ das Fehlende auf die Einkaufsliste setzen.
   steht **nicht** im Pfad, sie kommt aus der Sitzung wie in der API; nur die Anmeldeseite trägt die
   Kennung (`/f/<kennung>/login`). Jeder Eintrag nennt sein Recht (`navigation.ts`); ohne Sitzung
   (bis Slice 8) sind alle sichtbar.
-- **Sprache** (Slice 4): Wahl im Fußbereich (gespeichert in `localStorage`, `sevenbowls.locale`) →
+- **Sprache** (Slice 4): Wahl im Fußbereich per Umschalter (zweiteilige Pille mit Flagge und
+  Kürzel je Sprache, Englisch mit US-Flagge; ersetzt am 2026-12-18 die Auswahlliste; gespeichert in `localStorage`, `sevenbowls.locale`) →
   Browser → Deutsch; ab Slice 9 geht die Profileinstellung vor. Im Dev-Build zusätzlich `?lang=en`. Der Server-Admin hat eine eigene, getrennte Oberfläche unter `/admin/` mit eigenem
   Bundle (2.5.1); sie nutzt dieselben Design-Komponenten, aber keine Navigation der Familien-App.
 
@@ -624,7 +625,11 @@ im Dev-Stack und im Produktions-Image gegen eine frische Datenbank, Veröffentli
   haben jetzt eine Art (`setup`, `recovery`, `invitation`, Migration 005). Der strenge
   Admin-Rate-Limit gilt nur noch für Anmeldung und Einrichtungslinks; Refresh und Abmeldung zählen
   unter dem normalen Auth-Limit, sonst sperrt wiederholtes Neuladen die Anmeldung. `PUBLIC_URL` ist
-  Pflicht und muss eine reine Origin sein.
+  Pflicht und muss eine reine Origin sein. **Anmeldeseite (Nacharbeit 2026-12-18):** ohne Sitzung
+  ein eigener, mittiger Rahmen — Logo, „Server-Verwaltung“, Karte mit Überschrift und Knopf,
+  darunter Sprachumschalter und Rechtliches; keine Navigation, keine Version, keine Erklärtexte
+  (Wiederherstellung steht im README, „Was ist ein Passkey?“ hinter einem `?` auf der
+  Einrichtungsseite, die denselben Rahmen nutzt). Unter dem Knopf ist Platz für einen OIDC-Knopf.
 - **Slice 8 — Anmeldung per Mail-Code und Passkeys für Familien:** `/f/<kennung>/login`, Code + Link,
   Einladung annehmen, danach Angebot eines Passkeys; Passkey-Anmeldung, -Verwaltung auf der
   Profilseite (aus Slice 7 verschoben).

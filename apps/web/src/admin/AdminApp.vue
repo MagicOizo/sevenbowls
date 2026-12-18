@@ -4,21 +4,24 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 
-import LanguageSelect from '../components/LanguageSelect.vue';
+import LanguageSwitch from '../components/LanguageSwitch.vue';
 import VersionInfo from '../components/VersionInfo.vue';
 import SbLogo from '../design-system/components/SbLogo.vue';
-import { legal, loadLegal } from '../lib/legal';
+import { legal, legalLinks, loadLegal } from '../lib/legal';
 import { LEGAL_PATHS } from '../router/paths';
 import { refreshSession, sessionState } from './api';
+import AuthFrame from './AuthFrame.vue';
 import { ADMIN_AREAS } from './router';
 import SignedOutView from './views/SignedOutView.vue';
 
 /**
  * The admin area's frame (Notes/sevenbowls-plan.md §2.5.1): its own bundle with
  * the shared design system, but none of the family app's layout or
- * navigation. Used at a desk, so one simple top bar for every width.
+ * navigation. Used at a desk, so one simple top bar for every width. Without
+ * a session — and on the setup link's page — only the quiet sign-in frame
+ * (AuthFrame) shows: no navigation, no version.
  */
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const route = useRoute();
 const main = ref<HTMLElement | null>(null);
 
@@ -28,24 +31,30 @@ onMounted(loadLegal);
 
 /**
  * Imprint and privacy policy (§2.5.2): the frame says which is missing, as
- * long as one is, and links to those that exist — the family app's pages.
+ * long as one is, and links to those that exist — the family app's pages, or
+ * where they are kept elsewhere.
  */
 const legalMissing = computed(() =>
   legal.value === null
     ? []
     : LEGAL_PAGES.filter((page) => Object.keys(legal.value![page]).length === 0),
 );
-const legalPresent = computed(() =>
-  legal.value === null ? [] : LEGAL_PAGES.filter((page) => !legalMissing.value.includes(page)),
-);
 const pageName = (page: 'imprint' | 'privacy'): string =>
   page === 'imprint' ? t('admin.legal.imprint') : t('admin.legal.privacy');
+const links = computed(() =>
+  legalLinks(legal.value, locale.value).map(({ page, url }) => ({
+    page,
+    href: url ?? LEGAL_PATHS[page],
+    external: url !== null,
+  })),
+);
 
-/** A page that needs no session (the setup link), or a session to show the page; else the sign-in. */
-const showPage = computed(() => {
+/** A page that needs no session: the setup link's. It shows in the sign-in frame. */
+const publicPage = computed(() => {
   const area = route.meta.adminArea;
-  return (area !== undefined && ADMIN_AREAS[area].public) || sessionState.value === 'signedIn';
+  return area !== undefined && ADMIN_AREAS[area].public;
 });
+const signedIn = computed(() => sessionState.value === 'signedIn');
 
 // As in the family layout: after a navigation, focus goes to the new heading.
 watch(
@@ -59,7 +68,15 @@ watch(
 </script>
 
 <template>
-  <div class="sb-admin">
+  <AuthFrame v-if="publicPage || !signedIn">
+    <RouterView v-if="publicPage" />
+    <!-- While the session is checked the card stays empty: nothing flashes. -->
+    <p v-else-if="sessionState === 'loading'" class="sb-visually-hidden" role="status">
+      {{ t('admin.session.loading') }}
+    </p>
+    <SignedOutView v-else />
+  </AuthFrame>
+  <div v-else class="sb-admin">
     <a class="sb-admin__skip" href="#main">{{ t('app.skipToContent') }}</a>
     <header class="sb-admin__bar">
       <span class="sb-admin__brand">
@@ -77,31 +94,30 @@ watch(
           <li>
             <RouterLink to="/settings">{{ t('admin.nav.settings') }}</RouterLink>
           </li>
-          <li v-if="sessionState === 'signedIn'">
+          <li>
             <RouterLink to="/account">{{ t('admin.nav.account') }}</RouterLink>
           </li>
         </ul>
       </nav>
     </header>
     <main id="main" ref="main" class="sb-admin__main" tabindex="-1">
-      <p v-if="sessionState === 'signedIn' && legalMissing.length > 0" class="sb-admin__notice">
+      <p v-if="legalMissing.length > 0" class="sb-admin__notice">
         {{ t('admin.legal.missing', { pages: legalMissing.map(pageName).join(', ') }) }}
         <RouterLink to="/settings#legal">{{ t('admin.legal.missingLink') }}</RouterLink>
       </p>
-      <RouterView v-if="showPage" />
-      <p v-else-if="sessionState === 'loading'" role="status">{{ t('admin.session.loading') }}</p>
-      <SignedOutView v-else />
+      <RouterView />
     </main>
     <footer class="sb-admin__footer">
-      <LanguageSelect />
+      <LanguageSwitch />
       <VersionInfo />
-      <nav
-        v-if="legalPresent.length > 0"
-        class="sb-admin__legal"
-        :aria-label="t('admin.legal.footer')"
-      >
-        <a v-for="page in legalPresent" :key="page" :href="LEGAL_PATHS[page]">
-          {{ pageName(page) }}
+      <nav v-if="links.length > 0" class="sb-admin__legal" :aria-label="t('admin.legal.footer')">
+        <a
+          v-for="link in links"
+          :key="link.page"
+          :href="link.href"
+          :rel="link.external ? 'noopener noreferrer' : undefined"
+        >
+          {{ pageName(link.page) }}
         </a>
       </nav>
     </footer>

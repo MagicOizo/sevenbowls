@@ -12,11 +12,9 @@
     "session": {
       "loading": "Sitzung wird geprüft …",
       "signedOutTitle": "Anmelden",
-      "signedOut": "Server-Admins melden sich mit einem Passkey an – ein Schlüssel, den dein Gerät, ein Passwort-Manager oder ein Sicherheitsschlüssel aufbewahrt und mit PIN, Fingerabdruck oder Gesicht freigibt.",
       "signIn": "Mit Passkey anmelden",
       "signingIn": "Warte auf den Passkey …",
       "failed": "Die Anmeldung hat nicht geklappt. Wähle einen Passkey, der für diesen Admin-Bereich angelegt wurde.",
-      "recoveryHint": "Passkey verloren? Wer Zugriff auf den Server hat, erzeugt mit admin-recover.sh einen Wiederherstellungslink.",
       "signOut": "Abmelden"
     },
     "settings": {
@@ -253,20 +251,23 @@
       }
     },
     "setup": {
-      "title": "Einrichtung",
+      "title": "Passkey einrichten",
       "loading": "Prüfe den Link …",
       "noToken": "Dieser Seite fehlt der Einrichtungslink. Öffne den vollständigen Link aus admin-create.sh oder aus deiner Einladung.",
       "invalid": "Dieser Link ist unbekannt, schon verwendet oder abgelaufen. Lass dir einen neuen geben: admin-create.sh, admin-recover.sh oder eine neue Einladung.",
       "intro": {
-        "setup": "Hallo {name}! Lege jetzt den Passkey an, mit dem du dich als Server-Admin ({email}) anmeldest.",
-        "invitation": "Hallo {name}! Du bist als Server-Admin ({email}) eingeladen. Lege jetzt den Passkey an, mit dem du dich künftig anmeldest.",
+        "setup": "Hallo {name}! Lege den Passkey für {email} an.",
+        "invitation": "Hallo {name}! Du bist als Server-Admin eingeladen. Lege den Passkey für {email} an.",
         "recovery": "Hallo {name}! Lege einen neuen Passkey für {email} an."
       },
-      "recoveryWarning": "Mit diesem Schritt werden alle bisherigen Passkeys dieses Kontos entfernt und alle seine Sitzungen beendet. Danach gilt nur noch der neue Passkey.",
+      "recoveryWarning": "Alle bisherigen Passkeys und Sitzungen dieses Kontos enden damit.",
       "name": "Name des Passkeys",
-      "nameHint": "Damit du ihn später in der Liste wiedererkennst, etwa „Laptop“ oder „YubiKey“.",
+      "nameHint": "Damit du ihn später wiedererkennst, etwa „Laptop“.",
       "submit": "Passkey anlegen",
-      "working": "Warte auf den Passkey …"
+      "working": "Warte auf den Passkey …",
+      "help": "Was ist ein Passkey?",
+      "helpText1": "Ein Passkey ersetzt das Passwort: einen Schlüssel, den dein Gerät, ein Passwort-Manager oder ein Sicherheitsschlüssel aufbewahrt und mit PIN, Fingerabdruck oder Gesicht freigibt.",
+      "helpText2": "Er gilt nur für diese Adresse, lässt sich nicht erraten und nicht abfischen. Du kannst später weitere Passkeys hinzufügen, etwa für ein zweites Gerät."
     },
     "passkeys": {
       "title": "Passkeys",

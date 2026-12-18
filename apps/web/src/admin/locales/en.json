@@ -12,11 +12,9 @@
     "session": {
       "loading": "Checking your session …",
       "signedOutTitle": "Sign in",
-      "signedOut": "Server admins sign in with a passkey – a key kept by your device, a password manager or a security key, and unlocked with your PIN, fingerprint or face.",
       "signIn": "Sign in with a passkey",
       "signingIn": "Waiting for the passkey …",
       "failed": "Signing in did not work. Choose a passkey that was created for this admin area.",
-      "recoveryHint": "Lost your passkey? Whoever has access to the server creates a recovery link with admin-recover.sh.",
       "signOut": "Sign out"
     },
     "settings": {
@@ -253,20 +251,23 @@
       }
     },
     "setup": {
-      "title": "Setup",
+      "title": "Set up a passkey",
       "loading": "Checking the link …",
       "noToken": "This page is missing its setup link. Open the full link from admin-create.sh or from your invitation.",
       "invalid": "This link is unknown, used already or expired. Ask for a new one: admin-create.sh, admin-recover.sh or a new invitation.",
       "intro": {
-        "setup": "Hello {name}! Create the passkey you will sign in with as server admin ({email}).",
-        "invitation": "Hello {name}! You are invited as server admin ({email}). Create the passkey you will sign in with from now on.",
+        "setup": "Hello {name}! Create the passkey for {email}.",
+        "invitation": "Hello {name}! You are invited as server admin. Create the passkey for {email}.",
         "recovery": "Hello {name}! Create a new passkey for {email}."
       },
-      "recoveryWarning": "This step removes every earlier passkey of this account and ends all of its sessions. Afterwards only the new passkey works.",
+      "recoveryWarning": "This ends every earlier passkey and session of this account.",
       "name": "Name of the passkey",
-      "nameHint": "So you recognise it in the list later, such as “Laptop” or “YubiKey”.",
+      "nameHint": "So you recognise it later, such as “Laptop”.",
       "submit": "Create passkey",
-      "working": "Waiting for the passkey …"
+      "working": "Waiting for the passkey …",
+      "help": "What is a passkey?",
+      "helpText1": "A passkey replaces the password: a key kept by your device, a password manager or a security key, and unlocked with your PIN, fingerprint or face.",
+      "helpText2": "It only works for this address, cannot be guessed and cannot be phished. You can add more passkeys later, for a second device for instance."
     },
     "passkeys": {
       "title": "Passkeys",

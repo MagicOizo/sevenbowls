@@ -172,8 +172,18 @@ describe('admin passkeys and accounts', () => {
       token: 'secret-token',
     });
     expect(wrapper.text()).toContain('Lege einen neuen Passkey für root@example.test an.');
-    expect(wrapper.text()).toContain('alle bisherigen Passkeys');
+    expect(wrapper.text()).toContain('Alle bisherigen Passkeys');
     expect(await axeViolations(document.body)).toEqual([]);
+
+    // What a passkey is: behind the question mark, not on the page.
+    expect(wrapper.get('dialog').attributes()).not.toHaveProperty('open');
+    await wrapper.get('button[aria-label="Was ist ein Passkey?"]').trigger('click');
+    await flushPromises();
+    expect(wrapper.get('dialog').attributes()).toHaveProperty('open');
+    expect(wrapper.get('dialog').text()).toContain('ersetzt das Passwort');
+    await wrapper.get('dialog button[aria-label="Schließen"]').trigger('click');
+    await flushPromises();
+    expect(wrapper.get('dialog').attributes()).not.toHaveProperty('open');
 
     await wrapper.get('input').setValue('YubiKey');
     await wrapper.get('form').trigger('submit');

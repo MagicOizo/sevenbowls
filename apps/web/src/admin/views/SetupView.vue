@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { faKey } from '@fortawesome/free-solid-svg-icons';
+import { faCircleQuestion, faKey } from '@fortawesome/free-solid-svg-icons';
 import { PASSKEY_NAME_MAX_LENGTH, type SetupLinkInfo } from '@sevenbowls/shared';
 import { onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 
 import SbButton from '../../design-system/components/SbButton.vue';
+import SbDialog from '../../design-system/components/SbDialog.vue';
 import SbTextField from '../../design-system/components/SbTextField.vue';
 import { PasskeyError, suggestPasskeyName } from '../../lib/passkeys';
 import { accountErrorText } from '../account/error-text';
@@ -18,7 +19,8 @@ import { adminPageName } from '../router';
  * passkey that replaces all others after a recovery (admin-recover.sh). The
  * token travels in the fragment, which the browser never sends; the page
  * takes it out of the address at once, so it ends up in no history and no
- * bookmark.
+ * bookmark. Shown in the sign-in frame; what a passkey is sits behind the
+ * question mark next to the heading (decided 2026-12-18).
  */
 const { t } = useI18n();
 const router = useRouter();
@@ -31,6 +33,7 @@ const nameError = ref<string | undefined>(undefined);
 const working = ref(false);
 const message = ref<string | null>(null);
 const quiet = ref(false);
+const helpOpen = ref(false);
 let token = '';
 
 onMounted(async () => {
@@ -80,7 +83,17 @@ async function submit(): Promise<void> {
 
 <template>
   <section class="sb-setup">
-    <h1 tabindex="-1">{{ adminPageName('setup') }}</h1>
+    <div class="sb-setup__heading">
+      <h1 tabindex="-1">{{ adminPageName('setup') }}</h1>
+      <SbButton
+        variant="ghost"
+        icon-only
+        :icon="faCircleQuestion"
+        :aria-label="t('admin.setup.help')"
+        :title="t('admin.setup.help')"
+        @click="helpOpen = true"
+      />
+    </div>
     <p v-if="state === 'loading'" role="status">{{ t('admin.setup.loading') }}</p>
     <p v-else-if="state === 'noToken'" class="sb-setup__error" role="alert">
       {{ t('admin.setup.noToken') }}
@@ -103,11 +116,9 @@ async function submit(): Promise<void> {
           :hint="t('admin.setup.nameHint')"
           :error="nameError"
         />
-        <div>
-          <SbButton type="submit" :icon="faKey" :disabled="working">
-            {{ working ? t('admin.setup.working') : t('admin.setup.submit') }}
-          </SbButton>
-        </div>
+        <SbButton class="sb-setup__button" type="submit" :icon="faKey" :disabled="working">
+          {{ working ? t('admin.setup.working') : t('admin.setup.submit') }}
+        </SbButton>
       </form>
       <p
         v-if="message"
@@ -117,6 +128,10 @@ async function submit(): Promise<void> {
         {{ message }}
       </p>
     </template>
+    <SbDialog :open="helpOpen" :title="t('admin.setup.help')" @close="helpOpen = false">
+      <p>{{ t('admin.setup.helpText1') }}</p>
+      <p>{{ t('admin.setup.helpText2') }}</p>
+    </SbDialog>
   </section>
 </template>
 
@@ -124,14 +139,20 @@ async function submit(): Promise<void> {
 .sb-setup {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
-  max-width: 40rem;
+  gap: 1.25rem;
   overflow-wrap: anywhere;
+}
+
+.sb-setup__heading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
 }
 
 h1 {
   margin: 0;
-  font-size: 1.75rem;
+  font-size: 1.5rem;
 }
 
 h1:focus {
@@ -145,7 +166,16 @@ p {
 .sb-setup__form {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 1.25rem;
+}
+
+.sb-setup__button {
+  width: 100%;
+  justify-content: center;
+}
+
+.sb-dialog p {
+  margin: 0 0 0.75rem;
 }
 
 .sb-setup__warning {
