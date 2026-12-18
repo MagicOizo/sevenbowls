@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { after, before, beforeEach, describe, test } from 'node:test';
 
 import {
@@ -18,6 +21,7 @@ import { findUserById } from '../auth/repository.js';
 import { issueSession } from '../auth/sessions.js';
 import { type Audience, createSigningKeys, hashToken } from '../auth/tokens.js';
 import type { Pool } from '../db/pool.js';
+import { createDirectoryStore } from '../files/store.js';
 import type { MailTransport } from '../mail/mailer.js';
 import { TEST_ORIGIN, insertUsers, testConfig, USERS } from '../test/fixtures.js';
 import { FAMILY_A, FAMILY_B, migratedWithAppRole, openTestDatabase } from '../test/harness.js';
@@ -77,6 +81,7 @@ describe('families', () => {
   let owner: Pool | undefined;
   let pool: Pool | undefined;
   let app: Express;
+  let filesRoot = '';
 
   before(async () => {
     const opened = await openTestDatabase();
@@ -84,7 +89,8 @@ describe('families', () => {
     owner = opened.owner;
     pool = await migratedWithAppRole(opened);
     const api = { pool, keys, mailTransport };
-    app = createApp({ api: { ...api, config: testConfig() } });
+    filesRoot = await mkdtemp(join(tmpdir(), 'sb-families-'));
+    app = createApp({ api: { ...api, config: testConfig({ FILES_DIR: filesRoot }) } });
   });
 
   beforeEach(async () => {
@@ -116,6 +122,7 @@ describe('families', () => {
   after(async () => {
     await pool?.end();
     await owner?.end();
+    if (filesRoot) await rm(filesRoot, { recursive: true, force: true });
   });
 
   async function token(audience: Audience, userId: string): Promise<string> {
@@ -380,6 +387,9 @@ describe('families', () => {
     await owner!.query(`INSERT INTO rls_probe (id, family_id, label) VALUES ('p2', $1, 'b')`, [
       FAMILY_B.id,
     ]);
+    const store = createDirectoryStore(filesRoot);
+    await store.put(FAMILY_A.id, 'bAAAAAAAAAAA-card', Buffer.from('a'));
+    await store.put(FAMILY_B.id, 'bBBBBBBBBBBB-card', Buffer.from('b'));
 
     const active = await asAdmin('post', `/families/${FAMILY_A.id}/purge`, {
       confirmSlug: FAMILY_A.slug,
@@ -412,6 +422,7 @@ describe('families', () => {
       ['p2'],
       'the family tables of the family go, the others stay',
     );
+    assert.deepEqual(await store.families(), [FAMILY_B.id], 'so do its files (Slice 13)');
     // The slug is free again.
     const again = await asAdmin('post', '/families', { ...NEW_FAMILY, slug: FAMILY_A.slug });
     assert.equal(again.status, 201);

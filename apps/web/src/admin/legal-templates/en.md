@@ -26,6 +26,11 @@ name and slug of every new family by mail (Art. 6(1)(b) GDPR).
 members of your family can see them; the database keeps families apart, and the app's server
 administration shows no family's content.
 
+**Pictures and files:** photos of dishes and recipe files (PDF or photo) you upload. Photos are
+stored anew on the server, without their metadata (camera, place, time taken); PDFs are kept as
+they are. They are fetched only through addresses the app hands to a signed-in member, which stop
+working after half a day.
+
 **Signing in:** for passkeys the server stores only the public key. Sign-in codes sent by mail are
 stored only as a hash and expire after a few minutes.
 

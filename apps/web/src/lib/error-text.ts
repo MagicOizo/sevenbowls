@@ -26,6 +26,8 @@ const KNOWN = [
   'category_order_mismatch',
   'dish_name_taken',
   'ingredient_deleted',
+  'file_too_large',
+  'file_type_unsupported',
   'forbidden',
   'not_found',
   'unauthenticated',

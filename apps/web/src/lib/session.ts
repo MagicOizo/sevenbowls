@@ -137,20 +137,36 @@ export function ensureSession(): Promise<boolean> {
   return firstRefresh;
 }
 
-/** One call with the session; JSON in, JSON out (`undefined` for a 204). Throws ApiError. */
+/**
+ * One call with the session; JSON in, JSON out (`undefined` for a 204). Throws
+ * ApiError. `file` sends a file as the raw body instead (Slice 13): the API
+ * reads its type from the content, so the browser's guess is passed along
+ * only as a hint.
+ */
 export async function api<T>(
   path: string,
-  options: { method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'; body?: unknown } = {},
+  options: {
+    method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
+    body?: unknown;
+    file?: Blob;
+  } = {},
 ): Promise<T> {
+  const { body, file } = options;
+  const contentType =
+    file !== undefined
+      ? file.type || 'application/octet-stream'
+      : body !== undefined
+        ? 'application/json'
+        : null;
   const send = (): Promise<Response> =>
     fetch(`${BASE}${path}`, {
       method: options.method ?? 'GET',
       headers: {
         Accept: 'application/json',
-        ...(options.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        ...(contentType !== null ? { 'Content-Type': contentType } : {}),
         ...(accessToken !== null ? { Authorization: `Bearer ${accessToken}` } : {}),
       },
-      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      body: file ?? (body !== undefined ? JSON.stringify(body) : undefined),
       credentials: 'same-origin',
     });
 

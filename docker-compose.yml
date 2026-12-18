@@ -50,10 +50,15 @@ services:
         condition: service_healthy
     # The container never writes to its filesystem: the app logs to stdout.
     # /tmp holds the maintenance flag and the dump during a restore.
-    # Uploaded files will get a volume of their own (Slice 13).
     read_only: true
     tmpfs:
       - /tmp
+    # The one place it writes: uploaded pictures and recipe files.
+    # FILES_DATA in .env: an absolute host path makes this a bind mount on a
+    # disk of your choice (writable for UID 1001); unset, it is the named
+    # volume files_data. Back it up with backup-files.sh (README).
+    volumes:
+      - ${FILES_DATA:-files_data}:/data/files
     # Node listens on an unprivileged port and runs as sevenbowls:nodejs, so it
     # needs no capability at all.
     cap_drop:
@@ -115,3 +120,4 @@ networks:
 
 volumes:
   db_data:
+  files_data:

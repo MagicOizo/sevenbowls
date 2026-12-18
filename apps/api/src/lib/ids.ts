@@ -29,6 +29,8 @@ export const ENTITY_PREFIX = {
   dish: 'd',
   /** A tag of dishes. */
   tag: 't',
+  /** A stored file ("Bild", a picture or a PDF). */
+  file: 'b',
 } as const;
 
 export type EntityName = keyof typeof ENTITY_PREFIX;

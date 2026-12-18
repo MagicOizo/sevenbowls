@@ -10,6 +10,9 @@ import { loadConfig, type DatabaseConfig } from './config/env.js';
 import { provisionAppRole } from './db/app-role.js';
 import { runMigrations } from './db/migrate.js';
 import { createPool, ownerCredentials, waitForDatabase, type Pool } from './db/pool.js';
+import { createFileSigner } from './files/signing.js';
+import { sweepFiles } from './files/service.js';
+import { checkWritableDirectory, createDirectoryStore } from './files/store.js';
 import { listenFirst } from './lib/listen-first.js';
 
 /**
@@ -42,10 +45,13 @@ async function main(): Promise<void> {
   // The port first: a second API must stop before it gives the app role a
   // new password (lib/listen-first.ts).
   const { server, serve } = await listenFirst(config.port);
+  await checkWritableDirectory(config.filesDir);
   const pool = await openAppPool(config.database);
   // In memory only, new on every start (auth/tokens.ts): a restart costs
   // each client one refresh, and there is no secret to configure or leak.
   const keys = createSigningKeys();
+  // The same, for the signed addresses of files (files/signing.ts).
+  const files = { store: createDirectoryStore(config.filesDir), signer: createFileSigner() };
 
   // The built SPA sits next to the compiled API in the production image
   // (/app/apps/web/dist). Absent in dev, where Vite serves it.
@@ -56,9 +62,22 @@ async function main(): Promise<void> {
     createApp({
       webRoot,
       maintenanceFile: config.maintenanceFile,
-      api: { pool, config, keys },
+      api: { pool, config, keys, files },
     }),
   );
+  // In the background, at the start and once a day: files no row names any
+  // more (files/service.ts).
+  const sweep = () => {
+    sweepFiles(pool, files.store)
+      .then((removed) => {
+        if (removed > 0) console.log(`Removed ${String(removed)} unreferenced file(s)`);
+      })
+      .catch((error: unknown) => {
+        console.error('File sweep failed:', error);
+      });
+  };
+  sweep();
+  setInterval(sweep, 24 * 60 * 60 * 1000).unref();
   console.log(`${PRODUCT_NAME} API listening on port ${String(config.port)}`);
   console.log(`Trusting X-Forwarded-For from: ${config.trustProxy.entries.join(', ')}`);
   const { enabled, allowedNetworks } = config.admin;

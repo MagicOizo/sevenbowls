@@ -4,6 +4,7 @@ import {
   type DishInput,
   type DishList,
   type DishSummary,
+  FILE_LIMITS,
   type TagList,
   isDishFrequency,
 } from '@sevenbowls/shared';
@@ -46,6 +47,30 @@ export function saveDish(id: string, input: DishInput): Promise<Dish> {
 
 export function deleteDish(id: string): Promise<void> {
   return api<void>(`/dishes/${id}`, { method: 'DELETE' });
+}
+
+// --- files (Slice 13) -----------------------------------------------------------
+
+/** A dish's two file slots, as the API names them. */
+export type DishFileSlot = 'image' | 'recipe-file';
+
+/** Puts a file into a slot; answers the dish with its new signed addresses. */
+export function uploadDishFile(id: string, slot: DishFileSlot, file: Blob): Promise<Dish> {
+  return api<Dish>(`/dishes/${id}/${slot}`, { method: 'PUT', file });
+}
+
+export function removeDishFile(id: string, slot: DishFileSlot): Promise<Dish> {
+  return api<Dish>(`/dishes/${id}/${slot}`, { method: 'DELETE' });
+}
+
+/**
+ * What the form can say before an upload starts: too large for its kind.
+ * The browser's type is only a guess, so an unknown one counts as a picture
+ * (the smaller limit); the API decides by the content in the end.
+ */
+export function fileTooLarge(file: Pick<Blob, 'size' | 'type'>): number | null {
+  const max = file.type === 'application/pdf' ? FILE_LIMITS.pdfMaxBytes : FILE_LIMITS.imageMaxBytes;
+  return file.size > max ? max : null;
 }
 
 /** Case and accents aside: "apfel" finds "Äpfel". */

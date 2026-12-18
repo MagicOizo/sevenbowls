@@ -240,7 +240,9 @@
     "category_protected": "„Sonstiges“ behält seinen Namen und bleibt immer da.",
     "category_order_mismatch": "Die Warengruppen haben sich inzwischen geändert. Lade die Seite neu.",
     "dish_name_taken": "Ein Gericht mit diesem Namen habt ihr schon.",
-    "ingredient_deleted": "Eine der Zutaten wurde inzwischen gelöscht. Bitte wählt eine andere."
+    "ingredient_deleted": "Eine der Zutaten wurde inzwischen gelöscht. Bitte wählt eine andere.",
+    "file_too_large": "Die Datei ist zu groß.",
+    "file_type_unsupported": "Diese Datei geht hier nicht: ein Bild (JPEG, PNG, WebP), für das Rezept auch ein PDF."
   },
   "invitationResult": {
     "sent": "Die Einladung ging per Mail an {email}.",
@@ -617,6 +619,37 @@
     "lineMoved": "Zutat ist jetzt an Stelle {position}.",
     "lineRemoved": "Zutat {n} entfernt.",
     "instructions": "Zubereitung",
-    "noInstructions": "Noch keine Zubereitung eingetragen."
+    "noInstructions": "Noch keine Zubereitung eingetragen.",
+    "files": {
+      "image": "Bild",
+      "imageHint": "Ein Foto des Gerichts (JPEG, PNG, WebP, bis 15 MB). Wird sofort gespeichert; Ort- und Kameradaten werden entfernt.",
+      "recipe": "Rezept als Datei",
+      "recipeHint": "Ein PDF (bis 20 MB) oder ein Foto der Rezeptseite. Wird sofort gespeichert.",
+      "choose": {
+        "image": "Bild wählen",
+        "file": "Datei wählen"
+      },
+      "replace": {
+        "image": "Bild ersetzen",
+        "file": "Datei ersetzen"
+      },
+      "remove": {
+        "image": "Bild entfernen",
+        "file": "Datei entfernen"
+      },
+      "open": "Öffnen",
+      "openRecipe": {
+        "pdf": "Rezept als PDF öffnen",
+        "image": "Rezeptfoto öffnen"
+      },
+      "uploading": "Wird hochgeladen …",
+      "saved": {
+        "image": "Bild gespeichert.",
+        "file": "Rezept-Datei gespeichert."
+      },
+      "removed": "Entfernt.",
+      "tooLarge": "Die Datei ist zu groß (höchstens {mb} MB).",
+      "pdf": "PDF"
+    }
   }
 }

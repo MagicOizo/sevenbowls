@@ -1,9 +1,10 @@
-import type { DishSummary } from '@sevenbowls/shared';
+import { type DishSummary, FILE_LIMITS } from '@sevenbowls/shared';
 import { describe, expect, test } from 'vitest';
 
 import {
   EMPTY_FILTER,
   activeFilterCount,
+  fileTooLarge,
   filterDishes,
   filterFromQuery,
   filterToQuery,
@@ -24,6 +25,7 @@ const dish = (over: Partial<DishSummary>): DishSummary => ({
   prepMinutes: null,
   tags: [],
   ingredientIds: [],
+  image: null,
   createdAt: '2026-12-01T10:00:00.000Z',
   ...over,
 });
@@ -151,5 +153,17 @@ describe('the list’s filter', () => {
     expect(
       filterFromQuery({ max: 'x', rating: '9', kids: '0', freq: 'daily', sort: 'random' }),
     ).toEqual(EMPTY_FILTER);
+  });
+});
+
+describe('uploads', () => {
+  test('are checked against the limit of their kind before they start', () => {
+    const { imageMaxBytes, pdfMaxBytes } = FILE_LIMITS;
+    expect(fileTooLarge({ size: imageMaxBytes, type: 'image/jpeg' })).toBeNull();
+    expect(fileTooLarge({ size: imageMaxBytes + 1, type: 'image/jpeg' })).toBe(imageMaxBytes);
+    expect(fileTooLarge({ size: imageMaxBytes + 1, type: 'application/pdf' })).toBeNull();
+    expect(fileTooLarge({ size: pdfMaxBytes + 1, type: 'application/pdf' })).toBe(pdfMaxBytes);
+    // An unknown type counts as a picture, the smaller limit.
+    expect(fileTooLarge({ size: imageMaxBytes + 1, type: '' })).toBe(imageMaxBytes);
   });
 });

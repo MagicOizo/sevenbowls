@@ -12,6 +12,7 @@ const EXPECTED_TABLES = [
   'dish_tags',
   'dishes',
   'families',
+  'files',
   'ingredients',
   'invitations',
   'login_codes',

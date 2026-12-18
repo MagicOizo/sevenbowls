@@ -71,7 +71,8 @@ Arbeitsweise, Struktur und Versionierung ist das Parallelprojekt eunomia
 - Migration beim Start und nach dem Einspielen eines Backups einer Vorgängerversion.
 - **Backup/Restore** per `docker exec` von außen, im laufenden Betrieb (2026-12-17):
   `backup.sh` schreibt einen konsistenten `pg_dump` (plain, unkomprimiert, damit Borg nächtlich
-  dedupliziert) auf stdout; das Archiv des Datei-Volumes kommt mit Slice 13 dazu. `restore.sh`
+  dedupliziert) auf stdout; seit Slice 13 `backup-files.sh` ein unkomprimiertes tar des
+  Datei-Volumes (nach dem Dump, `restore-files.sh` entsprechend nach `restore.sh`). `restore.sh`
   schaltet den **Wartungsmodus** ein (Flag-Datei in `/tmp`, API antwortet `503 maintenance`,
   Healthcheck bleibt grün), prüft den Dump auf Anfangs- und Schlusszeile, ersetzt das Schema in
   **einer** Transaktion und migriert danach. Verschlüsselt wird auf dem Host (`age`/`gpg`), nicht in
@@ -155,7 +156,9 @@ Vorgang um), Datumsfelder als `DATE`, Zeitstempel als `timestamptz`.
   (von Hand / Vorschlag); die vergangenen Einträge sind zugleich die Koch-Historie
 - `shopping_lists`, `shopping_items` — Zutat oder Freitext, Menge, Einheit, Warengruppe, Herkunft
   (Plan / Ad-hoc / frei), `checkedAt`, `checkedBy`, Änderungszähler für den Offline-Abgleich
-- `files` — Metadaten zu Bildern und PDFs; der Inhalt liegt im Datei-Speicher (2.6)
+- `files` (seit Slice 13) — Art (`image`/`pdf`), Bytes, bei Bildern Breite und Höhe; der Inhalt
+  liegt im Datei-Speicher (2.6). `dishes.image_file_id` und `recipe_file_id` zeigen über den
+  zusammengesetzten Schlüssel darauf (`ON DELETE SET NULL (spalte)`)
 
 Einheiten sind eine feste Liste in `@sevenbowls/shared` (`UNITS`) mit Umrechnung innerhalb einer
 Dimension (g/kg, ml/l, TL/EL — Löffel werden nie in ml umgerechnet; dazu ohne Umrechnung Stück,
@@ -331,6 +334,16 @@ Eine öffentlich gehostete Instanz braucht ein Impressum (§ 5 DDG) und eine Dat
   Volume, Pfade aus Familie und Datei-ID, nie aus dem Dateinamen.
 - Größenlimits je Art; Typ wird am Inhalt erkannt, nicht an der Endung. Bilder werden über `sharp`
   neu kodiert. PDFs werden mit `Content-Disposition` und einer eigenen, strengen CSP ausgeliefert.
+- **Umgesetzt mit Slice 13** (`apps/api/src/files/`): Speicher `<FILES_DIR>/<familyId>/<dateiId>-<variante>`,
+  atomar über `.tmp-*` und Umbenennen. Bilder (JPEG, PNG, WebP, AVIF, GIF; Typ an den ersten Bytes,
+  höchstens 40 MP) werden als WebP ohne Metadaten in zwei Größen gespeichert (`card` 640, `full`
+  1600, Rezeptfotos 2400), PDFs unverändert (Kopf und `%%EOF` geprüft); Grenzen 15 MB Bild, 20 MB
+  PDF (`FILE_LIMITS`). Hochgeladen wird als roher Body (`PUT /dishes/:id/image|recipe-file`, kein
+  Multipart). **Abruf über signierte Adressen** `GET /api/v1/files/:familyId/:dateiId/:variante?exp&sig`
+  ohne Sitzung (HMAC je Prozess, 12–13 h gültig, auf die Stunde gerundet, damit der Browser-Cache
+  greift; eigenes Rate-Limit `RATE_LIMIT_FILES_MAX`), gelesen in `withFamily`. Eine ersetzte Datei
+  geht nach dem Commit; was keine Zeile mehr nennt, entfernt ein Aufräumlauf beim Start und täglich
+  nach einem Tag Schonfrist.
 - **Import von einer Rezeptseite:** Titel und Bild aus `og:`-Angaben bzw. schema.org-Daten. Der
   Abruf ist ein SSRF-Risiko: nur http(s), Ziel-IP nach der Auflösung prüfen (private Netze
   standardmäßig gesperrt, per Systemeinstellung für das Home-Lab freigebbar), Zeit- und
@@ -512,7 +525,7 @@ Scheiben zugeordnet.
 | 2 | `TRUST_PROXY` heute nur Hop-Anzahl; ohne Proxy davor kann ein Client per `X-Forwarded-For` Allowlist und Rate-Limits umgehen | Nur Adressen/Netze (keine Hop-Anzahl: sie vertraut einer Position im Header, nicht dem Absender), App-Standard Loopback, im Compose zusätzlich das Gateway eines festen Subnetzes → **erledigt in Slice 4a** |
 | 3 | eine kanonische `PUBLIC_URL` für Passkeys, OIDC und Mail-Links, nie aus dem `Host`-Header | Pflicht seit Slice 7 (**erledigt**, 0.2.0-slice.5), Mail-Links seit Slice 5; Weiterleitung weiterer Domains → README (Betriebsreife) |
 | 4 | OIDC: Redirect-URIs dokumentieren, zwei getrennte Clients | Paket OIDC |
-| 5 | Datenbank-Speicherort wählbar (`DB_DATA`), ebenso das Datei-Volume | `DB_DATA` → Slice 4a, `FILES_DATA` → Slice 13 |
+| 5 | Datenbank-Speicherort wählbar (`DB_DATA`), ebenso das Datei-Volume | `DB_DATA` → Slice 4a, `FILES_DATA` → Slice 13 (**erledigt**, 0.3.0-slice.4) |
 | 6 | Proxy im Container erreicht `127.0.0.1:3000` des Hosts nicht | README „Proxy in Docker“ → Betriebsreife |
 | 7 | geprüfte Traefik-Regeln; `PathPrefix(/admin)` trifft auch `/administrator` | Regeln → Betriebsreife; `/admin*` außerhalb von `/admin/` antwortet `404` → **erledigt in Slice 4** |
 | 8 | Mail: Absender = SMTP-Konto, 465 und 587, immer Textteil, Mails einzeln | Slice 5 (Versand einzeln auch für Einladungen in Slice 6/9) |
@@ -776,6 +789,16 @@ Veröffentlichung durch den Autor.
   kurzer Bestätigungsdialog; was ohne Sitzung passiert (anmelden, danach weiter).
 - **Slice 13 — Dateien:** Speicher-Schnittstelle, Bild- und PDF-Upload, Auslieferung. Datei-Volume
   mit `FILES_DATA` wählbar wie `DB_DATA` (§2.14 Punkt 5).
+  **Umgesetzt (0.3.0-slice.4, 2026-12-18).** Entscheidungen des Autors: **signierte Adressen** für
+  den Abruf (das Access-Token liegt nur im Speicher, ein `<img>` kann es nicht senden); je Gericht
+  **ein Bild und eine Rezept-Datei**, die PDF **oder** Foto sein darf, neben dem Rezept-Link;
+  Backup per **`backup-files.sh`/`restore-files.sh`** (tar über stdout/stdin, Wartungsmodus beim
+  Restore) oder das Verzeichnis direkt; PDFs **im Browser** (`inline`) unter eigener CSP ohne
+  Skripte und Verbindungen. Weitere Festlegungen: Upload sofort beim Auswählen, unabhängig vom
+  Speichern des Formulars; ein weich gelöschtes Gericht behält seine Dateien (Papierkorb); das
+  endgültige Löschen einer Familie entfernt ihr Verzeichnis. Datenschutz-Vorlage ergänzt (§2.5.2).
+  Die Grenzen stehen fest in `@sevenbowls/shared`, nicht in der Umgebung (die Oberfläche prüft
+  vorab dieselben).
 - **Slice 14 — Import von Rezeptseiten:** Titel und Bild per Link, SSRF-Schutz — auch IPv6 (ULA
   `fc00::/7`, Link-Local `fe80::/10`, `::1`) und jede Weiterleitung erneut prüfen (§2.14 Punkt 9).
 - **Slice 15 — Papierkorb:** weich löschen, wiederherstellen, endgültig löschen (Familien-Admin).

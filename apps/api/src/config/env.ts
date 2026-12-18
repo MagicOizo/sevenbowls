@@ -50,6 +50,12 @@ export interface RateLimitConfig {
    * make a family.
    */
   registration: RateLimit;
+  /**
+   * Reading files by their signed address (Slice 13), apart from the global
+   * limit: a list of dishes loads a picture per card, and a household shares
+   * one address.
+   */
+  files: RateLimit;
 }
 
 /**
@@ -68,6 +74,11 @@ export interface AppConfig {
   database: DatabaseConfig;
   /** While this file exists, the API answers 503 (see lib/maintenance.ts). */
   maintenanceFile: string;
+  /**
+   * `FILES_DIR`: the directory of the file store (files/store.ts), in the
+   * container the volume `FILES_DATA` (plan §2.14 point 5).
+   */
+  filesDir: string;
   /** NODE_ENV=production: cookies get `Secure`. */
   isProduction: boolean;
   /**
@@ -100,6 +111,8 @@ export interface AppConfig {
 const DEFAULT_PORT = 3000;
 const DEFAULT_DB_PORT = 5432;
 export const DEFAULT_MAINTENANCE_FILE = '/tmp/sevenbowls-maintenance';
+/** Where the image mounts the volume of uploaded files. */
+export const DEFAULT_FILES_DIR = '/data/files';
 
 /** A PostgreSQL identifier we are willing to interpolate into DDL (no quoting games). */
 const ROLE_NAME = /^[a-z_][a-z0-9_]{0,62}$/;
@@ -299,6 +312,7 @@ export function loadConfig(env: Env = process.env): AppConfig {
     port: optionalPort(env, 'PORT', DEFAULT_PORT),
     database: loadDatabaseConfig(env),
     maintenanceFile: optionalString(env, 'MAINTENANCE_FILE') ?? DEFAULT_MAINTENANCE_FILE,
+    filesDir: optionalString(env, 'FILES_DIR') ?? DEFAULT_FILES_DIR,
     isProduction: env.NODE_ENV === 'production',
     trustProxy: trustProxyList(env),
     admin: {
@@ -321,6 +335,10 @@ export function loadConfig(env: Env = process.env): AppConfig {
       registration: {
         max: optionalCount(env, 'RATE_LIMIT_REGISTRATION_MAX', 10),
         windowMs: 60 * MINUTE_MS,
+      },
+      files: {
+        max: optionalCount(env, 'RATE_LIMIT_FILES_MAX', 1000),
+        windowMs: MINUTE_MS,
       },
     },
     publicUrl: url,

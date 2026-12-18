@@ -67,7 +67,13 @@ export function stubFamilyApi(options: FamilyApiOptions = {}): Call[] {
       const call: Call = {
         method: init.method ?? 'GET',
         path: input,
-        body: typeof init.body === 'string' ? JSON.parse(init.body) : undefined,
+        // JSON parsed; a file (Slice 13) as it was sent.
+        body:
+          typeof init.body === 'string'
+            ? JSON.parse(init.body)
+            : init.body instanceof Blob
+              ? init.body
+              : undefined,
       };
       calls.push(call);
       const handled = options.handler?.(call);

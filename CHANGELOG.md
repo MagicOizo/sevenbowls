@@ -6,6 +6,31 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.3.0-slice.4 — 2026-12-18
+
+Pictures and recipe files.
+
+- **A dish's picture:** choose a photo in the dish's form — on a phone straight from the camera —
+  and it shows on the dish's card and at the top of its page. JPEG, PNG, WebP, AVIF and GIF up to
+  15 MB are taken; the server stores them anew as WebP in two sizes, upright, **without their
+  metadata** (no camera, no place, no time).
+- **A recipe file** beside or instead of the recipe link: a PDF (up to 20 MB) or a photo of the
+  cookbook page. "Open recipe PDF" opens it in the browser, in a new tab.
+- Both go up as soon as you choose them, apart from "Save"; replacing or removing works the same
+  way. Members and family admins change them; children look.
+- Files are read through addresses the app hands only to signed-in members; each works for half a
+  day and names exactly one file of one family. A PDF opens under a policy that lets it run or load
+  nothing. A deleted dish keeps its files for the trash.
+- **Operators:** uploaded files live in a new volume, `files_data` at `/data/files`, or on a disk of
+  your choice with `FILES_DATA` (writable for UID 1001). Back it up after the database with the new
+  `backup-files.sh` and restore it with `restore-files.sh` (README, "Backup & restore"). Files no
+  row names any more are removed a day later. Removing a family for good removes its files too.
+  The privacy policy template has a paragraph on pictures and files.
+
+**Upgrading from 0.3.0-slice.3:** migration 013 runs on start and adds the `files` table. Take the
+new `docker-compose.yml`: without the volume the read-only container has nowhere to write, and the
+app stops at start and says so.
+
 ## 0.3.0-slice.3 — 2026-12-18
 
 Dishes — the heart of the app.

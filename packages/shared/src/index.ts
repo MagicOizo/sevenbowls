@@ -12,6 +12,7 @@ export * from './catalog.js';
 export * from './dishes.js';
 export * from './errors.js';
 export * from './families.js';
+export * from './files.js';
 export * from './locales.js';
 export * from './login.js';
 export * from './permissions.js';

@@ -68,7 +68,12 @@ COPY --chown=sevenbowls:nodejs apps/api/package.json ./apps/api/package.json
 COPY --chown=sevenbowls:nodejs package.json ./package.json
 # Run from outside with `docker compose exec` (README, "Backup & restore").
 # Owned by root: the app user can run them, not change them.
-COPY scripts/backup.sh scripts/restore.sh scripts/maintenance.sh scripts/admin-create.sh scripts/admin-recover.sh ./scripts/
+COPY scripts/backup.sh scripts/restore.sh scripts/backup-files.sh scripts/restore-files.sh scripts/maintenance.sh scripts/admin-create.sh scripts/admin-recover.sh ./scripts/
+
+# The mount point of the files volume (docker-compose.yml). A named volume
+# takes over the owner of the directory it is mounted on, so the app user can
+# write to it from the first start; a bind mount keeps the host's owner.
+RUN mkdir -p /data/files && chown sevenbowls:nodejs /data/files
 
 USER sevenbowls
 EXPOSE 3000

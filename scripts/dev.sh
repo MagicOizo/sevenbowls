@@ -16,6 +16,8 @@ export PORT=3000
 # A fixed key, for development only: dev data survives a restart readable.
 # Never use it for an instance of your own (README, CONFIG_ENCRYPTION_KEY).
 export CONFIG_ENCRYPTION_KEY=c2V2ZW5ib3dscy1kZXYtb25seS1ub3QtYS1zZWNyZXQ=
+# Uploaded pictures and recipe files (Slice 13), next to the other dev data.
+export FILES_DIR="$PWD/.dev/files"
 # The address mails link to; Vite serves the app there.
 export PUBLIC_URL="${PUBLIC_URL:-http://localhost:5173}"
 

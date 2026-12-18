@@ -20,6 +20,7 @@ import type { ApiDeps } from '../auth/deps.js';
 import { createRequireAuth, createRequirePermission, getAuthUser } from '../auth/middleware.js';
 import type { PoolClient } from '../db/pool.js';
 import { withTransaction } from '../db/transaction.js';
+import { filesOf } from '../files/service.js';
 import { ApiError, badRequest, notFound } from '../lib/api-error.js';
 import {
   auditDefaultFamilySet,
@@ -351,6 +352,13 @@ export function addFamilyAdminRoutes(router: Router, deps: ApiDeps): void {
       }
       await purgeFamily(client, id);
     });
+    // Its pictures and recipes after the rows: a failure here leaves files
+    // nobody can reach, and the sweep at the next start takes them.
+    try {
+      await filesOf(deps).store.removeFamily(id);
+    } catch (error) {
+      console.error(`Could not remove the files of family ${id}:`, error);
+    }
     auditFamilyPurged({ user: user.id, family: id, ip: req.ip });
     res.status(204).end();
   });

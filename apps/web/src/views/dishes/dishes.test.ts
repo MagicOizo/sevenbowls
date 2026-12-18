@@ -46,10 +46,12 @@ const SOUP: Dish = {
   prepMinutes: 30,
   tags: ['Suppe'],
   ingredientIds: ['zAAAAAAAAAAA', 'zAAAAAAAAAAZ'],
+  image: null,
   createdAt: '2026-12-03T10:00:00.000Z',
   description: 'Cremig und schnell.',
   instructions: 'Lauch schneiden.\nKochen.',
   recipeUrl: 'https://example.org/lauchsuppe',
+  recipeFile: null,
   servings: 4,
   lines: [
     {
@@ -82,8 +84,18 @@ const CAKE: DishSummary = {
   prepMinutes: 90,
   tags: ['Kuchen'],
   ingredientIds: [],
+  image: { card: '/api/v1/files/f/b/card?sig=c', full: '/api/v1/files/f/b/full?sig=f' },
   createdAt: '2026-12-01T10:00:00.000Z',
 };
+
+/** Signed addresses as the API hands them out (Slice 13). */
+const WITH_FILES = {
+  image: {
+    card: '/api/v1/files/fA/bA/card?exp=1&sig=c',
+    full: '/api/v1/files/fA/bA/full?exp=1&sig=f',
+  },
+  recipeFile: { kind: 'pdf', url: '/api/v1/files/fA/bB/pdf?exp=1&sig=p', preview: null },
+} as const;
 
 const CHILD: SessionDescription = {
   ...TEST_SESSION,
@@ -112,6 +124,12 @@ function stubDishes(session: SessionDescription = TEST_SESSION): Call[] {
       }
       if (call.path === `/api/v1/dishes/${SOUP.id}` && call.method === 'PUT') {
         return json({ ...SOUP, ...(call.body as object), lines: SOUP.lines });
+      }
+      if (call.path === `/api/v1/dishes/${SOUP.id}/image` && call.method === 'PUT') {
+        return json({ ...SOUP, image: WITH_FILES.image });
+      }
+      if (call.path === `/api/v1/dishes/dAAAAAAAAAAD` && call.method === 'GET') {
+        return json({ ...SOUP, id: 'dAAAAAAAAAAD', ...WITH_FILES });
       }
       if (call.path === `/api/v1/dishes/${SOUP.id}` && call.method === 'DELETE') {
         return new Response(null, { status: 204 });
@@ -241,6 +259,62 @@ describe('a dish’s page', () => {
     expect(link.attributes('rel')).toBe('noopener noreferrer');
     expect(wrapper.get('.sb-dish__instructions').text()).toContain('Kochen.');
     expect(await axeViolations(wrapper.element)).toEqual([]);
+    wrapper.unmount();
+  });
+
+  test('shows its picture and opens its recipe file in a new tab', async () => {
+    stubDishes();
+    const { wrapper } = await mountAt('/dishes/dAAAAAAAAAAD');
+    const picture = wrapper.get('.sb-dish__picture img');
+    expect(picture.attributes('src')).toBe(WITH_FILES.image.full);
+    expect(picture.attributes('alt')).toBe('');
+    const links = wrapper.findAll('.sb-dish__recipe a');
+    expect(links.map((link) => link.text())).toEqual([
+      'Rezept öffnen (öffnet in einem neuen Tab)',
+      'Rezept als PDF öffnen (öffnet in einem neuen Tab)',
+    ]);
+    expect(links[1]!.attributes('href')).toBe(WITH_FILES.recipeFile.url);
+    expect(links[1]!.attributes('rel')).toBe('noopener noreferrer');
+    expect(await axeViolations(wrapper.element)).toEqual([]);
+    wrapper.unmount();
+  });
+
+  test('a picture goes up at once, and the open form keeps its changes', async () => {
+    const calls = stubDishes();
+    const { wrapper } = await mountAt(`/dishes/${SOUP.id}?edit=1`);
+    const form = wrapper.get('#dish-form');
+    await form.get('input').setValue('Lauchcremesuppe');
+    const photo = new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], 'suppe.jpg', {
+      type: 'image/jpeg',
+    });
+    const input = form.get<HTMLInputElement>('input[type="file"]');
+    Object.defineProperty(input.element, 'files', { value: [photo], configurable: true });
+    await input.trigger('change');
+    await flushPromises();
+
+    const put = calls.find((call) => call.path === `/api/v1/dishes/${SOUP.id}/image`);
+    expect(put?.method).toBe('PUT');
+    expect(put?.body).toBe(photo);
+    expect(wrapper.text()).toContain('Bild gespeichert.');
+    expect(form.get<HTMLImageElement>('.sb-file-slot__preview img').attributes('src')).toBe(
+      WITH_FILES.image.card,
+    );
+    expect(form.get<HTMLInputElement>('input').element.value).toBe('Lauchcremesuppe');
+    expect(await axeViolations(wrapper.element)).toEqual([]);
+    wrapper.unmount();
+  });
+
+  test('a file over the limit is refused before it is sent', async () => {
+    const calls = stubDishes();
+    const { wrapper } = await mountAt(`/dishes/${SOUP.id}?edit=1`);
+    const huge = new File(['x'], 'riesig.jpg', { type: 'image/jpeg' });
+    Object.defineProperty(huge, 'size', { value: 16 * 1024 * 1024 });
+    const input = wrapper.get<HTMLInputElement>('#dish-form input[type="file"]');
+    Object.defineProperty(input.element, 'files', { value: [huge], configurable: true });
+    await input.trigger('change');
+    await flushPromises();
+    expect(calls.some((call) => call.path.endsWith('/image'))).toBe(false);
+    expect(wrapper.get('[role="alert"]').text()).toBe('Die Datei ist zu groß (höchstens 15 MB).');
     wrapper.unmount();
   });
 

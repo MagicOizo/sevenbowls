@@ -6,12 +6,15 @@ import {
   type DishRating,
   type DishSummary,
   ERROR_CODES,
+  type FileKind,
   isDishFrequency,
+  isFileKind,
   isUnit,
 } from '@sevenbowls/shared';
 
 import type { PoolClient } from '../db/pool.js';
 import { isUniqueViolation } from '../families/repository.js';
+import type { FileLinks } from '../files/service.js';
 import { ApiError, notFound } from '../lib/api-error.js';
 import { generateId } from '../lib/ids.js';
 
@@ -36,6 +39,9 @@ interface DishRow {
   servings: number | null;
   prep_minutes: number | null;
   created_at: Date;
+  image_file_id: string | null;
+  recipe_file_id: string | null;
+  recipe_file_kind: string | null;
   tags: string[];
   ingredient_ids: string[];
 }
@@ -43,12 +49,14 @@ interface DishRow {
 const DISH_COLUMNS = `
   d.id, d.name, d.description, d.instructions, d.recipe_url, d.rating, d.kids,
   d.frequency, d.months, d.weekdays, d.servings, d.prep_minutes, d.created_at,
+  d.image_file_id, d.recipe_file_id,
+  (SELECT f.kind FROM files f WHERE f.id = d.recipe_file_id) AS recipe_file_kind,
   ARRAY(SELECT t.name FROM dish_tags dt JOIN tags t ON t.id = dt.tag_id
          WHERE dt.dish_id = d.id ORDER BY lower(t.name), t.id) AS tags,
   ARRAY(SELECT DISTINCT di.ingredient_id FROM dish_ingredients di
          WHERE di.dish_id = d.id) AS ingredient_ids`;
 
-function toSummary(row: DishRow): DishSummary {
+function toSummary(row: DishRow, links: FileLinks): DishSummary {
   // The CHECKs of migration 012 keep these in range; a stranger means code
   // and database disagree, which must not pass quietly.
   if (!isDishFrequency(row.frequency)) throw new Error(`Unknown frequency ${row.frequency}`);
@@ -63,6 +71,7 @@ function toSummary(row: DishRow): DishSummary {
     prepMinutes: row.prep_minutes,
     tags: row.tags,
     ingredientIds: [...row.ingredient_ids].sort(),
+    image: row.image_file_id === null ? null : links.image(row.image_file_id),
     createdAt: row.created_at.toISOString(),
   };
 }
@@ -76,11 +85,18 @@ const ingredientDeleted = (ingredientId: string): ApiError =>
   });
 
 /** Every active dish of the family; the client sorts and filters in its own language. */
-export async function listDishes(client: PoolClient): Promise<DishSummary[]> {
+export async function listDishes(client: PoolClient, links: FileLinks): Promise<DishSummary[]> {
   const result = await client.query<DishRow>(
     `SELECT ${DISH_COLUMNS} FROM dishes d WHERE d.status = 'active' ORDER BY lower(d.name), d.id`,
   );
-  return result.rows.map(toSummary);
+  return result.rows.map((row) => toSummary(row, links));
+}
+
+function recipeKind(row: DishRow): FileKind {
+  if (!isFileKind(row.recipe_file_kind)) {
+    throw new Error(`Unknown file kind ${String(row.recipe_file_kind)}`);
+  }
+  return row.recipe_file_kind;
 }
 
 interface LineRow {
@@ -109,6 +125,7 @@ function toLine(row: LineRow): DishLine {
 export async function getDish(
   client: PoolClient,
   id: string,
+  links: FileLinks,
   { lock = false }: { lock?: boolean } = {},
 ): Promise<Dish> {
   const result = await client.query<DishRow>(
@@ -126,10 +143,12 @@ export async function getDish(
     [id],
   );
   return {
-    ...toSummary(row),
+    ...toSummary(row, links),
     description: row.description,
     instructions: row.instructions,
     recipeUrl: row.recipe_url,
+    recipeFile:
+      row.recipe_file_id === null ? null : links.recipe(row.recipe_file_id, recipeKind(row)),
     servings: row.servings,
     lines: lines.rows.map(toLine),
   };
@@ -301,4 +320,40 @@ export async function listTags(client: PoolClient): Promise<string[]> {
       ORDER BY lower(t.name), t.id`,
   );
   return result.rows.map((row) => row.name);
+}
+
+/** Which slot of a dish a file fills. */
+export type DishFileSlot = 'image' | 'recipe';
+
+const SLOT_COLUMN: Readonly<Record<DishFileSlot, string>> = {
+  image: 'image_file_id',
+  recipe: 'recipe_file_id',
+};
+
+/**
+ * Puts a file into a slot of an active dish (or empties it with null) and
+ * removes the row of the file that was there. Returns that file's ID and kind,
+ * for its content to go after the commit; null when the slot was empty. The
+ * dish was read with a lock.
+ */
+export async function setDishFile(
+  client: PoolClient,
+  dishId: string,
+  slot: DishFileSlot,
+  fileId: string | null,
+): Promise<{ id: string; kind: FileKind } | null> {
+  const column = SLOT_COLUMN[slot];
+  const before = await client.query<{ id: string; kind: string }>(
+    `SELECT f.id, f.kind FROM dishes d JOIN files f ON f.id = d.${column} WHERE d.id = $1`,
+    [dishId],
+  );
+  await client.query(`UPDATE dishes SET ${column} = $2, updated_at = now() WHERE id = $1`, [
+    dishId,
+    fileId,
+  ]);
+  const old = before.rows[0];
+  if (!old) return null;
+  if (!isFileKind(old.kind)) throw new Error(`Unknown file kind ${old.kind}`);
+  await client.query('DELETE FROM files WHERE id = $1', [old.id]);
+  return { id: old.id, kind: old.kind };
 }

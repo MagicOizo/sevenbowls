@@ -44,6 +44,13 @@ keep it on a disk of your choice (an encrypted data volume, a ZFS dataset), set 
 to an absolute path before the first start. Whichever it is, the backup below is what you keep, not
 a copy of that folder: files copied from a running database are not a consistent snapshot.
 
+Uploaded pictures and recipe files live in a second volume, `files_data`, mounted at `/data/files`
+— the only place the otherwise read-only container writes to. `FILES_DATA` in `.env` puts it on a
+disk of your choice like `DB_DATA`; the app runs as UID 1001, so such a folder must be writable for
+it (`chown 1001:1001`), or the app stops at start and says so. Pictures are stored as WebP without
+their metadata, at most 1600 pixels (recipe photos 2400); a picture may be up to 15 MB on upload, a
+PDF up to 20 MB.
+
 `CONFIG_ENCRYPTION_KEY` (32 random bytes, `openssl rand -base64 32`) encrypts the secrets of the
 system settings, such as the mail password; the app does not start without it. Keep it with your
 backups: a backup restored without the same key has lost its secrets, and they have to be entered
@@ -108,6 +115,25 @@ borg extract --stdout /path/to/repo::sevenbowls-2026-12-17T03:00:00 sevenbowls.s
 
 age -d -i key.txt sevenbowls.sql.gz.age | gunzip | docker compose exec -T app /app/scripts/restore.sh
 ```
+
+The uploaded files have a backup and restore of their own, as an uncompressed tar archive. Take
+it **after** the database dump: a file is written before the row that names it and removed only
+after that row is gone, so the later archive holds every file the dump names. Restore in the same
+order, database first. Stored files never change, so borg keeps each one once.
+
+```bash
+docker compose exec -T app /app/scripts/backup.sh > sevenbowls.sql
+docker compose exec -T app /app/scripts/backup-files.sh > sevenbowls-files.tar
+
+docker compose exec -T app /app/scripts/restore.sh < sevenbowls.sql
+docker compose exec -T app /app/scripts/restore-files.sh < sevenbowls-files.tar
+```
+
+`restore-files.sh` also runs in maintenance mode, unpacks next to the current files first (so it
+needs room for them twice) and changes nothing if the archive is broken. With `FILES_DATA` on a
+host path you can back up that folder directly instead (skip `.tmp-*` files). Files no row names
+any more — after restoring an older database onto newer files — are removed by the app a day
+later.
 
 Maintenance mode can also be switched by hand: `docker compose exec app /app/scripts/maintenance.sh
 on|off|status`.

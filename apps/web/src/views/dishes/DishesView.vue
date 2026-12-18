@@ -333,6 +333,7 @@ async function submitCreate(): Promise<void> {
           <SbDishCard
             :heading-level="2"
             :title="dish.name"
+            :image-url="dish.image?.card"
             :rating="dish.rating"
             :kids="dish.kids"
             :meta="minutesText(dish.prepMinutes)"

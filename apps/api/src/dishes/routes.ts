@@ -6,13 +6,14 @@ import {
   type DishKids,
   type DishList,
   type DishRating,
+  FILE_LIMITS,
   PERMISSIONS,
   type TagList,
   type Unit,
   isHttpUrl,
   isUnit,
 } from '@sevenbowls/shared';
-import type { Response, Router } from 'express';
+import express, { type RequestHandler, type Response, type Router } from 'express';
 import { z } from 'zod';
 
 import type { ApiDeps } from '../auth/deps.js';
@@ -20,14 +21,19 @@ import { createRequireAuth, createRequirePermission, getAuthUser } from '../auth
 import { idOf } from '../catalog/routes.js';
 import type { PoolClient } from '../db/pool.js';
 import { withFamily } from '../db/transaction.js';
-import { isEntityId } from '../lib/ids.js';
+import { processUpload, tooLarge, unsupported, type UploadPurpose } from '../files/process.js';
+import { insertFile } from '../files/repository.js';
+import { type FileLinks, fileLinks, filesOf, putFile, removeFile } from '../files/service.js';
+import { generateId, isEntityId } from '../lib/ids.js';
 import { parseBody } from '../passkeys/shared.js';
 import {
   getDish,
   insertDish,
   listDishes,
   listTags,
+  type DishFileSlot,
   replaceDish,
+  setDishFile,
   softDeleteDish,
 } from './repository.js';
 
@@ -37,6 +43,12 @@ import {
  * Every request runs in withFamily, so another family's dish is a 404 like
  * one that never existed. A dish is written as a whole: `PUT` replaces it
  * with its lines and tags in one transaction. Contents are not audited.
+ *
+ * Its picture and recipe file (Slice 13) are sent on their own, as the raw
+ * body of a `PUT` to `/dishes/:id/image` or `/dishes/:id/recipe-file`: no
+ * multipart, no file name. The content is checked and converted first
+ * (files/process.ts), written to the store, and only then recorded; the file
+ * it replaces goes after the commit.
  */
 
 /** Trimmed text up to `max`; empty means none. */
@@ -149,23 +161,36 @@ export function addDishRoutes(router: Router, deps: ApiDeps): void {
   const read = [requireAuth, createRequirePermission(pool, PERMISSIONS.DISHES_READ)];
   const write = [requireAuth, createRequirePermission(pool, PERMISSIONS.DISHES_WRITE)];
   const remove = [requireAuth, createRequirePermission(pool, PERMISSIONS.DISHES_DELETE)];
+  const { store, signer } = filesOf(deps);
 
-  /** Runs `work` in the caller's family; a family session always has one. */
-  function inFamily<T>(res: Response, work: (client: PoolClient, familyId: string) => Promise<T>) {
+  /** The caller's family; a family session always has one. */
+  function familyOf(res: Response): string {
     const family = getAuthUser(res).family;
     if (family === null) throw new Error('A family session without a family');
-    return withFamily(pool, family.id, (client) => work(client, family.id));
+    return family.id;
+  }
+
+  /** Runs `work` in the caller's family, with the signer for its files. */
+  function inFamily<T>(
+    res: Response,
+    work: (client: PoolClient, familyId: string, links: FileLinks) => Promise<T>,
+  ) {
+    const familyId = familyOf(res);
+    const links = fileLinks(signer, familyId);
+    return withFamily(pool, familyId, (client) => work(client, familyId, links));
   }
 
   router.get('/dishes', ...read, async (_req, res) => {
-    const body: DishList = { dishes: await inFamily(res, listDishes) };
+    const body: DishList = {
+      dishes: await inFamily(res, (client, _familyId, links) => listDishes(client, links)),
+    };
     res.set('Cache-Control', 'no-store');
     res.json(body);
   });
 
   router.get('/dishes/:id', ...read, async (req, res) => {
     const dishId = idOf(req, 'dish');
-    const dish = await inFamily(res, (client) => getDish(client, dishId));
+    const dish = await inFamily(res, (client, _familyId, links) => getDish(client, dishId, links));
     res.set('Cache-Control', 'no-store');
     res.json(dish);
   });
@@ -173,8 +198,8 @@ export function addDishRoutes(router: Router, deps: ApiDeps): void {
   router.post('/dishes', ...write, async (req, res) => {
     const body = parseBody(newDishSchema, req.body);
     const input = toInput({ ...EMPTY_DISH, ...stripUndefined(body), name: body.name });
-    const created = await inFamily(res, async (client, familyId) =>
-      getDish(client, await insertDish(client, familyId, input)),
+    const created = await inFamily(res, async (client, familyId, links) =>
+      getDish(client, await insertDish(client, familyId, input), links),
     );
     res.set('Cache-Control', 'no-store');
     res.status(201).json(created);
@@ -183,10 +208,10 @@ export function addDishRoutes(router: Router, deps: ApiDeps): void {
   router.put('/dishes/:id', ...write, async (req, res) => {
     const dishId = idOf(req, 'dish');
     const input = toInput(parseBody(dishSchema, req.body));
-    const changed = await inFamily(res, async (client, familyId) => {
-      const current = await getDish(client, dishId, { lock: true });
+    const changed = await inFamily(res, async (client, familyId, links) => {
+      const current = await getDish(client, dishId, links, { lock: true });
       await replaceDish(client, familyId, current, input);
-      return getDish(client, dishId);
+      return getDish(client, dishId, links);
     });
     res.set('Cache-Control', 'no-store');
     res.json(changed);
@@ -194,18 +219,101 @@ export function addDishRoutes(router: Router, deps: ApiDeps): void {
 
   router.delete('/dishes/:id', ...remove, async (req, res) => {
     const dishId = idOf(req, 'dish');
-    await inFamily(res, async (client) => {
-      await getDish(client, dishId, { lock: true });
+    await inFamily(res, async (client, _familyId, links) => {
+      await getDish(client, dishId, links, { lock: true });
       await softDeleteDish(client, dishId);
     });
     res.status(204).end();
   });
+
+  /**
+   * Fills a slot with an upload. The dish is looked at first, so a wrong ID
+   * costs no decoding; the file is written before the transaction and taken
+   * away again when it fails.
+   */
+  async function upload(
+    req: express.Request,
+    res: Response,
+    slot: DishFileSlot,
+    purpose: UploadPurpose,
+  ) {
+    const dishId = idOf(req, 'dish');
+    const data: unknown = req.body;
+    if (!Buffer.isBuffer(data) || data.length === 0) throw unsupported();
+    await inFamily(res, (client, _familyId, links) => getDish(client, dishId, links));
+    const file = await processUpload(data, purpose);
+    const familyId = familyOf(res);
+    const fileId = generateId('file');
+    await putFile(store, familyId, fileId, file);
+    let result;
+    try {
+      result = await inFamily(res, async (client, _familyId, links) => {
+        await getDish(client, dishId, links, { lock: true });
+        await insertFile(client, familyId, fileId, file);
+        const replaced = await setDishFile(client, dishId, slot, fileId);
+        return { replaced, dish: await getDish(client, dishId, links) };
+      });
+    } catch (error) {
+      await removeFile(store, familyId, fileId, file.kind);
+      throw error;
+    }
+    if (result.replaced) {
+      await removeFile(store, familyId, result.replaced.id, result.replaced.kind);
+    }
+    res.set('Cache-Control', 'no-store');
+    res.json(result.dish);
+  }
+
+  /** Empties a slot; the file's content goes after the commit. */
+  async function clear(req: express.Request, res: Response, slot: DishFileSlot) {
+    const dishId = idOf(req, 'dish');
+    const familyId = familyOf(res);
+    const result = await inFamily(res, async (client, _familyId, links) => {
+      await getDish(client, dishId, links, { lock: true });
+      const replaced = await setDishFile(client, dishId, slot, null);
+      return { replaced, dish: await getDish(client, dishId, links) };
+    });
+    if (result.replaced) {
+      await removeFile(store, familyId, result.replaced.id, result.replaced.kind);
+    }
+    res.set('Cache-Control', 'no-store');
+    res.json(result.dish);
+  }
+
+  const imageBody = rawBody(FILE_LIMITS.imageMaxBytes);
+  const recipeBody = rawBody(Math.max(FILE_LIMITS.imageMaxBytes, FILE_LIMITS.pdfMaxBytes));
+
+  router.put('/dishes/:id/image', ...write, imageBody, (req, res) =>
+    upload(req, res, 'image', 'dishImage'),
+  );
+  router.delete('/dishes/:id/image', ...write, (req, res) => clear(req, res, 'image'));
+  router.put('/dishes/:id/recipe-file', ...write, recipeBody, (req, res) =>
+    upload(req, res, 'recipe', 'recipe'),
+  );
+  router.delete('/dishes/:id/recipe-file', ...write, (req, res) => clear(req, res, 'recipe'));
 
   router.get('/tags', ...read, async (_req, res) => {
     const body: TagList = { tags: await inFamily(res, listTags) };
     res.set('Cache-Control', 'no-store');
     res.json(body);
   });
+}
+
+/**
+ * Reads the whole body as bytes, whatever its type claims — the content
+ * decides (files/process.ts). Mounted behind the permission check, so only a
+ * member who may write gets to send a large body. Over the limit, the answer
+ * names it (`file_too_large`).
+ */
+function rawBody(limit: number): RequestHandler {
+  const parse = express.raw({ type: () => true, limit });
+  return (req, res, next) => {
+    parse(req, res, (error?: unknown) => {
+      const type = (error as { type?: unknown } | undefined)?.type;
+      if (type === 'entity.too.large') next(tooLarge(limit));
+      else next(error);
+    });
+  };
 }
 
 /** Leaves out what a partial body did not name, so the defaults stay. */

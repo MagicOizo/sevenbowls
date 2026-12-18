@@ -21,10 +21,12 @@ import {
   type DishInput,
   type DishKids,
   type DishRating,
+  IMAGE_ACCEPT,
   type Ingredient,
   MONTHS,
   OTHER_CATEGORY,
   PERMISSIONS,
+  RECIPE_FILE_ACCEPT,
   UNIT_KEYS,
   WEEKDAYS,
   isHttpUrl,
@@ -41,6 +43,7 @@ import SbDialog from '../../design-system/components/SbDialog.vue';
 import SbTextArea from '../../design-system/components/SbTextArea.vue';
 import SbTextField from '../../design-system/components/SbTextField.vue';
 import SbTypeahead, { type TypeaheadOption } from '../../design-system/components/SbTypeahead.vue';
+import DishFileSlot from './DishFileSlot.vue';
 import {
   byName,
   createIngredient,
@@ -49,13 +52,17 @@ import {
   unitLabel,
 } from '../../lib/catalog';
 import {
+  type DishFileSlot as FileSlotName,
   deleteDish,
   fetchDish,
   fetchTags,
+  fileTooLarge,
   formatAmount,
   monthName,
   parseAmount,
+  removeDishFile,
   saveDish,
+  uploadDishFile,
   weekdayName,
 } from '../../lib/dishes';
 import { errorText } from '../../lib/error-text';
@@ -543,6 +550,75 @@ onBeforeUnmount(() => {
   pageSubject.value = null;
 });
 
+// --- files (Slice 13) ---------------------------------------------------------
+
+/** Per slot: an upload or removal running, and what went wrong. */
+const fileBusy = ref<Record<FileSlotName, boolean>>({ image: false, 'recipe-file': false });
+const fileError = ref<Record<FileSlotName, string | null>>({ image: null, 'recipe-file': null });
+
+function megabytes(bytes: number): string {
+  return new Intl.NumberFormat(locale.value, { maximumFractionDigits: 0 }).format(
+    bytes / (1024 * 1024),
+  );
+}
+
+function fileErrorText(error: unknown): string {
+  if (error instanceof ApiError && error.code === 'file_too_large') {
+    const max = Number(error.details.maxBytes);
+    return t('dish.files.tooLarge', { mb: megabytes(max) });
+  }
+  return errorText(t, error);
+}
+
+/**
+ * Sends a file or removes one; the answer is the dish with its new addresses.
+ * Only the dish's files change — an open form keeps its draft.
+ */
+async function changeFile(slot: FileSlotName, file: File | null): Promise<void> {
+  if (!dish.value) return;
+  fileError.value[slot] = null;
+  if (file) {
+    const max = fileTooLarge(file);
+    if (max !== null) {
+      fileError.value[slot] = t('dish.files.tooLarge', { mb: megabytes(max) });
+      return;
+    }
+  }
+  fileBusy.value[slot] = true;
+  try {
+    const changed = file
+      ? await uploadDishFile(dish.value.id, slot, file)
+      : await removeDishFile(dish.value.id, slot);
+    dish.value = { ...dish.value, image: changed.image, recipeFile: changed.recipeFile };
+    notice.value = !file
+      ? t('dish.files.removed')
+      : slot === 'image'
+        ? t('dish.files.saved.image')
+        : t('dish.files.saved.file');
+  } catch (error) {
+    fileError.value[slot] = fileErrorText(error);
+  } finally {
+    fileBusy.value[slot] = false;
+  }
+}
+
+/**
+ * A file's address is signed and ends after half a day, and a restart of the
+ * server ends it at once. A picture that will not load asks for the dish anew,
+ * once per page, for fresh addresses.
+ */
+let refreshedAddresses = false;
+async function pictureFailed(): Promise<void> {
+  if (refreshedAddresses || !dish.value) return;
+  refreshedAddresses = true;
+  try {
+    const fresh = await fetchDish(dish.value.id);
+    dish.value = { ...dish.value, image: fresh.image, recipeFile: fresh.recipeFile };
+  } catch {
+    // The page keeps what it has; the placeholder stays.
+  }
+}
+
 // --- deleting -----------------------------------------------------------------
 
 const deleteOpen = ref(false);
@@ -612,6 +688,11 @@ function closeDelete(): void {
       <p class="sb-dish__notice" role="status">{{ notice }}</p>
       <p v-if="saveError" class="sb-dish__error" role="alert">{{ saveError }}</p>
 
+      <!-- The name is the heading right above: the picture adds nothing to read. -->
+      <div v-if="dish.image" class="sb-dish__picture">
+        <img :src="dish.image.full" alt="" @error="pictureFailed" />
+      </div>
+
       <div v-if="dish.tags.length > 0 || dish.frequency !== 'normal'" class="sb-dish__tags">
         <SbBadge v-if="dish.frequency !== 'normal'" tone="secondary">
           {{ t(`dishes.frequency.${dish.frequency}`) }}
@@ -663,9 +744,23 @@ function closeDelete(): void {
         <dd>{{ weekdaysText }}</dd>
       </dl>
 
-      <p v-if="dish.recipeUrl" class="sb-dish__recipe">
-        <a :href="dish.recipeUrl" target="_blank" rel="noopener noreferrer">
+      <p v-if="dish.recipeUrl || dish.recipeFile" class="sb-dish__recipe">
+        <a v-if="dish.recipeUrl" :href="dish.recipeUrl" target="_blank" rel="noopener noreferrer">
           {{ t('dish.openRecipe') }}
+          <FontAwesomeIcon :icon="faArrowUpRightFromSquare" aria-hidden="true" />
+          <span class="sb-visually-hidden">{{ t('dish.newTab') }}</span>
+        </a>
+        <a
+          v-if="dish.recipeFile"
+          :href="dish.recipeFile.url"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {{
+            dish.recipeFile.kind === 'pdf'
+              ? t('dish.files.openRecipe.pdf')
+              : t('dish.files.openRecipe.image')
+          }}
           <FontAwesomeIcon :icon="faArrowUpRightFromSquare" aria-hidden="true" />
           <span class="sb-visually-hidden">{{ t('dish.newTab') }}</span>
         </a>
@@ -705,6 +800,18 @@ function closeDelete(): void {
           :label="t('dishes.fieldName')"
           :error="errors.name"
         />
+        <DishFileSlot
+          :legend="t('dish.files.image')"
+          :hint="t('dish.files.imageHint')"
+          :accept="IMAGE_ACCEPT"
+          noun="image"
+          :kind="dish.image ? 'image' : null"
+          :preview-url="dish.image?.card"
+          :busy="fileBusy.image"
+          :error="fileError.image"
+          @pick="changeFile('image', $event)"
+          @remove="changeFile('image', null)"
+        />
         <SbTextArea
           v-model="draft.description"
           :rows="2"
@@ -719,6 +826,19 @@ function closeDelete(): void {
           :label="t('dish.recipeUrl')"
           :hint="t('dish.recipeUrlHint')"
           :error="errors.recipeUrl"
+        />
+        <DishFileSlot
+          :legend="t('dish.files.recipe')"
+          :hint="t('dish.files.recipeHint')"
+          :accept="RECIPE_FILE_ACCEPT"
+          noun="file"
+          :kind="dish.recipeFile?.kind ?? null"
+          :preview-url="dish.recipeFile?.preview"
+          :open-url="dish.recipeFile?.url"
+          :busy="fileBusy['recipe-file']"
+          :error="fileError['recipe-file']"
+          @pick="changeFile('recipe-file', $event)"
+          @remove="changeFile('recipe-file', null)"
         />
 
         <div class="sb-dish__pair">
@@ -995,7 +1115,24 @@ h2 {
 }
 
 .sb-dish__recipe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
   margin: 0 0 1.5rem;
+}
+
+.sb-dish__picture {
+  margin: 0 0 1.25rem;
+  overflow: hidden;
+  border-radius: var(--sb-radius-l);
+  background-color: var(--sb-color-secondary-soft);
+}
+
+.sb-dish__picture img {
+  display: block;
+  width: 100%;
+  max-height: 28rem;
+  object-fit: cover;
 }
 
 .sb-dish__recipe a {

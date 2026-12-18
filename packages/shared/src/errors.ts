@@ -99,6 +99,13 @@ export const ERROR_CODES = {
    * may keep one it had; adding one is refused. `details.ingredientId` names it.
    */
   INGREDIENT_DELETED: 'ingredient_deleted',
+  /** An upload over the limit of its kind (FILE_LIMITS); `details.maxBytes` names it. */
+  FILE_TOO_LARGE: 'file_too_large',
+  /**
+   * An upload that is not what the slot takes: not a picture or PDF at all,
+   * a PDF where only a picture goes, or a picture that cannot be decoded.
+   */
+  FILE_TYPE_UNSUPPORTED: 'file_type_unsupported',
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];

@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { ERROR_CODES, type ErrorBody } from '@sevenbowls/shared';
-import express, { type Express, type Router } from 'express';
+import express, { type Express, type Request, type Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
 
@@ -56,6 +56,12 @@ const FAMILY_CEREMONY_PATHS = [
  * offered counts only under the global one.
  */
 const REGISTRATION_PATH = '/api/v1/registration';
+
+/**
+ * Files by their signed address (Slice 13): a limit of their own instead of
+ * the global one — a list of dishes loads one picture per card.
+ */
+const FILES_PATH = '/api/v1/files/';
 
 /** The admin sign-in and setup-link endpoints, under the strict admin rate limit. */
 const ADMIN_CEREMONY_PATHS = ['/admin/api/v1/auth/passkey', '/admin/api/v1/auth/setup'];
@@ -135,7 +141,7 @@ export const API_MOUNTS: ReadonlyArray<{
 const IPV6_SUBNET = 56;
 
 /** A rate limiter that answers 429 with the error envelope. */
-function limiter({ max, windowMs }: RateLimit) {
+function limiter({ max, windowMs }: RateLimit, skip?: (req: Request) => boolean) {
   const body: ErrorBody = {
     error: { code: ERROR_CODES.RATE_LIMITED, message: 'Too many requests, try again later' },
   };
@@ -146,6 +152,7 @@ function limiter({ max, windowMs }: RateLimit) {
     standardHeaders: true,
     legacyHeaders: false,
     message: body,
+    ...(skip ? { skip } : {}),
   });
 }
 
@@ -211,7 +218,11 @@ export function createApp(options: AppOptions = {}): Express {
 
   if (api) {
     const { rateLimit: limits } = api.config;
-    app.use(['/api', '/admin/api'], limiter(limits.global));
+    app.use(
+      ['/api', '/admin/api'],
+      limiter(limits.global, (req) => req.originalUrl.startsWith(FILES_PATH)),
+    );
+    app.use(FILES_PATH, limiter(limits.files));
     app.use(FAMILY_CEREMONY_PATHS, limiter(limits.auth));
     const registrationLimiter = limiter(limits.registration);
     app.use(REGISTRATION_PATH, (req, res, next) => {

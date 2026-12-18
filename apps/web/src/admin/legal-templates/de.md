@@ -26,6 +26,11 @@ erfahren per Mail Name und Kennung jeder neuen Familie (Art. 6 Abs. 1 lit. b DSG
 nur für die Mitglieder eurer Familie sichtbar; die Datenbank trennt die Familien voneinander, und
 die Server-Verwaltung der App zeigt keine Inhalte einer Familie.
 
+**Bilder und Dateien:** Fotos von Gerichten und Rezept-Dateien (PDF oder Foto), die ihr hochladet.
+Fotos werden auf dem Server neu gespeichert, ohne ihre Metadaten (Kamera, Aufnahmeort, Zeitpunkt);
+PDFs bleiben, wie sie sind. Abgerufen werden sie nur über Adressen, die die App einem angemeldeten
+Mitglied ausgibt und die nach einem halben Tag ungültig werden.
+
 **Anmeldung:** Für Passkeys speichert der Server nur den öffentlichen Schlüssel. Anmelde-Codes per
 Mail werden nur als Hash gespeichert und verfallen nach wenigen Minuten.
 

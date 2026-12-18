@@ -1,5 +1,6 @@
 import type { AppConfig } from '../config/env.js';
 import type { Pool } from '../db/pool.js';
+import type { FileServices } from '../files/service.js';
 import type { MailTransport, MailTransportOptions } from '../mail/mailer.js';
 import type { SigningKeys } from './tokens.js';
 
@@ -11,4 +12,6 @@ export interface ApiDeps {
   keys: SigningKeys;
   /** Replaces the SMTP transport; for tests, which must not open a socket. */
   mailTransport?: (options: MailTransportOptions) => MailTransport;
+  /** Store and signer for files (Slice 13); built from the config when left out. */
+  files?: FileServices;
 }

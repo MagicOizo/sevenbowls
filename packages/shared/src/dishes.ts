@@ -1,4 +1,5 @@
 import type { Unit } from './catalog.js';
+import type { DishImage, RecipeFile } from './files.js';
 
 /**
  * Dishes (Notes/sevenbowls-plan.md §2.3, Slice 12): what a family cooks, with
@@ -86,6 +87,8 @@ export interface DishSummary {
   tags: string[];
   /** The ingredients of its lines, for the search by ingredient. */
   ingredientIds: string[];
+  /** The picture (Slice 13); null without one. */
+  image: DishImage | null;
   createdAt: string;
 }
 
@@ -112,6 +115,8 @@ export interface Dish extends DishSummary {
   description: string | null;
   instructions: string | null;
   recipeUrl: string | null;
+  /** The recipe as a file (Slice 13), beside or instead of the link. */
+  recipeFile: RecipeFile | null;
   servings: number | null;
   /** In the order of the dish. */
   lines: DishLine[];

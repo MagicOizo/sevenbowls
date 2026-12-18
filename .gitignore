@@ -14,10 +14,12 @@ npm-debug.log*
 
 .DS_Store
 
-# PostgreSQL bind-mount data, uploaded files and backups (production)
-db_data/
-files/
-backups/
+# PostgreSQL bind-mount data, uploaded files and backups (production), next
+# to docker-compose.yml — anchored, so a source folder of the same name
+# (apps/api/src/files) is not caught
+/db_data/
+/files/
+/backups/
 
 # Screenshots in the notes may show real family data — never commit them
 Notes/*.png
