@@ -12,7 +12,7 @@ import { useRoute, useRouter } from 'vue-router';
 import SbButton from '../design-system/components/SbButton.vue';
 import SbTextField from '../design-system/components/SbTextField.vue';
 import { errorText, isCancelled } from '../lib/error-text';
-import { fetchFamilyBySlug } from '../lib/families';
+import { fetchFamilyBySlug, UNAVAILABLE } from '../lib/families';
 import { pageTheme } from '../lib/family-theme';
 import {
   requestLoginCode,
@@ -35,8 +35,8 @@ const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 
-/** undefined while asking, null for no active family. */
-const family = ref<FamilyLoginInfo | null | undefined>(undefined);
+/** undefined while asking, null for no active family, `unavailable` when the server could not say. */
+const family = ref<FamilyLoginInfo | null | typeof UNAVAILABLE | undefined>(undefined);
 /** Which part of the mail sign-in shows: the address, or the code sent to it. */
 const step = ref<'email' | 'code'>('email');
 const email = ref('');
@@ -47,16 +47,15 @@ const message = ref<string | null>(null);
 const quiet = ref(false);
 const codeForm = ref<HTMLFormElement | null>(null);
 
-watch(
-  () => props.slug,
-  async (slug) => {
-    family.value = undefined;
-    family.value = await fetchFamilyBySlug(slug.toLowerCase());
-    // The family's door in the family's colours (Slice 9).
-    pageTheme.value = family.value?.theme ?? null;
-  },
-  { immediate: true },
-);
+async function lookUp(slug: string): Promise<void> {
+  family.value = undefined;
+  family.value = await fetchFamilyBySlug(slug.toLowerCase());
+  // The family's door in the family's colours (Slice 9).
+  pageTheme.value =
+    family.value === null || family.value === UNAVAILABLE ? null : family.value.theme;
+}
+
+watch(() => props.slug, lookUp, { immediate: true });
 
 /** After signing in: back to the page that was asked for, if it is one of ours. */
 async function proceed(): Promise<void> {
@@ -170,6 +169,13 @@ function otherAddress(): void {
     <template v-else-if="family === null">
       <h1 tabindex="-1">{{ t('family.notFoundTitle') }}</h1>
       <p>{{ t('family.notFound') }}</p>
+    </template>
+    <template v-else-if="family === UNAVAILABLE">
+      <h1 tabindex="-1">{{ t('family.unavailableTitle') }}</h1>
+      <p>{{ t('family.unavailable') }}</p>
+      <SbButton class="sb-login__wide" variant="secondary" @click="lookUp(slug)">
+        {{ t('family.retry') }}
+      </SbButton>
     </template>
     <template v-else>
       <h1 tabindex="-1">{{ t('family.loginTitle', { name: family.name }) }}</h1>

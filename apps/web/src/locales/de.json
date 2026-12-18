@@ -91,7 +91,10 @@
     "loginTitle": "Anmelden bei {name}",
     "inviteTitle": "Einladung zu {name}",
     "notFoundTitle": "Familie nicht gefunden",
-    "notFound": "Unter dieser Adresse gibt es keine Familie. Prüf den Link, oder frag in deiner Familie nach der richtigen Adresse."
+    "notFound": "Unter dieser Adresse gibt es keine Familie. Prüf den Link, oder frag in deiner Familie nach der richtigen Adresse.",
+    "unavailableTitle": "Gerade nicht erreichbar",
+    "unavailable": "Sevenbowls antwortet gerade nicht. Prüf deine Verbindung und versuch es gleich noch einmal.",
+    "retry": "Erneut versuchen"
   },
   "login": {
     "passkey": "Mit Passkey anmelden",

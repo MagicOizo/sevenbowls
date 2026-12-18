@@ -215,6 +215,35 @@ describe('signing in to a family', () => {
       expect(wrapper.get('h1').text()).toBe('Familie nicht gefunden');
       wrapper.unmount();
     });
+
+    test('a server error is no missing family: it says so and tries again', async () => {
+      let broken = true;
+      const calls = stubFamilyApi({
+        active: ['mueller'],
+        handler: (call) =>
+          broken && call.path.startsWith('/api/v1/families/by-slug/')
+            ? Response.json({ error: { code: 'internal', message: 'x' } }, { status: 500 })
+            : undefined,
+      });
+      const { wrapper } = await mountAt('/f/mueller/login');
+      expect(wrapper.get('h1').text()).toBe('Gerade nicht erreichbar');
+      expect(wrapper.text()).not.toContain('nicht gefunden');
+
+      broken = false;
+      const retry = wrapper.findAll('button').find((b) => b.text() === 'Erneut versuchen');
+      await retry!.trigger('click');
+      await flushPromises();
+      expect(wrapper.get('h1').text()).toBe('Anmelden bei Familie mueller');
+      expect(calls.filter((c) => c.path === '/api/v1/families/by-slug/mueller')).toHaveLength(2);
+      wrapper.unmount();
+    });
+
+    test('offline, the login page says it cannot reach the server', async () => {
+      vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')));
+      const { wrapper } = await mountAt('/f/mueller/login');
+      expect(wrapper.get('h1').text()).toBe('Gerade nicht erreichbar');
+      wrapper.unmount();
+    });
   });
 
   describe('the invitation page', () => {
@@ -291,6 +320,26 @@ describe('signing in to a family', () => {
       const keyless = await mountAt('/f/mueller/invite');
       expect(keyless.wrapper.text()).toContain('Dem Link fehlt sein Schlüssel.');
       keyless.wrapper.unmount();
+    });
+
+    test('a server error keeps the invitation: it can be tried again', async () => {
+      let broken = true;
+      stubFamilyApi({
+        handler: (call) => {
+          if (call.path !== '/api/v1/auth/invitation/info') return undefined;
+          return broken
+            ? Response.json({ error: { code: 'internal', message: 'x' } }, { status: 500 })
+            : Response.json(INFO);
+        },
+      });
+      openWithFragment('/f/mueller/invite#invite-token');
+      const { wrapper } = await mountAt('/f/mueller/invite');
+      expect(wrapper.get('h1').text()).toBe('Gerade nicht erreichbar');
+      broken = false;
+      await wrapper.get('button').trigger('click');
+      await flushPromises();
+      expect(wrapper.get('h1').text()).toBe('Einladung zu Familie mueller');
+      wrapper.unmount();
     });
   });
 

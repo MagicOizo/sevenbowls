@@ -23,7 +23,7 @@ import { START_PATH } from '../router/paths';
 const { t } = useI18n();
 const router = useRouter();
 
-type State = 'loading' | 'noToken' | 'invalid' | 'ready' | 'offer';
+type State = 'loading' | 'noToken' | 'invalid' | 'unavailable' | 'ready' | 'offer';
 const state = ref<State>('loading');
 const info = ref<InvitationInfo | null>(null);
 const working = ref(false);
@@ -39,14 +39,25 @@ onMounted(async () => {
     return;
   }
   window.history.replaceState(window.history.state, '', window.location.pathname);
+  await lookUp();
+});
+
+/**
+ * Reads what the invitation is for. Only the API's own "not valid" makes it
+ * invalid; anything else — offline, a server error — can be tried again, the
+ * token stays in memory (fixed 2026-12-18).
+ */
+async function lookUp(): Promise<void> {
+  state.value = 'loading';
   try {
     info.value = await readInvitation(token);
     pageTheme.value = isFamilyTheme(info.value.familyTheme) ? info.value.familyTheme : null;
     state.value = 'ready';
-  } catch {
-    state.value = 'invalid';
+  } catch (error) {
+    state.value =
+      error instanceof ApiError && error.code === 'invitation_invalid' ? 'invalid' : 'unavailable';
   }
-});
+}
 
 // Signed in, the session's family carries the same theme on.
 onBeforeUnmount(() => {
@@ -98,6 +109,13 @@ async function createPasskey(): Promise<void> {
     <template v-else-if="state === 'noToken' || state === 'invalid'">
       <h1 tabindex="-1">{{ t('invite.invalidTitle') }}</h1>
       <p>{{ state === 'noToken' ? t('invite.noToken') : t('invite.invalid') }}</p>
+    </template>
+    <template v-else-if="state === 'unavailable'">
+      <h1 tabindex="-1">{{ t('family.unavailableTitle') }}</h1>
+      <p>{{ t('family.unavailable') }}</p>
+      <SbButton class="sb-invite__wide" variant="secondary" @click="lookUp">
+        {{ t('family.retry') }}
+      </SbButton>
     </template>
     <template v-else-if="state === 'ready' && info">
       <h1 tabindex="-1">{{ t('family.inviteTitle', { name: info.familyName }) }}</h1>

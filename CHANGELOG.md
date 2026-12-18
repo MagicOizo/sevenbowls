@@ -39,6 +39,17 @@ colours.
   `FAMILY_MEMBER_ROLE_CHANGED`, `FAMILY_MEMBER_STATUS_CHANGED`, `FAMILY_MEMBER_REMOVED`,
   `FAMILY_SETTINGS_CHANGED` and `FAMILY_PROFILE_CHANGED` (IDs and field names only).
 
+**Fixes:**
+
+- **A second API start no longer breaks the running one.** The API now takes its port before it
+  gives the app role a new password; while it starts it answers `503` (maintenance). A second
+  instance — a forgotten `dev:up`, a watcher restarting — stops at once with “Port … is in use” and
+  changes nothing. Before, it set a new password first and only then failed on the port, and the
+  running API answered every request with `500`.
+- **The login and invitation pages tell “not reachable” from “not found”.** A server error or no
+  network no longer reads as “family not found” or “invitation not valid”; the page says it
+  cannot reach Sevenbowls and offers to try again.
+
 **Upgrade:** migration 007 adds `families.theme` (default `paprika`); it runs on start.
 
 ## 0.2.0-slice.6 — 2026-12-18

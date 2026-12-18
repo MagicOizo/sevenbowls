@@ -10,8 +10,9 @@ import {
 /**
  * The two questions the family app asks before anyone signs in (Slice 6):
  * which family `/` leads to, and whose sign-in page `/f/<slug>/login` is.
- * Both answer with an active family or nothing; a failure (offline, a proxy's
- * error page) counts as nothing too, so the app never gets stuck on them.
+ * Both answer with an active family or nothing. For `/` a failure (offline,
+ * a proxy's error page) counts as nothing too, so the app never gets stuck
+ * there; the login page tells a failure from a missing family.
  */
 
 function isPublicFamily(body: unknown): body is PublicFamily {
@@ -26,13 +27,21 @@ function themeIn(body: unknown): FamilyTheme {
   return isFamilyTheme(theme) ? theme : DEFAULT_FAMILY_THEME;
 }
 
+/** The family could not be asked about: offline, a server error, a proxy's page. */
+export const UNAVAILABLE = 'unavailable';
+
+/**
+ * The answer's body; null for a 404 — the one answer that means "no such
+ * family" — and {@link UNAVAILABLE} for everything else that went wrong.
+ */
 async function ask(path: string): Promise<unknown> {
   try {
     const response = await fetch(path, { headers: { Accept: 'application/json' } });
-    if (!response.ok) return null;
+    if (response.status === 404) return null;
+    if (!response.ok) return UNAVAILABLE;
     return (await response.json()) as unknown;
   } catch {
-    return null;
+    return UNAVAILABLE;
   }
 }
 
@@ -43,13 +52,19 @@ export async function fetchDefaultFamily(): Promise<PublicFamily | null> {
 }
 
 /**
- * The active family with this slug, or null, with the ways its login page
- * offers (Slice 8): a sign-in code only when the instance can mail one.
+ * The active family with this slug, with the ways its login page offers
+ * (Slice 8): a sign-in code only when the instance can mail one. Null when
+ * there is no such family; {@link UNAVAILABLE} when the server could not say
+ * — a page must not call a family missing because the API is down (fixed
+ * 2026-12-18).
  */
-export async function fetchFamilyBySlug(slug: string): Promise<FamilyLoginInfo | null> {
+export async function fetchFamilyBySlug(
+  slug: string,
+): Promise<FamilyLoginInfo | null | typeof UNAVAILABLE> {
   if (!isFamilySlug(slug)) return null;
   const body = await ask(`/api/v1/families/by-slug/${encodeURIComponent(slug)}`);
-  if (!isPublicFamily(body)) return null;
+  if (body === null) return null;
+  if (!isPublicFamily(body)) return UNAVAILABLE;
   const { mailSignIn } = body as Partial<FamilyLoginInfo>;
   return {
     slug: body.slug,

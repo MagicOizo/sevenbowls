@@ -10,6 +10,7 @@ import { loadConfig, type DatabaseConfig } from './config/env.js';
 import { provisionAppRole } from './db/app-role.js';
 import { runMigrations } from './db/migrate.js';
 import { createPool, ownerCredentials, waitForDatabase, type Pool } from './db/pool.js';
+import { listenFirst } from './lib/listen-first.js';
 
 /**
  * Brings the database up to date as its owner, then hands the API a pool that
@@ -38,6 +39,9 @@ async function openAppPool(config: DatabaseConfig): Promise<Pool> {
 
 async function main(): Promise<void> {
   const config = loadConfig();
+  // The port first: a second API must stop before it gives the app role a
+  // new password (lib/listen-first.ts).
+  const { server, serve } = await listenFirst(config.port);
   const pool = await openAppPool(config.database);
   // In memory only, new on every start (auth/tokens.ts): a restart costs
   // each client one refresh, and there is no secret to configure or leak.
@@ -48,22 +52,23 @@ async function main(): Promise<void> {
   const here = dirname(fileURLToPath(import.meta.url));
   const webRoot = process.env.WEB_ROOT ?? join(here, '..', '..', 'web', 'dist');
 
-  const server = createApp({
-    webRoot,
-    maintenanceFile: config.maintenanceFile,
-    api: { pool, config, keys },
-  }).listen(config.port, () => {
-    console.log(`${PRODUCT_NAME} API listening on port ${String(config.port)}`);
-    console.log(`Trusting X-Forwarded-For from: ${config.trustProxy.entries.join(', ')}`);
-    const { enabled, allowedNetworks } = config.admin;
-    console.log(
-      !enabled
-        ? 'Admin area /admin/ is switched off (ADMIN_ENABLED=false)'
-        : allowedNetworks
-          ? `Admin area /admin/ open to: ${allowedNetworks.entries.join(', ')}`
-          : 'Admin area /admin/ open to every address; restrict it at the proxy or with ADMIN_ALLOWED_NETWORKS',
-    );
-  });
+  serve(
+    createApp({
+      webRoot,
+      maintenanceFile: config.maintenanceFile,
+      api: { pool, config, keys },
+    }),
+  );
+  console.log(`${PRODUCT_NAME} API listening on port ${String(config.port)}`);
+  console.log(`Trusting X-Forwarded-For from: ${config.trustProxy.entries.join(', ')}`);
+  const { enabled, allowedNetworks } = config.admin;
+  console.log(
+    !enabled
+      ? 'Admin area /admin/ is switched off (ADMIN_ENABLED=false)'
+      : allowedNetworks
+        ? `Admin area /admin/ open to: ${allowedNetworks.entries.join(', ')}`
+        : 'Admin area /admin/ open to every address; restrict it at the proxy or with ADMIN_ALLOWED_NETWORKS',
+  );
 
   // docker stop sends SIGTERM; close the listener so open requests can finish,
   // then the pool.

@@ -91,7 +91,10 @@
     "loginTitle": "Sign in to {name}",
     "inviteTitle": "Invitation to {name}",
     "notFoundTitle": "Family not found",
-    "notFound": "There is no family at this address. Check the link, or ask your family for the right address."
+    "notFound": "There is no family at this address. Check the link, or ask your family for the right address.",
+    "unavailableTitle": "Not reachable right now",
+    "unavailable": "Sevenbowls is not answering right now. Check your connection and try again in a moment.",
+    "retry": "Try again"
   },
   "login": {
     "passkey": "Sign in with a passkey",
