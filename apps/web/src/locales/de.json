@@ -776,7 +776,9 @@
       "new": "neu",
       "newHint": "Neu, kommt unter „Sonstiges“.",
       "newCount": "Alle Zutaten sind schon bekannt. | Eine neue Zutat wird angelegt. | {n} neue Zutaten werden angelegt.",
-      "accept": "Übernehmen | Übernehmen (1) | Übernehmen ({n})"
-    }
+      "accept": "Übernehmen | Übernehmen (1) | Übernehmen ({n})",
+      "copyright": "Text und Bilder gehören ihren Urhebern. Für euch privat dürft ihr ein Rezept in der Regel speichern. Veröffentlichen dürft ihr Übernommenes nur mit Erlaubnis; die Quelle zu nennen reicht nicht."
+    },
+    "sourceNotice": "Quelle: {host}. Text und Bilder können urheberrechtlich geschützt sein: nur für euren privaten Gebrauch, nicht zum Veröffentlichen."
   }
 }

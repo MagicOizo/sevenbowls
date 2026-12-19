@@ -192,6 +192,7 @@ describe('taking a recipe over in the form', () => {
     await flushPromises();
     const notice = wrapper.get('.sb-import-notice').text();
     expect(notice).toContain('Übernommen: Bild, Zubereitungszeit, Zutaten und Zubereitung.');
+    expect(notice).toContain('die Quelle zu nennen reicht nicht');
     expect(notice).toContain('unverändert: Name und Beschreibung.');
     expect(notice).toContain('nicht angegeben: Portionen.');
     // Nothing is saved before "Speichern".

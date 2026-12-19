@@ -5,6 +5,7 @@ import {
   faArrowUp,
   faArrowUpRightFromSquare,
   faChild,
+  faCopyright,
   faFileImport,
   faPen,
   faPlus,
@@ -164,6 +165,16 @@ const mealSlotsText = computed(() => {
   return preferred.length > 0
     ? listOf(preferred.map((slot) => mealSlotLabel(t, slot)))
     : t('dish.anyMeal');
+});
+
+/**
+ * The site a linked recipe comes from. With a link the page says whose the
+ * text and pictures may be (decided 2026-12-19): whether they were imported
+ * or typed in is not recorded, so it says so for every link.
+ */
+const sourceHost = computed(() => {
+  const url = dish.value?.recipeUrl;
+  return url && isHttpUrl(url) ? new URL(url).hostname.replace(/^www\./, '') : null;
 });
 
 function amountText(line: Dish['lines'][number]): string {
@@ -915,6 +926,10 @@ function closeDelete(): void {
           <span class="sb-visually-hidden">{{ t('dish.newTab') }}</span>
         </a>
       </p>
+      <p v-if="sourceHost" class="sb-dish__source" data-testid="source-notice">
+        <FontAwesomeIcon :icon="faCopyright" aria-hidden="true" />
+        {{ t('dish.sourceNotice', { host: sourceHost }) }}
+      </p>
 
       <section class="sb-dish__section" aria-labelledby="dish-ingredients">
         <h2 id="dish-ingredients">{{ t('dish.ingredients') }}</h2>
@@ -1317,6 +1332,12 @@ h2 {
   width: 100%;
   max-height: 28rem;
   object-fit: cover;
+}
+
+.sb-dish__source {
+  margin: -0.5rem 0 1.5rem;
+  color: var(--sb-color-text-muted);
+  font-size: 0.9rem;
 }
 
 .sb-dish__recipe a {

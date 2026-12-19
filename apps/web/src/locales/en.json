@@ -776,7 +776,9 @@
       "new": "new",
       "newHint": "New, goes under “Other”.",
       "newCount": "All ingredients are known already. | One new ingredient will be added. | {n} new ingredients will be added.",
-      "accept": "Take over | Take over (1) | Take over ({n})"
-    }
+      "accept": "Take over | Take over (1) | Take over ({n})",
+      "copyright": "The text and pictures belong to their authors. You may generally keep a recipe for your own private use. Publishing what you took over needs permission; naming the source is not enough."
+    },
+    "sourceNotice": "Source: {host}. The text and pictures may be protected by copyright: for your private use only, not for publishing."
   }
 }

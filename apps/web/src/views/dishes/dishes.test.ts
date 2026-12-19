@@ -304,6 +304,7 @@ describe('a dish’s page', () => {
     expect(lines[1]).toContain('gelöscht');
     const link = wrapper.get('.sb-dish__recipe a');
     expect(link.attributes('href')).toBe('https://example.org/lauchsuppe');
+    expect(wrapper.get('[data-testid="source-notice"]').text()).toContain('Quelle: example.org.');
     expect(link.attributes('rel')).toBe('noopener noreferrer');
     expect(wrapper.get('.sb-dish__instructions').text()).toContain('Kochen.');
     expect(await axeViolations(wrapper.element)).toEqual([]);

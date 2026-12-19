@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { faCopyright } from '@fortawesome/free-solid-svg-icons';
+import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
@@ -7,7 +9,8 @@ import type { ImportField, ImportReport } from '../../lib/recipe-import';
 /**
  * Says what an import brought (Slice 14): what was taken, what the page does
  * not say, what stayed as it was — and, for a page without structured data,
- * why there is so little and what to do about it.
+ * why there is so little and what to do about it. Whatever was taken comes with
+ * a word on whose it is (decided 2026-12-19): private use only.
  */
 const props = defineProps<{ report: ImportReport }>();
 const { t, locale } = useI18n();
@@ -47,6 +50,10 @@ const sentences = computed(() => {
 <template>
   <div class="sb-import-notice">
     <p v-for="sentence in sentences" :key="sentence">{{ sentence }}</p>
+    <p v-if="report.taken.length > 0" class="sb-import-notice__copyright">
+      <FontAwesomeIcon :icon="faCopyright" aria-hidden="true" />
+      <strong>{{ t('dish.import.copyright') }}</strong>
+    </p>
   </div>
 </template>
 
@@ -62,5 +69,12 @@ const sentences = computed(() => {
 
 p {
   margin: 0;
+}
+
+.sb-import-notice__copyright {
+  display: flex;
+  gap: 0.5em;
+  align-items: baseline;
+  margin-top: 0.25rem;
 }
 </style>

@@ -853,6 +853,12 @@ Veröffentlichung durch den Autor.
   nennt die Zahl der Gerichte); die Gerichteliste filtert nach Mahlzeit. Weitere Festlegungen: die
   letzte Mahlzeit bleibt; eine Mahlzeit, die beim Bearbeiten eines Gerichts gelöscht wurde, fällt beim
   Speichern still weg. Keine Uhrzeiten, Farben oder Icons.
+- **Urheberrechts-Hinweis bei Rezepten** (eingeschoben). **Umgesetzt (0.4.0-slice.2, 2026-12-19).**
+  Wunsch des Autors: nach dem Übernehmen und dauerhaft beim Gericht mit Rezept-Link (dort mit
+  Quelle). Grundlage, recherchiert, keine Rechtsberatung: Privatkopie nach § 53 UrhG, nicht
+  verbreiten oder öffentlich wiedergeben (Abs. 6); Fotos sind immer geschützt, Rezepttexte je nach
+  Formulierung; eine Quellenangabe ersetzt die Erlaubnis nicht. Das Backlog-Thema „Rezept teilen“
+  führt nur **in** die App hinein; ein Teilen nach außen müsste das neu bedenken.
 - **Slice 17 — Wochenplan:** Wochenansicht, Slots von Hand belegen, Freitext-Einträge, verschieben.
   Dabei festlegen, was beim Löschen einer Mahlzeit mit ihren Plan-Einträgen geschieht.
 - **Slice 18 — Vorschlag:** Vorschlagsregeln (2.7), Entwurf mit Neu-Würfeln/Sperren, Übernahme.

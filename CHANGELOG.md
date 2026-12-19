@@ -6,6 +6,12 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.4.0-slice.2 — 2026-12-19
+
+- **Whose recipe it is:** after taking over a recipe from the web, the form says that text and
+  pictures belong to their authors: fine for your own private use, not for publishing without
+  permission. A dish with a recipe link names the site it comes from and says the same.
+
 ## 0.4.0-slice.1 — 2026-12-19
 
 The family's meals.
