@@ -8,8 +8,8 @@ for a home lab.
 The name: seven bowls for the seven days of a week. Until `0.1.0-slice.2` the project was called
 Hestia; those images stay at `ghcr.io/magicoizo/hestia`.
 
-> **Status: early development.** Families sign in, look after their members, collect their dishes
-> and plan their weeks; the shopping list and the fridge are still empty areas. The roadmap is in
+> **Status: early development.** Families sign in, look after their members, collect their dishes,
+> plan their weeks and shop from a list; the fridge is still an empty area. The roadmap is in
 > [Notes/sevenbowls-plan.md](Notes/sevenbowls-plan.md) (in German), what changed in
 > [CHANGELOG.md](CHANGELOG.md).
 
@@ -20,6 +20,7 @@ Hestia; those images stay at `ghcr.io/magicoizo/hestia`.
 - Dishes with recipe link, PDF or photo, ingredients, picture, rating, child-friendliness, preferred
   months, weekdays and meals, and frequency
 - Weekly plans for the meals each family sets itself, with suggestions from the stored dishes
+- Shopping lists from the plan with the amounts added up, grouped by store section
 - Recipes taken over from a web page by their link
 - An ingredient catalogue per family, ordered by store section
 - A trash to bring deleted dishes and ingredients back
@@ -28,7 +29,7 @@ Hestia; those images stay at `ghcr.io/magicoizo/hestia`.
 
 Planned:
 
-- Shopping lists from the plan, grouped by store section, checked off live and offline
+- Shopping lists that update live on every device and work offline in the shop
 - Ad-hoc suggestions from the ingredients at hand
 - Sign-in through OpenID Connect, configurable per family
 

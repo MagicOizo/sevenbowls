@@ -187,7 +187,11 @@ test('shows the current week, its meals and what is planned', async () => {
   expect(wednesday.get('a').attributes('href')).toBe('/dishes/dAAAAAAAAAAB');
   expect(wednesday.text()).toContain('Reste');
   expect(dayOf(wrapper, 5).findAll('h4')).toHaveLength(2);
-  expect(wrapper.get('.sb-plan__header a').attributes('href')).toBe('/plan/meals');
+  expect(wrapper.findAll('.sb-plan__header a').map((a) => a.attributes('href'))).toEqual([
+    // The shopping begins today, what was eaten before is bought.
+    '/shopping/from-plan?from=2026-12-19&to=2026-12-20',
+    '/plan/meals',
+  ]);
   expect(await axeViolations(wrapper.element)).toEqual([]);
   wrapper.unmount();
 });

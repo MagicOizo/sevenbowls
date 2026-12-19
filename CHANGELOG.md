@@ -6,6 +6,24 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.5.0-slice.1 — 2026-12-19
+
+The shopping list.
+
+- **From the week plan to the shopping list:** choose the days and the dishes, set how many you cook
+  for, and untick what you still have at home. Amounts of the same ingredient are added up, also
+  500 g and 1 kg. What is on a list already is marked and not offered again.
+- **The list** is sorted by category in the order of your shop, and says which dishes an item is for.
+  Tick items off as you go; "Finish shopping" removes them and keeps what is still open.
+- **Add anything else** by typing: an ingredient, "500 g flour" or just "candles". Several lists side by
+  side are possible, say one for the drugstore.
+- Everyone ticks off and adds, children too. Members and family admins create, change and delete lists.
+
+Other devices see a change when they open the app again; live updates and shopping without a signal
+come with the next previews.
+
+**Upgrading:** migration 016 runs on start.
+
 ## 0.4.0 — 2026-12-19
 
 The week plan, released as the five previews below: a family plans its meals for the week and lets

@@ -56,6 +56,18 @@ export function planWeekPath(monday: string): string {
   return `${areaPath('plan')}?week=${monday}`;
 }
 
+/** The shopping opened at a list (Slice 19). */
+export function shoppingListPath(id: string): string {
+  return `${areaPath('shopping')}?list=${id}`;
+}
+
+/**
+ * From the week plan to a shopping list (Slice 19), a page below the shopping;
+ * `?from=…&to=…` names the days. The service worker's allowlist covers it with
+ * the area's prefix.
+ */
+export const SHOPPING_FROM_PLAN_PATH = `${areaPath('shopping')}/from-plan`;
+
 /** The first page after `/` — the week plan is the start (§2.9). */
 export const START_PATH = areaPath('plan');
 

@@ -48,7 +48,8 @@ const mealSlotId = z.string().refine((value) => isEntityId('mealSlot', value));
 const dishId = z.string().refine((value) => isEntityId('dish', value));
 const text = z.string().trim().min(1).max(PLAN_LIMITS.textMaxLength);
 
-const rangeSchema = z.object({ from: date, to: date }).refine(
+/** A span of days to read: `?from=…&to=…`, both included. */
+export const planRangeSchema = z.object({ from: date, to: date }).refine(
   ({ from, to }) => {
     const days = daysBetween(from, to) + 1;
     return days >= 1 && days <= PLAN_LIMITS.maxRangeDays;
@@ -102,7 +103,7 @@ export function addPlanRoutes(router: Router, deps: ApiDeps): void {
   }
 
   router.get('/plan', ...read, async (req, res) => {
-    const range = parseBody(rangeSchema, req.query);
+    const range = parseBody(planRangeSchema, req.query);
     const body: PlanEntryList = {
       entries: await inFamily(res, (client, _familyId, links) =>
         listPlanEntries(client, links, range),

@@ -11,6 +11,7 @@ import { createCeremonyStore } from '../passkeys/ceremonies.js';
 import { addFamilyPasskeyAuthRoutes, addFamilyPasskeyRoutes } from '../passkeys/family-routes.js';
 import { addPlanRoutes } from '../plan/routes.js';
 import { addRegistrationRoutes } from '../registration/routes.js';
+import { addShoppingRoutes } from '../shopping/routes.js';
 import { addTrashRoutes } from '../trash/routes.js';
 import type { ApiDeps } from './deps.js';
 import { addDeviceRoutes } from './device-routes.js';
@@ -42,6 +43,7 @@ export function createFamilyRouter(deps: ApiDeps): Router {
   addMealSlotRoutes(router, deps);
   addDishRoutes(router, deps);
   addPlanRoutes(router, deps);
+  addShoppingRoutes(router, deps);
   addFileRoutes(router, deps);
   addTrashRoutes(router, deps);
   addLegalRoutes(router, deps);

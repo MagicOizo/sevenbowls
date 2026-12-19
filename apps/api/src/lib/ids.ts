@@ -35,6 +35,10 @@ export const ENTITY_PREFIX = {
   file: 'b',
   /** An entry of the week plan ("Eintrag"). */
   planEntry: 'e',
+  /** A shopping list ("Liste"). */
+  shoppingList: 'l',
+  /** An item of a shopping list ("Position"). */
+  shoppingItem: 'p',
 } as const;
 
 export type EntityName = keyof typeof ENTITY_PREFIX;

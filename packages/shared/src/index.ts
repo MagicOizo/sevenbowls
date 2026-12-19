@@ -23,5 +23,6 @@ export * from './recipe-import.js';
 export * from './registration.js';
 export * from './sessions.js';
 export * from './settings.js';
+export * from './shopping.js';
 export * from './themes.js';
 export * from './trash.js';

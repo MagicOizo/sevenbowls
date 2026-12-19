@@ -160,8 +160,13 @@ Vorgang um), Datumsfelder als `DATE`, Zeitstempel als `timestamptz`.
   zugleich die Koch-Historie. Wird die Mahlzeit gelöscht, halten sie deren Namen fest (`meal_key`,
   `meal_name`); ein endgültig gelöschtes Gericht wird zu Freitext. Ob ein Eintrag von Hand oder
   aus einem Vorschlag stammt, wird nicht gespeichert (Slice 18: nichts würde es auswerten)
-- `shopping_lists`, `shopping_items` — Zutat oder Freitext, Menge, Einheit, Warengruppe, Herkunft
-  (Plan / Ad-hoc / frei), `checkedAt`, `checkedBy`, Änderungszähler für den Offline-Abgleich
+- `shopping_lists`, `shopping_items` (seit Slice 19) — Zutat (steht in deren Warengruppe) oder
+  Freitext mit eigener Warengruppe, Menge, Einheit, Namen der Gerichte von damals, `checked_at`;
+  endgültig gelöscht, ohne Papierkorb. Eine endgültig gelöschte Zutat bleibt als Text stehen.
+  `checked_by` und der Änderungszähler kommen mit Slice 20 und 21
+- `shopping_plan_entries` (seit Slice 19) — welcher Plan-Eintrag auf welcher Liste steht, damit er
+  nicht noch einmal vorgeschlagen wird; verschwindet mit der Liste, mit dem Eintrag und wenn der
+  Eintrag ein anderes Gericht bekommt
 - `files` (seit Slice 13) — Art (`image`/`pdf`), Bytes, bei Bildern Breite und Höhe; der Inhalt
   liegt im Datei-Speicher (2.6). `dishes.image_file_id` und `recipe_file_id` zeigen über den
   zusammengesetzten Schlüssel darauf (`ON DELETE SET NULL (spalte)`)
@@ -393,6 +398,12 @@ das Fehlende auf die Einkaufsliste setzen.
 
 - Erzeugt aus einem Plan-Zeitraum oder einem Ad-hoc-Vorschlag; gleiche Zutaten werden summiert,
   soweit die Einheiten es zulassen. Freie Einträge jederzeit. Mehrere offene Listen sind möglich.
+- **Summen** (Slice 19, `packages/shared/src/shopping.ts`): eine Menge ohne Einheit zählt als Stück;
+  das Ergebnis steht in der größten Einheit, die es mit mindestens 1 und drei Stellen genau sagt
+  (1500 g → 1,5 kg, 4 TL bleiben TL). „Nach Geschmack“ hat nur eine Zeile, wenn die Zutat sonst
+  keine hat. Gespeichert wird genau, gerundet nur gezeigt: Stück, Bund, Dose … auf ganze auf, g und
+  ml auf ganze, Löffel auf eine Stelle. Neues wächst in den offenen Eintrag; Abgehaktes bleibt, wie
+  es ist.
 - Gruppiert nach Warengruppe, in der Reihenfolge der Familie; abgehakte Einträge rutschen ans Ende.
 - **Live:** Jede Änderung geht als Ereignis per SSE an alle offenen Geräte der Familie.
 - **Offline:** Die offene Liste liegt im Service Worker bzw. in IndexedDB. Abhaken und freie Einträge
@@ -784,6 +795,10 @@ Veröffentlichung durch den Autor.
   Katalog nicht leer startet. Offen: Umfang der Liste; Namen in der Sprache der Familie
   (`families.locale`) oder Vorgabe-Schlüssel wie bei den Warengruppen; ob bestehende Familien den
   Grundstock nachträglich (z. B. per Knopf „Vorgaben ergänzen“, ohne Dubletten) übernehmen können.
+- **Backlog — Platzhalterbild für Gerichte ohne Bild** (2026-12-19): gezeichnet wie das Bild der
+  „Linsensuppe mit Möhren“ im Styleguide, mit einer kleinen Varianz von bis zu fünf Bildern; in der
+  Gerichteliste **und im Wochenplan**. Vorschlag: die Variante folgt fest aus der ID des Gerichts,
+  damit sie überall gleich bleibt, und die Farben passen zu Theme und Dunkelmodus.
 - **Slice 12 — Gerichte:** Liste als Karten mit Suche und Filtern, Anzeige-/Bearbeiten-Maske,
   Zutatenliste, Bewertung, Kindertauglichkeit, Frequenz, Monate/Wochentage/Mahlzeiten.
   **Umgesetzt (0.3.0-slice.3, 2026-12-18).** Entscheidungen des Autors: die **Mahlzeiten-Vorliebe
@@ -897,6 +912,17 @@ durch den Autor.
 
 - **Slice 19 — Liste erzeugen:** aus Plan-Zeitraum, Summen nach Einheiten, freie Einträge,
   Gruppierung nach Warengruppe.
+  **Umgesetzt (0.5.0-slice.1, 2026-12-19).** Entscheidungen des Autors: **Portionen** werden beim
+  Erzeugen je Gericht angepasst, der Plan speichert keine; vor dem Erzeugen sind **Gerichte und
+  Zutaten** wählbar; beim erneuten Erzeugen ist **nur Neues** vorausgewählt; „Einkauf abschließen“
+  **entfernt Abgehaktes**, Offenes bleibt, keine Historie. Weitere Festlegungen: das Erzeugen ist eine
+  eigene Seite in zwei Schritten (`/shopping/from-plan?from=…&to=…`), der Wochenplan führt mit seiner
+  Woche dorthin; auf die Liste kommt genau, was der zweite Schritt zeigt (`POST /shopping/batch`).
+  Ein Gericht ohne Portionsangabe wird vervielfacht statt umgerechnet. Wird eine Liste gelöscht,
+  gelten ihre Plan-Einträge wieder als neu. `/shopping` zeigt eine Liste (`?list=`, sonst die zuletzt
+  auf dem Gerät benutzte). Die Schnelleingabe liest „500 g Mehl“ mit dem Zeilenleser des
+  Rezept-Imports; mit einer Bemerkung („Milch, laktosefrei“) bleibt der Text, wie er ist. Kinder
+  haken ab und fügen hinzu, entfernen aber nichts.
 - **Slice 20 — Live-Abgleich:** SSE-Kanal je Familie, Abhaken in Echtzeit.
 - **Slice 21 — Offline:** Service Worker, IndexedDB-Warteschlange, Abgleich und Konfliktregel.
 

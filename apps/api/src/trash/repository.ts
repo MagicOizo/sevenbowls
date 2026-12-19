@@ -172,13 +172,28 @@ export async function purgeDishes(
 
 const FOREIGN_KEY_VIOLATION = '23503';
 
-/** Removes those of these ingredients that are deleted and in no dish, deleted dishes included. */
+/**
+ * Removes those of these ingredients that are deleted and in no dish, deleted
+ * dishes included. Where a shopping list names one, its name stays as text.
+ */
 async function purgeUnusedIngredients(client: PoolClient, ids: readonly string[]): Promise<number> {
   try {
-    const result = await client.query(
-      `DELETE FROM ingredients i WHERE i.id = ANY ($1) AND i.status = 'deleted'
-          AND NOT EXISTS (SELECT 1 FROM dish_ingredients di WHERE di.ingredient_id = i.id)`,
+    // Locked first: an item being added right now is seen below or finds no ingredient.
+    const locked = await client.query<{ id: string }>(
+      `SELECT i.id FROM ingredients i WHERE i.id = ANY ($1) AND i.status = 'deleted'
+          AND NOT EXISTS (SELECT 1 FROM dish_ingredients di WHERE di.ingredient_id = i.id)
+        ORDER BY i.id FOR UPDATE`,
       [ids],
+    );
+    const found = locked.rows.map((row) => row.id);
+    await client.query(
+      `UPDATE shopping_items s SET ingredient_id = NULL, text = i.name, category_id = i.category_id
+         FROM ingredients i WHERE i.id = ANY ($1) AND s.ingredient_id = i.id`,
+      [found],
+    );
+    const result = await client.query(
+      `DELETE FROM ingredients WHERE id = ANY ($1) AND status = 'deleted'`,
+      [found],
     );
     return result.rowCount ?? 0;
   } catch (error) {

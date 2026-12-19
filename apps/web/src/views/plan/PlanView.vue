@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {
+  faBasketShopping,
   faCalendarDays,
   faCheck,
   faChevronLeft,
@@ -57,7 +58,13 @@ import {
   takenDishes,
 } from '../../lib/plan-draft';
 import { permissions } from '../../lib/session';
-import { areaPath, dishPath, MEAL_SLOTS_PATH, planWeekPath } from '../../router/paths';
+import {
+  areaPath,
+  dishPath,
+  MEAL_SLOTS_PATH,
+  planWeekPath,
+  SHOPPING_FROM_PLAN_PATH,
+} from '../../router/paths';
 import PlanDraftPlace from './PlanDraftPlace.vue';
 import PlanEntryDialog, { type PlanDialogTarget } from './PlanEntryDialog.vue';
 import WeekPickerDialog from './WeekPickerDialog.vue';
@@ -92,6 +99,7 @@ const failure = ref<string | null>(null);
 const dialog = ref<PlanDialogTarget | null>(null);
 
 const mayWrite = computed(() => permissions.value?.has(PERMISSIONS.PLAN_WRITE) ?? false);
+const mayShop = computed(() => permissions.value?.has(PERMISSIONS.SHOPPING_WRITE) ?? false);
 const notAllowed = computed(() => (mayWrite.value ? undefined : t('plan.readOnly')));
 
 let loads = 0;
@@ -140,6 +148,12 @@ const days = computed(() =>
 );
 
 const mealLabel = (meal: Pick<MealSlot, 'key' | 'name'>): string => mealSlotLabel(t, meal);
+
+/** The shopping for the week on screen; in the current one, for what is still to come. */
+const shoppingPath = computed(() => {
+  const first = monday.value === currentMonday.value ? today.value : monday.value;
+  return `${SHOPPING_FROM_PLAN_PATH}?from=${first}&to=${addDays(monday.value, 6)}`;
+});
 
 // --- jumping to a week ------------------------------------------------------
 
@@ -461,6 +475,9 @@ async function onDrop(event: DragEvent, day: PlanDay, place: PlanPlace): Promise
           @click="suggest"
         >
           {{ t('plan.draft.suggest') }}
+        </SbButton>
+        <SbButton v-if="mayShop" variant="secondary" :icon="faBasketShopping" :to="shoppingPath">
+          {{ t('plan.toShopping') }}
         </SbButton>
         <SbButton variant="secondary" :icon="faSliders" :to="MEAL_SLOTS_PATH">
           {{ t('plan.openMealSlots') }}

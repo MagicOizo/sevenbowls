@@ -187,13 +187,17 @@ export async function reorderCategories(client: PoolClient, ids: readonly string
 
 /**
  * Deletes a category for good; its ingredients — deleted ones too, which
- * dishes still show — go to `other`. Returns how many moved. `other` itself
- * is refused.
+ * dishes still show — and the free entries of the shopping lists go to
+ * `other`. Returns how many ingredients moved. `other` itself is refused.
  */
 export async function deleteCategory(client: PoolClient, category: Category): Promise<number> {
   if (category.key === OTHER_CATEGORY) throw categoryProtected();
   const other = await otherCategoryId(client);
   await client.query('UPDATE ingredients SET category_id = $2 WHERE category_id = $1', [
+    category.id,
+    other,
+  ]);
+  await client.query('UPDATE shopping_items SET category_id = $2 WHERE category_id = $1', [
     category.id,
     other,
   ]);

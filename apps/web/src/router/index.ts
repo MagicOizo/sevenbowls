@@ -33,6 +33,8 @@ import ProfileView from '../views/ProfileView.vue';
 import MealSlotsView from '../views/plan/MealSlotsView.vue';
 import PlanView from '../views/plan/PlanView.vue';
 import RegisterView from '../views/RegisterView.vue';
+import ShoppingFromPlanView from '../views/shopping/ShoppingFromPlanView.vue';
+import ShoppingView from '../views/shopping/ShoppingView.vue';
 import WelcomeView from '../views/WelcomeView.vue';
 import {
   areaPath,
@@ -42,6 +44,7 @@ import {
   MEAL_SLOTS_PATH,
   PROFILE_PATH,
   REGISTER_PATH,
+  SHOPPING_FROM_PLAN_PATH,
   START_PATH,
   TRASH_PATH,
   WELCOME_PATH,
@@ -51,7 +54,7 @@ import {
 } from './paths';
 
 /** The pages with a title of their own that are neither an area nor a family's sign-in page. */
-type NamedPage = 'profile' | 'welcome' | 'register' | 'trash' | 'mealSlots';
+type NamedPage = 'profile' | 'welcome' | 'register' | 'trash' | 'mealSlots' | 'shoppingFromPlan';
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -129,7 +132,11 @@ const dishRoute: RouteRecordRaw = {
 };
 
 /** The areas with a page of their own; the others show AreaView until their package arrives. */
-const AREA_VIEWS: Partial<Record<Area, Component>> = { plan: PlanView, family: FamilyView };
+const AREA_VIEWS: Partial<Record<Area, Component>> = {
+  plan: PlanView,
+  shopping: ShoppingView,
+  family: FamilyView,
+};
 
 const areaRoutes: RouteRecordRaw[] = AREAS.map((area): RouteRecordRaw => {
   if (area === 'dishes') return dishesRoute;
@@ -191,6 +198,12 @@ export const routes: RouteRecordRaw[] = [
         name: 'mealSlots',
         component: MealSlotsView,
         meta: { area: 'plan', page: 'mealSlots', requiresSession: true },
+      },
+      {
+        path: SHOPPING_FROM_PLAN_PATH.slice(1),
+        name: 'shoppingFromPlan',
+        component: ShoppingFromPlanView,
+        meta: { area: 'shopping', page: 'shoppingFromPlan', requiresSession: true },
       },
       {
         path: TRASH_PATH.slice(1),
@@ -314,6 +327,7 @@ export function pageTitle(
       register: t('register.page'),
       trash: t('trash.title'),
       mealSlots: t('mealSlots.title'),
+      shoppingFromPlan: t('shopping.plan.title'),
     }[meta.page];
     return t('app.pageTitle', { page });
   }

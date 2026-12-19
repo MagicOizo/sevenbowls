@@ -175,6 +175,10 @@ export async function updatePlanEntry(
       change.dishId ?? null,
       change.text ?? null,
     ]);
+    // What a shopping list has of it is the other dish's; the new one counts as not bought yet.
+    if ((change.dishId ?? null) !== current.dish_id) {
+      await client.query('DELETE FROM shopping_plan_entries WHERE plan_entry_id = $1', [id]);
+    }
   }
 }
 
