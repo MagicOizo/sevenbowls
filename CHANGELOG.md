@@ -6,6 +6,43 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.3.0 — 2026-12-19
+
+Dishes, released as the six previews below: a family collects what it likes to eat, with
+ingredients, recipes and pictures. Planning a week with them comes with 0.4.0.
+
+- **Dishes** as cards with search, filters (tags, time, rating, children, frequency, "fits this
+  month") and sorting. Each has a page of its own with rating, child-friendliness, frequency,
+  preparation time, servings, preferred months and weekdays, tags, description, method and a list
+  of ingredients with optional amounts, units and notes.
+- **Ingredients and categories:** each family keeps its own catalogue. Thirteen categories to start
+  with order it, and later the shopping list, the way you walk through your shop; rename, recolour,
+  move and add to them.
+- **Pictures and recipe files:** a photo of the dish, straight from the phone's camera if you like,
+  stored without its metadata; a recipe as a link, a PDF or a photo of the cookbook page.
+- **Recipes from the web:** paste a link, and Sevenbowls takes over what the page offers, from the
+  picture to the ingredients. You check the ingredients first, and nothing you entered is replaced.
+- **The trash:** family admins bring deleted dishes and ingredients back, or delete them for good.
+- **Family language:** German or English for the family's sign-in page, its mails and every member
+  who has not chosen a language.
+- Members and family admins change dishes and the catalogue; children look only. Server admins see
+  none of it.
+- **Fixed since the last preview:** the German line above a filtered list now reads "1 von 2
+  Gerichten".
+
+**Upgrading from 0.2.0:**
+
+- Take the new `docker-compose.yml`: uploaded files live in the new volume `files_data`, and the
+  app does not start without a place to write them. To keep them on a disk of your choice, set
+  `FILES_DATA` in `.env` first (the folder must be writable for UID 1001).
+- Add `backup-files.sh` to your backup, after the database dump (README, "Backup & restore").
+- Migrations 010–013 run on start. Existing families get German as their language and the default
+  categories.
+- The server now opens recipe pages its members link to, public addresses only (README, "Recipe
+  import"). A host with an egress firewall has to let the app reach ports 80 and 443 for that.
+- The privacy policy template has new paragraphs on pictures and files, the recipe import and the
+  trash; a policy you already published does not change by itself, so add what applies.
+
 ## 0.3.0-slice.6 — 2026-12-19
 
 The trash.

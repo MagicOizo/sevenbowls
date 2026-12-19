@@ -832,6 +832,12 @@ Veröffentlichung durch den Autor.
   Aktion auf Familieninhalten eine Audit-Zeile (`TRASH_PURGED`, nur Anzahlen). Warengruppen werden
   weiter hart gelöscht. Die Aufbewahrungsfrist kommt mit der Betriebsreife.
 
+**Release 0.3.0** — die sechs Vorschauen als volles Release; Release-Commit 2026-12-19 nach Prüfung
+im Produktions-Image: Upgrade einer Instanz von 0.2.0 mit zwei Familien und frische Datenbank. Die
+Prüfung fand einen falschen Plural über der gefilterten Gerichteliste („1 von 2 Gericht“), behoben
+vor dem Release. Die beiden Backlog-Punkte (Vorgabe-Zutaten, Rezept teilen) sind nicht enthalten.
+Veröffentlichung durch den Autor.
+
 ## Paket Wochenplan (→ 0.4.0)
 
 - **Slice 16 — Mahlzeiten der Familie:** Slots und Wochentage einstellen; dazu die

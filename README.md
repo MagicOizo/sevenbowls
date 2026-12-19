@@ -8,22 +8,29 @@ for a home lab.
 The name: seven bowls for the seven days of a week. Until `0.1.0-slice.2` the project was called
 Hestia; those images stay at `ghcr.io/magicoizo/hestia`.
 
-> **Status: early development.** This is the project skeleton (`0.1.0-slice.N` previews). It starts,
-> shows its empty areas in German and English and installs as an app, but has no features yet. Do not run it for real use. The roadmap is in
-> [Notes/sevenbowls-plan.md](Notes/sevenbowls-plan.md) (in German).
+> **Status: early development.** Families sign in, look after their members and collect their dishes;
+> the weekly plan, the shopping list and the fridge are still empty areas. The roadmap is in
+> [Notes/sevenbowls-plan.md](Notes/sevenbowls-plan.md) (in German), what changed in
+> [CHANGELOG.md](CHANGELOG.md).
 
-## Planned features
+## Features
 
 - Families as separate tenants on one instance, with family admins, members and a child role
-- Sign-in without passwords (passkeys or a one-time code by mail) or through OpenID Connect,
-  configurable per family
-- Dishes with recipe link or PDF, ingredients, photo, rating, child-friendliness, preferred
-  season/weekday/meal and frequency
-- Weekly plans with suggestions from the stored dishes
-- Ad-hoc suggestions from the ingredients at hand
-- Shopping lists from the plan, grouped by store section, checked off live and offline
+- Sign-in without passwords: passkeys or a one-time code by mail
+- Dishes with recipe link, PDF or photo, ingredients, picture, rating, child-friendliness, preferred
+  months and weekdays, and frequency
+- Recipes taken over from a web page by their link
+- An ingredient catalogue per family, ordered by store section
+- A trash to bring deleted dishes and ingredients back
 - A server-admin area under `/admin/` that can be restricted to one network at the reverse proxy
 - German and English user interface
+
+Planned:
+
+- Weekly plans with suggestions from the stored dishes
+- Shopping lists from the plan, grouped by store section, checked off live and offline
+- Ad-hoc suggestions from the ingredients at hand
+- Sign-in through OpenID Connect, configurable per family
 
 ## Running it
 
