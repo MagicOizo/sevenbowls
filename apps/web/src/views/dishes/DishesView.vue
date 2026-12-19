@@ -384,7 +384,7 @@ async function create(url: string): Promise<void> {
 
       <p class="sb-dishes-list__count" role="status">
         <template v-if="dishes.length > 0">
-          {{ t('dishes.count', { shown: shown.length, total: dishes.length }, shown.length) }}
+          {{ t('dishes.count', { shown: shown.length, total: dishes.length }, dishes.length) }}
         </template>
       </p>
 

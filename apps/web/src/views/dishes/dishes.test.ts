@@ -210,7 +210,7 @@ describe('the dishes list', () => {
     stubDishes();
     const { wrapper } = await mountAt('/dishes?rating=5&sort=rating');
     expect(wrapper.findAll('.sb-dish-card h2').map((h) => h.text())).toEqual(['Apfelkuchen']);
-    expect(wrapper.text()).toContain('1 von 2 Gericht');
+    expect(wrapper.text()).toContain('1 von 2 Gerichten');
     wrapper.unmount();
   });
 
