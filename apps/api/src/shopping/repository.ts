@@ -138,13 +138,16 @@ interface ItemRow {
   unit: string | null;
   dishes: string[];
   checked: boolean;
+  checked_by: string | null;
 }
 
 const SELECT_ITEMS = `
   SELECT s.id, s.ingredient_id, COALESCE(i.name, s.text) AS name,
          COALESCE(i.category_id, s.category_id) AS category_id,
-         s.amount, s.unit, s.dishes, s.checked_at IS NOT NULL AS checked
-    FROM shopping_items s LEFT JOIN ingredients i ON i.id = s.ingredient_id`;
+         s.amount, s.unit, s.dishes, s.checked_at IS NOT NULL AS checked,
+         u.display_name AS checked_by
+    FROM shopping_items s LEFT JOIN ingredients i ON i.id = s.ingredient_id
+         LEFT JOIN users u ON u.id = s.checked_by`;
 
 const toItem = (row: ItemRow): ShoppingItem => ({
   id: row.id,
@@ -155,6 +158,7 @@ const toItem = (row: ItemRow): ShoppingItem => ({
   unit: toUnit(row.unit),
   dishes: row.dishes,
   checked: row.checked,
+  checkedBy: row.checked_by,
 });
 
 /** Everything on a list, in the order it came on; the web app sorts by category and name. */
@@ -329,17 +333,22 @@ export async function updateShoppingItem(
   );
 }
 
-/** Ticks an item off or opens it again; doing it twice changes nothing. */
+/**
+ * Ticks an item off for this member, or opens it again (null). Doing it twice
+ * changes nothing: the one who was first stays named.
+ */
 export async function checkShoppingItem(
   client: PoolClient,
   id: string,
-  checked: boolean,
+  checkedBy: string | null,
 ): Promise<void> {
   const result = await client.query(
     `UPDATE shopping_items
-        SET checked_at = CASE WHEN $2 THEN COALESCE(checked_at, now()) END
+        SET checked_at = CASE WHEN $2::text IS NOT NULL THEN COALESCE(checked_at, now()) END,
+            checked_by = CASE WHEN $2::text IS NULL THEN NULL
+                              WHEN checked_at IS NULL THEN $2 ELSE checked_by END
       WHERE id = $1`,
-    [id, checked],
+    [id, checkedBy],
   );
   if (result.rowCount === 0) throw notFound();
 }

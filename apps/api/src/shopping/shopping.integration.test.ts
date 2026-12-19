@@ -320,6 +320,28 @@ describe('shopping lists', () => {
     assert.deepEqual(brief((await detail(member, list.id)).items), [['Butter', null, null, []]]);
   });
 
+  test('who ticked first is named until it is open again, or they leave', async (t) => {
+    if (!pool || !owner) return t.skip('no test database');
+    const guest = { id: 'uAAAAAAAAAAD', familyId: FAMILY_A.id, role: ROLES.MEMBER } as const;
+    await insertUsers(owner, [guest]);
+    const member = await as(USERS.member.id);
+    const list = await newList(member);
+    const { item } = await add(member, list.id, { text: 'Brot' });
+    assert.equal(item.checkedBy, null);
+    const tick = async (client: Client, checked: boolean) =>
+      (await made<ShoppingItem>(client.put(`/shopping/items/${item.id}/checked`, { checked }), 200))
+        .checkedBy;
+    // The test users are called by their ID.
+    assert.equal(await tick(await as(guest.id), true), guest.id);
+    assert.equal(await tick(member, true), guest.id);
+    assert.equal(await tick(member, false), null);
+    assert.equal(await tick(await as(guest.id), true), guest.id);
+
+    await owner.query('DELETE FROM users WHERE id = $1', [guest.id]);
+    const [left] = (await detail(member, list.id)).items;
+    assert.deepEqual([left?.checked, left?.checkedBy], [true, null]);
+  });
+
   test('items and lists change; an ingredient keeps its name and category', async (t) => {
     if (!pool) return t.skip('no test database');
     const member = await as(USERS.member.id);

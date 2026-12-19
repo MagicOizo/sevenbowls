@@ -11,6 +11,7 @@ import type {
 } from '@simplewebauthn/browser';
 import { ref } from 'vue';
 
+import { oneAtATime } from '../lib/one-at-a-time';
 import { createPasskey, usePasskey } from '../lib/passkeys';
 
 /**
@@ -80,9 +81,12 @@ function startSession(body: SessionAnswer): void {
 
 /**
  * Trades the refresh cookie for an access token. False when there is no
- * session (no cookie, expired, revoked): the page then says so.
+ * session (no cookie, expired, revoked): the page then says so. Calls that
+ * overlap share one refresh.
  */
-export async function refreshSession(): Promise<boolean> {
+export const refreshSession = oneAtATime('sevenbowls-admin-session', renewSession);
+
+async function renewSession(): Promise<boolean> {
   try {
     const response = await fetch(`${BASE}/auth/refresh`, {
       method: 'POST',
@@ -117,8 +121,13 @@ export async function adminApi<T>(
       credentials: 'same-origin',
     });
 
+  const used = accessToken;
   let response = await send();
-  if (response.status === 401 && (await refreshSession())) response = await send();
+  if (response.status === 401) {
+    // Another call may have renewed the session while this one was on its way.
+    const renewed = accessToken !== null && accessToken !== used;
+    if (renewed || (await refreshSession())) response = await send();
+  }
   if (!response.ok) throw await errorFrom(response);
   // A 204 has no body; the caller asked for `T = void` then.
   if (response.status === 204) return undefined as T;

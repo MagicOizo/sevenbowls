@@ -5,6 +5,7 @@ import { addDishRoutes } from '../dishes/routes.js';
 import { addPublicFamilyRoutes } from '../families/routes.js';
 import { addFileRoutes } from '../files/routes.js';
 import { addLegalRoutes } from '../legal/routes.js';
+import { addLiveRoutes } from '../live/routes.js';
 import { addMealSlotRoutes } from '../meal-slots/routes.js';
 import { addMemberRoutes } from '../members/routes.js';
 import { createCeremonyStore } from '../passkeys/ceremonies.js';
@@ -44,6 +45,7 @@ export function createFamilyRouter(deps: ApiDeps): Router {
   addDishRoutes(router, deps);
   addPlanRoutes(router, deps);
   addShoppingRoutes(router, deps);
+  addLiveRoutes(router, deps);
   addFileRoutes(router, deps);
   addTrashRoutes(router, deps);
   addLegalRoutes(router, deps);

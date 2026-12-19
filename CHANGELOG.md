@@ -6,6 +6,23 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.5.0-slice.2 — 2026-12-19
+
+The shopping list is live.
+
+- **Shopping together:** what one person ticks off, adds or changes shows on every other device that
+  has the list open, within a moment and without reloading. Ticked items say who ticked them.
+- The list stays on screen when it cannot be read anew, and a tick that could not be saved is taken
+  back. If somebody deletes the list you are looking at, the app says so and shows another.
+- **Fixed:** after a quarter of an hour without use, opening a page that loads several things at once
+  could sign a member out on all their devices. Being without a network for a moment no longer leads
+  to the sign-in page either.
+
+Shopping without a signal comes with the next preview.
+
+**Upgrading:** migration 017 runs on start. A reverse proxy must pass `/api/v1/events` on without
+buffering and with a read timeout above 25 seconds; Traefik, Caddy and nginx do so by default.
+
 ## 0.5.0-slice.1 — 2026-12-19
 
 The shopping list.

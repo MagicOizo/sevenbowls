@@ -155,6 +155,8 @@ export interface ShoppingItem extends Quantity {
   /** The names of the dishes it is for, as they were called then; empty when added by hand. */
   dishes: string[];
   checked: boolean;
+  /** The name of who ticked it off; null while open, and for a member removed since. */
+  checkedBy: string | null;
 }
 
 /** The answer of `GET /api/v1/shopping/lists/:id`; the web app sorts the items. */

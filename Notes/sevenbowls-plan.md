@@ -163,7 +163,7 @@ Vorgang um), Datumsfelder als `DATE`, Zeitstempel als `timestamptz`.
 - `shopping_lists`, `shopping_items` (seit Slice 19) — Zutat (steht in deren Warengruppe) oder
   Freitext mit eigener Warengruppe, Menge, Einheit, Namen der Gerichte von damals, `checked_at`;
   endgültig gelöscht, ohne Papierkorb. Eine endgültig gelöschte Zutat bleibt als Text stehen.
-  `checked_by` und der Änderungszähler kommen mit Slice 20 und 21
+  `checked_by` (seit Slice 20) nennt, wer abgehakt hat; leer, sobald das Mitglied entfernt ist
 - `shopping_plan_entries` (seit Slice 19) — welcher Plan-Eintrag auf welcher Liste steht, damit er
   nicht noch einmal vorgeschlagen wird; verschwindet mit der Liste, mit dem Eintrag und wenn der
   Eintrag ein anderes Gericht bekommt
@@ -405,7 +405,12 @@ das Fehlende auf die Einkaufsliste setzen.
   ml auf ganze, Löffel auf eine Stelle. Neues wächst in den offenen Eintrag; Abgehaktes bleibt, wie
   es ist.
 - Gruppiert nach Warengruppe, in der Reihenfolge der Familie; abgehakte Einträge rutschen ans Ende.
-- **Live:** Jede Änderung geht als Ereignis per SSE an alle offenen Geräte der Familie.
+- **Live** (Slice 20): `GET /api/v1/events` ist ein SSE-Strom je Gerät. Ein Ereignis sagt nur, *dass*
+  sich etwas geändert hat (`shopping`, `catalog`); das Gerät liest über die gewöhnlichen Routen nach.
+  Reihenfolge und verlorene Ereignisse sind damit unkritisch. Verteilt wird im Prozess
+  (`apps/api/src/live/hub.ts`), immer erst nach dem Commit; mehrere Prozesse bräuchten LISTEN/NOTIFY.
+  Alle 25 s kommt ein Lebenszeichen, dabei wird die Sitzung neu geprüft. Offen ist der Strom nur,
+  solange die Einkaufsliste sichtbar ist.
 - **Offline:** Die offene Liste liegt im Service Worker bzw. in IndexedDB. Abhaken und freie Einträge
   landen offline in einer Warteschlange und werden beim nächsten Netz abgeglichen. Konflikte pro
   Eintrag: „abgehakt" gewinnt gegen „offen", sonst der letzte Schreiber.
@@ -924,6 +929,15 @@ durch den Autor.
   Rezept-Imports; mit einer Bemerkung („Milch, laktosefrei“) bleibt der Text, wie er ist. Kinder
   haken ab und fügen hinzu, entfernen aber nichts.
 - **Slice 20 — Live-Abgleich:** SSE-Kanal je Familie, Abhaken in Echtzeit.
+  **Umgesetzt (0.5.0-slice.2, 2026-12-19).** Entscheidungen des Autors: Abgehaktes zeigt, **wer** es
+  abgehakt hat; live ist **nur die Einkaufsliste**, der Kanal ist aber allgemein gebaut. Weitere
+  Festlegungen: kein Änderungszähler, weil nachgeladen wird (ob Slice 21 einen braucht, klärt sich
+  dort); gelesen wird der Strom mit `fetch`, weil `EventSource` kein Access-Token im Header schickt;
+  höchstens 10 Ströme je Sitzung; fremde Änderungen kommen still, nur eine gelöschte Liste wird
+  gemeldet; unter einem offenen Dialog ändert sich nichts. Scheitert das Nachladen, bleibt die Liste
+  stehen. Eine Anzeige „keine Verbindung“ gehört zu Slice 21. Dabei behoben: mehrere gleichzeitige
+  `401` erneuerten die Sitzung mehrfach, was der Server als gestohlenes Token wertet und alle
+  Sitzungen des Mitglieds beendet; und ein Funkloch beim Erneuern führte zur Anmeldung.
 - **Slice 21 — Offline:** Service Worker, IndexedDB-Warteschlange, Abgleich und Konfliktregel.
 
 ## Paket Kühlschrank (→ 0.6.0)

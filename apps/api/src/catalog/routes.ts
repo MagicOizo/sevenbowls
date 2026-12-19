@@ -19,6 +19,7 @@ import type { PoolClient } from '../db/pool.js';
 import { withFamily } from '../db/transaction.js';
 import { notFound } from '../lib/api-error.js';
 import { type EntityName, isEntityId } from '../lib/ids.js';
+import { liveOf } from '../live/hub.js';
 import { parseBody } from '../passkeys/shared.js';
 import {
   deleteCategory,
@@ -95,11 +96,27 @@ export function addCatalogRoutes(router: Router, deps: ApiDeps): void {
   const write = [requireAuth, createRequirePermission(pool, PERMISSIONS.DISHES_WRITE)];
   const remove = [requireAuth, createRequirePermission(pool, PERMISSIONS.DISHES_DELETE)];
 
+  const live = liveOf(deps);
+
   /** Runs `work` in the caller's family; a family session always has one. */
   function inFamily<T>(res: Response, work: (client: PoolClient, familyId: string) => Promise<T>) {
     const family = getAuthUser(res).family;
     if (family === null) throw new Error('A family session without a family');
     return withFamily(pool, family.id, (client) => work(client, family.id));
+  }
+
+  /** The same for what changes something: the family's devices hear of it after the commit. */
+  async function changing<T>(
+    res: Response,
+    work: (client: PoolClient, familyId: string) => Promise<T>,
+  ): Promise<T> {
+    let family = '';
+    const result = await inFamily(res, (client, familyId) => {
+      family = familyId;
+      return work(client, familyId);
+    });
+    live.publish(family, 'catalog');
+    return result;
   }
 
   async function sendCategories(res: Response): Promise<void> {
@@ -114,7 +131,7 @@ export function addCatalogRoutes(router: Router, deps: ApiDeps): void {
 
   router.post('/categories', ...write, async (req, res) => {
     const body = parseBody(newCategorySchema, req.body);
-    const created = await inFamily(res, async (client, familyId) =>
+    const created = await changing(res, async (client, familyId) =>
       getCategory(client, await insertCategory(client, familyId, body)),
     );
     res.set('Cache-Control', 'no-store');
@@ -124,14 +141,14 @@ export function addCatalogRoutes(router: Router, deps: ApiDeps): void {
   // Before `/categories/:id`, which would otherwise take "order" for an ID.
   router.put('/categories/order', ...write, async (req, res) => {
     const { ids } = parseBody(orderSchema, req.body);
-    await inFamily(res, (client) => reorderCategories(client, ids));
+    await changing(res, (client) => reorderCategories(client, ids));
     await sendCategories(res);
   });
 
   router.patch('/categories/:id', ...write, async (req, res) => {
     const categoryId = idOf(req, 'category');
     const body = parseBody(categoryChangeSchema, req.body);
-    const changed = await inFamily(res, async (client) => {
+    const changed = await changing(res, async (client) => {
       const current = await getCategory(client, categoryId, { lock: true });
       await updateCategory(client, current, {
         ...(body.name !== undefined ? { name: body.name } : {}),
@@ -146,7 +163,7 @@ export function addCatalogRoutes(router: Router, deps: ApiDeps): void {
 
   router.delete('/categories/:id', ...remove, async (req, res) => {
     const categoryId = idOf(req, 'category');
-    const moved = await inFamily(res, async (client) =>
+    const moved = await changing(res, async (client) =>
       deleteCategory(client, await getCategory(client, categoryId, { lock: true })),
     );
     const body: CategoryDeleted = { moved };
@@ -164,7 +181,7 @@ export function addCatalogRoutes(router: Router, deps: ApiDeps): void {
 
   router.post('/ingredients', ...write, async (req, res) => {
     const body = parseBody(newIngredientSchema, req.body);
-    const created = await inFamily(res, async (client, familyId) =>
+    const created = await changing(res, async (client, familyId) =>
       getIngredient(client, await insertIngredient(client, familyId, body)),
     );
     res.set('Cache-Control', 'no-store');
@@ -174,7 +191,7 @@ export function addCatalogRoutes(router: Router, deps: ApiDeps): void {
   router.patch('/ingredients/:id', ...write, async (req, res) => {
     const ingredientId = idOf(req, 'ingredient');
     const body = parseBody(ingredientChangeSchema, req.body);
-    const changed = await inFamily(res, async (client) => {
+    const changed = await changing(res, async (client) => {
       await getIngredient(client, ingredientId, { lock: true });
       await updateIngredient(client, ingredientId, {
         ...(body.name !== undefined ? { name: body.name } : {}),
@@ -189,7 +206,7 @@ export function addCatalogRoutes(router: Router, deps: ApiDeps): void {
 
   router.delete('/ingredients/:id', ...remove, async (req, res) => {
     const ingredientId = idOf(req, 'ingredient');
-    await inFamily(res, async (client) => {
+    await changing(res, async (client) => {
       await getIngredient(client, ingredientId, { lock: true });
       await softDeleteIngredient(client, ingredientId);
     });

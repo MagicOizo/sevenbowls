@@ -19,6 +19,7 @@ import { arrivalNotice, LIST_STORAGE_KEY } from '../../lib/shopping';
 import { guardSession, routes } from '../../router';
 import { axeViolations } from '../../test/axe';
 import { type Call, stubFamilyApi, TEST_SESSION } from '../../test/family-api';
+import { liveStream } from '../../test/live-stream';
 
 const PRODUCE = 'wAAAAAAAAAAA';
 const DRY = 'wAAAAAAAAAAB';
@@ -54,6 +55,7 @@ const item = (id: string, over: Partial<ShoppingItem>): ShoppingItem => ({
   unit: null,
   dishes: [],
   checked: false,
+  checkedBy: null,
   ...over,
 });
 const ONIONS = item('pAAAAAAAAAAA', {
@@ -69,7 +71,7 @@ const FLOURS = item('pAAAAAAAAAAB', {
   amount: 1.5,
   unit: 'kg',
 });
-const CANDLES = item('pAAAAAAAAAAC', { name: 'Kerzen', checked: true });
+const CANDLES = item('pAAAAAAAAAAC', { name: 'Kerzen', checked: true, checkedBy: 'Ben' });
 
 const planDish = (id: string, over: Partial<ShoppingPlanDish>): ShoppingPlanDish => ({
   id,
@@ -225,6 +227,7 @@ test('shows the list by category in shop order, what is ticked at the end', asyn
   // Nobody buys half an onion.
   expect(wrapper.findAll('.sb-check-item__quantity')[1]?.text()).toBe('3');
   expect(rows[2]).toContain('Kerzen');
+  expect(rows[2]).toContain('von Ben');
   expect(await axeViolations(wrapper.element as HTMLElement)).toEqual([]);
 });
 
@@ -235,6 +238,7 @@ test('a tick shows at once and is saved', async () => {
   box.element.focus();
   await box.setValue(true);
   expect(wrapper.text()).toContain('Abgehakt (2)');
+  expect(wrapper.get(`[data-item="${FLOURS.id}"]`).text()).toContain('von Anna Müller');
   expect(status()).toContain('„Mehl“ ist abgehakt.');
   await flushPromises();
   expect(writes(calls)).toEqual([
@@ -367,6 +371,112 @@ test('a child ticks off and adds; the rest is there, but not for them', async ()
   wrapper.unmount();
   await open('/shopping/from-plan');
   expect(wrapper.find('form').exists()).toBe(false);
+});
+
+// --- live -----------------------------------------------------------------------
+
+/** The page with an open channel, and what the API answers from now on. */
+async function openLive(path?: string) {
+  const stream = liveStream();
+  const now = {
+    lists: [WEEKLY, DRUGSTORE],
+    items: [ONIONS, FLOURS, CANDLES],
+    down: false,
+  };
+  const calls = stub({
+    answer: (call) => {
+      if (call.path === '/api/v1/events') return stream.response;
+      if (now.down) return Response.json({}, { status: 503 });
+      if (call.method !== 'GET') return undefined;
+      if (call.path === '/api/v1/shopping/lists') return Response.json({ lists: now.lists });
+      const found = now.lists.find(({ id }) => call.path.endsWith(`/lists/${id}`));
+      return found ? Response.json({ list: found, items: now.items }) : undefined;
+    },
+  });
+  const router = await open(path);
+  await settled();
+  calls.length = 0;
+  return { stream, now, calls, router };
+}
+const settled = async () => {
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  await flushPromises();
+};
+const row = (id: string) => wrapper.find(`[data-item="${id}"]`);
+
+test('what others tick shows by itself, quietly, and the focus goes on', async () => {
+  const { stream, now, calls } = await openLive();
+  row(FLOURS.id).get<HTMLInputElement>('input').element.focus();
+  now.items = [ONIONS, { ...FLOURS, checked: true, checkedBy: 'Ben' }, CANDLES];
+  stream.tell('shopping');
+  stream.tell('shopping');
+  await settled();
+  expect(wrapper.text()).toContain('Abgehakt (2)');
+  expect(row(FLOURS.id).text()).toContain('von Ben');
+  expect(status()).toBe('');
+  expect(document.activeElement?.closest('[data-item]')?.getAttribute('data-item')).toBe(ONIONS.id);
+  // Two events, one load, without the catalogue.
+  expect(calls.map(({ path }) => path)).toEqual([
+    '/api/v1/shopping/lists',
+    `/api/v1/shopping/lists/${WEEKLY.id}`,
+  ]);
+  stream.tell('catalog');
+  await settled();
+  expect(calls.map(({ path }) => path)).toContain('/api/v1/categories');
+});
+
+test('a list that cannot be read anew stays on screen', async () => {
+  const { stream, now } = await openLive();
+  now.down = true;
+  stream.tell('shopping');
+  await settled();
+  expect(row(FLOURS.id).exists()).toBe(true);
+  expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+  // A tick that fails as well is taken back, though nothing can be read.
+  await row(FLOURS.id).get('input').setValue(true);
+  await settled();
+  expect(wrapper.text()).toContain('Abgehakt (1)');
+  expect(wrapper.get('[role="alert"]').text()).toContain('„Mehl“ wurde nicht gespeichert.');
+});
+
+test('under a dialog nothing changes until it is closed', async () => {
+  const { stream, now, calls } = await openLive();
+  await button('Wocheneinkauf löschen').trigger('click');
+  now.lists = [DRUGSTORE];
+  stream.tell('shopping');
+  await settled();
+  expect(calls).toEqual([]);
+  expect(wrapper.get('#shopping-dialog').text()).toContain('„Wocheneinkauf“');
+  const cancel = wrapper.findAll('dialog[open] button').find((b) => b.text() === 'Abbrechen');
+  await cancel!.trigger('click');
+  await settled();
+  expect(wrapper.get('h2').text()).toBe('Drogerie');
+});
+
+test('says when the list on screen was deleted elsewhere, and shows another', async () => {
+  const { stream, now, router } = await openLive(`/shopping?list=${WEEKLY.id}`);
+  now.lists = [DRUGSTORE];
+  stream.tell('shopping');
+  await settled();
+  expect(status()).toBe('„Wocheneinkauf“ wurde auf einem anderen Gerät gelöscht.');
+  expect(wrapper.get('h2').text()).toBe('Drogerie');
+  expect(router.currentRoute.value.query.list).toBe(DRUGSTORE.id);
+});
+
+test('a tick on its way is not undone by news from before it', async () => {
+  const { stream } = await openLive();
+  const plain = globalThis.fetch;
+  let saved = (): void => {};
+  vi.stubGlobal('fetch', async (path: string, init?: RequestInit) => {
+    if (path.endsWith('/checked')) await new Promise<void>((resolve) => (saved = resolve));
+    return plain(path, init);
+  });
+  await row(FLOURS.id).get('input').setValue(true);
+  stream.tell('shopping');
+  await settled();
+  expect(wrapper.text()).toContain('Abgehakt (2)');
+  saved();
+  await settled();
 });
 
 const DAYS = '/shopping/from-plan?from=2026-12-16&to=2026-12-20';

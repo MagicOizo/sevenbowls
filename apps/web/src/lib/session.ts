@@ -19,6 +19,7 @@ import { computed, ref } from 'vue';
 
 import { rememberFamily } from './last-family';
 import { applySessionLocale } from './locale';
+import { oneAtATime } from './one-at-a-time';
 import { createPasskey, suggestPasskeyName, usePasskey } from './passkeys';
 
 /**
@@ -108,9 +109,11 @@ function forgetSession(): void {
 /**
  * Trades the refresh cookie for an access token. False when there is no
  * session (no cookie, expired, revoked, offline): the router then leads to
- * the sign-in.
+ * the sign-in. Calls that overlap share one refresh.
  */
-export async function refreshSession(): Promise<boolean> {
+export const refreshSession = oneAtATime('sevenbowls-session', renewSession);
+
+async function renewSession(): Promise<boolean> {
   try {
     const response = await fetch(`${BASE}/auth/refresh`, {
       method: 'POST',
@@ -120,7 +123,11 @@ export async function refreshSession(): Promise<boolean> {
     if (!response.ok) throw await errorFrom(response);
     startSession(await response.json());
     return true;
-  } catch {
+  } catch (error) {
+    const refused = error instanceof ApiError && error.status === 401;
+    // No network or a restart says nothing about the session. The live channel
+    // asks unprompted, so it must not sign anyone out in a dead spot.
+    if (sessionState.value === 'signedIn' && !refused) return false;
     if (sessionState.value === 'signedIn') sessionLost.value = true;
     forgetSession();
     return false;
@@ -135,6 +142,48 @@ export function ensureSession(): Promise<boolean> {
   if (sessionState.value !== 'unknown') return Promise.resolve(sessionState.value === 'signedIn');
   firstRefresh ??= refreshSession();
   return firstRefresh;
+}
+
+/**
+ * Sends a request with the access token; a 401 is answered with one refresh
+ * and one retry. Throws ApiError for what still fails.
+ */
+async function sendWithSession(path: string, init: RequestInit): Promise<Response> {
+  const send = (): Promise<Response> =>
+    fetch(`${BASE}${path}`, {
+      ...init,
+      headers: {
+        ...init.headers,
+        ...(accessToken !== null ? { Authorization: `Bearer ${accessToken}` } : {}),
+      },
+      credentials: 'same-origin',
+    });
+  const used = accessToken;
+  let response = await send();
+  if (response.status === 401) {
+    // Another call may have renewed the session while this one was on its way.
+    const renewed = accessToken !== null && accessToken !== used;
+    if (renewed || (await refreshSession())) response = await send();
+  }
+  if (!response.ok) throw await errorFrom(response);
+  return response;
+}
+
+/** Opens a stream of events (lib/live.ts); anything else, such as a proxy's page, throws. */
+export async function openStream(
+  path: string,
+  signal: AbortSignal,
+): Promise<ReadableStream<Uint8Array>> {
+  const response = await sendWithSession(path, {
+    headers: { Accept: 'text/event-stream' },
+    cache: 'no-store',
+    signal,
+  });
+  const type = response.headers.get('Content-Type') ?? '';
+  if (!type.startsWith('text/event-stream') || response.body === null) {
+    throw new Error('Not a stream of events');
+  }
+  return response.body;
 }
 
 /**
@@ -158,21 +207,14 @@ export async function api<T>(
       : body !== undefined
         ? 'application/json'
         : null;
-  const send = (): Promise<Response> =>
-    fetch(`${BASE}${path}`, {
-      method: options.method ?? 'GET',
-      headers: {
-        Accept: 'application/json',
-        ...(contentType !== null ? { 'Content-Type': contentType } : {}),
-        ...(accessToken !== null ? { Authorization: `Bearer ${accessToken}` } : {}),
-      },
-      body: file ?? (body !== undefined ? JSON.stringify(body) : undefined),
-      credentials: 'same-origin',
-    });
-
-  let response = await send();
-  if (response.status === 401 && (await refreshSession())) response = await send();
-  if (!response.ok) throw await errorFrom(response);
+  const response = await sendWithSession(path, {
+    method: options.method ?? 'GET',
+    headers: {
+      Accept: 'application/json',
+      ...(contentType !== null ? { 'Content-Type': contentType } : {}),
+    },
+    body: file ?? (body !== undefined ? JSON.stringify(body) : undefined),
+  });
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
 }

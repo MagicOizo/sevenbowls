@@ -15,6 +15,7 @@ import { fileLinks, filesOf, removeFile } from '../files/service.js';
 import { notFound } from '../lib/api-error.js';
 import { auditTrashPurged } from '../lib/audit.js';
 import { type EntityName, isEntityId } from '../lib/ids.js';
+import { liveOf } from '../live/hub.js';
 import { parseBody } from '../passkeys/shared.js';
 import {
   emptyTrash,
@@ -53,6 +54,7 @@ export function addTrashRoutes(router: Router, deps: ApiDeps): void {
     createRequirePermission(pool, PERMISSIONS.FAMILY_TRASH),
   ];
   const { store, signer } = filesOf(deps);
+  const live = liveOf(deps);
 
   /** The caller's family; a family session always has one. */
   function familyOf(res: Response): string {
@@ -68,6 +70,8 @@ export function addTrashRoutes(router: Router, deps: ApiDeps): void {
   ): Promise<void> {
     if (dishes === 0 && ingredients === 0) return;
     const family = familyOf(res);
+    // A shopping list keeps a purged ingredient as a free entry.
+    if (ingredients > 0) live.publish(family, 'shopping');
     auditTrashPurged({ user: getAuthUser(res).id, family, dishes, ingredients });
     for (const file of files) await removeFile(store, family, file.id, file.kind);
   }
@@ -92,6 +96,7 @@ export function addTrashRoutes(router: Router, deps: ApiDeps): void {
     const id = idOf(req, 'ingredient');
     const { name } = parseBody(restoreIngredientSchema, req.body);
     await withFamily(pool, familyOf(res), (client) => restoreIngredient(client, id, name));
+    live.publish(familyOf(res), 'catalog');
     res.status(204).end();
   });
 

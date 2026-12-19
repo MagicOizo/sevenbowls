@@ -36,7 +36,8 @@ import SbTextField from '../../design-system/components/SbTextField.vue';
 import SbTypeahead from '../../design-system/components/SbTypeahead.vue';
 import { byName, categoryLabel, fetchCategories, fetchIngredients } from '../../lib/catalog';
 import { errorText } from '../../lib/error-text';
-import { permissions } from '../../lib/session';
+import { listenLive, type LiveConnection } from '../../lib/live';
+import { permissions, session } from '../../lib/session';
 import {
   addShoppingItem,
   arrivalNotice,
@@ -62,8 +63,9 @@ import ShoppingItemDialog from './ShoppingItemDialog.vue';
  * last, else the newest.
  *
  * A tick shows at once and is saved behind it: in the shop nobody waits for
- * the network between two shelves. Until the lists are live (Slice 20) the
- * page reads them anew whenever somebody comes back to it.
+ * the network between two shelves. What others change comes through the live
+ * channel (Slice 20): an event says that something changed, and the page reads
+ * it anew, quietly — nobody in the shop wants to hear of every tick elsewhere.
  */
 const { t, locale } = useI18n();
 const route = useRoute();
@@ -93,39 +95,74 @@ let saving = 0;
 let ticks = 0;
 let stale = false;
 let loads = 0;
+let running = 0;
+/** Counts the changes of the catalogue, and which of them is on screen. */
+let catalogNews = 0;
+let catalogShown = -1;
 
-async function load(): Promise<void> {
+/**
+ * Reads the list on screen. `quiet` is for what nobody here asked for: it
+ * leaves out the catalogue unless that changed, and a failure leaves the list
+ * as it is, because in the shop an old list is worth more than none.
+ */
+async function load(quiet = false): Promise<void> {
+  running += 1;
+  try {
+    await read(quiet);
+  } finally {
+    running -= 1;
+    if (running === 0 && wanted) refreshSoon();
+  }
+}
+
+async function read(quiet: boolean): Promise<void> {
   // Of several loads on their way, only the latest counts.
   const turn = (loads += 1);
   const before = ticks;
+  const news = catalogNews;
+  const catalogue = !quiet || catalogShown < news;
   if (saving > 0) {
     stale = true;
     return;
   }
   try {
-    const [all, groups, catalogue] = await Promise.all([
+    const [all, groups, known] = await Promise.all([
       fetchShoppingLists(),
-      fetchCategories(),
-      fetchIngredients(),
+      catalogue ? fetchCategories() : categories.value,
+      catalogue ? fetchIngredients() : ingredients.value,
     ]);
-    const wanted = [route.query.list, lastShoppingList()];
+    const candidates = [route.query.list, lastShoppingList()];
     const list =
-      wanted.map((id) => all.find((other) => other.id === id)).find(Boolean) ?? all[0] ?? null;
+      candidates.map((id) => all.find((other) => other.id === id)).find(Boolean) ?? all[0] ?? null;
     const detail = list === null ? null : await fetchShoppingList(list.id);
     if (turn !== loads) return;
     if (ticks !== before) {
       if (saving > 0) stale = true;
-      else void load();
+      else void load(quiet);
       return;
     }
+    const previous = shown.value?.list;
+    const keepFocus = holdFocus();
     lists.value = all;
     categories.value = groups;
-    ingredients.value = catalogue;
+    ingredients.value = known;
+    catalogShown = Math.max(catalogShown, news);
     shown.value = detail;
+    keepFocus();
     if (detail) rememberShoppingList(detail.list.id);
     loadFailed.value = false;
+    if (quiet && previous && !all.some(({ id }) => id === previous.id)) {
+      failure.value = null;
+      notice.value = t('shopping.gone', { name: previous.name });
+      await router.replace(detail ? shoppingListPath(detail.list.id) : areaPath('shopping'));
+    }
   } catch {
     if (turn !== loads) return;
+    if (quiet && lists.value !== null) {
+      // Connecting again, with growing pauses, reads the list anew as well.
+      live?.retry();
+      return;
+    }
     lists.value = null;
     shown.value = null;
     loadFailed.value = true;
@@ -140,16 +177,41 @@ watch(
   },
 );
 
+/** Changes in quick succession, such as two shoppers ticking, become one load. */
+const REFRESH_AFTER_MS = 150;
+let live: LiveConnection | null = null;
+let wanted = false;
+let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+
+function refreshSoon(): void {
+  wanted = true;
+  clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(() => {
+    // After the load on its way, and not under a dialog that asks about this list.
+    if (running > 0 || dialog.value !== null || editing.value !== null) return;
+    wanted = false;
+    void load(true);
+  }, REFRESH_AFTER_MS);
+}
+
 function onVisible(): void {
-  if (document.visibilityState === 'visible' && dialog.value === null && editing.value === null) {
-    void load();
-  }
+  if (document.visibilityState !== 'visible') return;
+  catalogNews += 1;
+  refreshSoon();
 }
 onMounted(() => {
   void load();
   document.addEventListener('visibilitychange', onVisible);
+  live = listenLive((topic) => {
+    if (topic !== 'shopping') catalogNews += 1;
+    refreshSoon();
+  });
 });
-onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisible));
+onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', onVisible);
+  live?.close();
+  clearTimeout(refreshTimer);
+});
 
 function choose(event: Event): void {
   notice.value = null;
@@ -178,39 +240,55 @@ const find = (selector: string) => root.value?.querySelector<HTMLElement>(select
 
 /** The answers of one item come in the order of its ticks, however fast they were. */
 const queues = new Map<string, Promise<void>>();
+const lastTick = new Map<string, number>();
+
+/**
+ * To be called before the rows change; the function it returns, right after.
+ * The row with the focus may leave its group; whoever ticks by keyboard then
+ * goes on at the next one.
+ */
+function holdFocus(): () => void {
+  const row = document.activeElement?.closest<HTMLElement>('[data-item]');
+  if (!row || !root.value?.contains(row)) return () => {};
+  const rows = [...root.value.querySelectorAll<HTMLElement>('[data-item]')];
+  const following = [...rows.slice(rows.indexOf(row) + 1), row].map(({ dataset }) => dataset.item);
+  return () =>
+    void nextTick(() => {
+      if (document.activeElement !== document.body) return;
+      const boxes = following.map((id) => find(`[data-item="${id}"] input`));
+      (boxes.find((box) => box !== null) ?? find('h1'))?.focus({ preventScroll: true });
+    });
+}
 
 function tick(item: ShoppingItem, value: boolean): void {
-  // The row leaves its group; whoever ticks by keyboard goes on at the next one.
-  const boxes = [...(root.value?.querySelectorAll<HTMLElement>('[data-item] input') ?? [])];
-  const next = boxes[boxes.indexOf(document.activeElement as HTMLElement) + 1];
-  const nextId = next?.closest<HTMLElement>('[data-item]')?.dataset.item;
+  const keepFocus = holdFocus();
+  const before = { checked: item.checked, checkedBy: item.checkedBy };
   item.checked = value;
+  item.checkedBy = value ? (session.value?.user.displayName ?? null) : null;
+  keepFocus();
   failure.value = null;
   notice.value = value
     ? t('shopping.ticked', { name: item.name })
     : t('shopping.reopened', { name: item.name });
-  void nextTick(() => {
-    if (document.activeElement !== document.body) return;
-    (find(`[data-item="${nextId ?? item.id}"] input`) ?? find('h1'))?.focus({
-      preventScroll: true,
-    });
-  });
 
   saving += 1;
-  ticks += 1;
+  const turn = (ticks += 1);
+  lastTick.set(item.id, turn);
   const save = async (): Promise<void> => {
     try {
       await checkShoppingItem(item.id, value);
     } catch (error) {
       // What is saved counts, also when the item is gone by now.
       stale = true;
+      const row = shown.value?.items.find(({ id }) => id === item.id);
+      if (row && lastTick.get(item.id) === turn) Object.assign(row, before);
       notice.value = null;
       failure.value = `${t('shopping.tickFailed', { name: item.name })} ${errorText(t, error)}`;
     } finally {
       saving -= 1;
       if (saving === 0 && stale) {
         stale = false;
-        void load();
+        void load(true);
       }
     }
   };
@@ -265,6 +343,11 @@ const name = ref('');
 const nameError = ref<string | undefined>(undefined);
 const dialogError = ref<string | null>(null);
 const working = ref(false);
+
+// What came in while a dialog was open.
+watch([dialog, editing], () => {
+  if (wanted) refreshSoon();
+});
 
 let opener: HTMLElement | null = null;
 function rememberOpener(): void {
@@ -508,6 +591,7 @@ async function submit(): Promise<void> {
               checked
               :label="item.name"
               :quantity="quantityText(t, item, locale)"
+              :note="item.checkedBy ? t('shopping.item.by', { name: item.checkedBy }) : undefined"
               @update:checked="tick(item, false)"
             />
           </li>

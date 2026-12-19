@@ -18,6 +18,7 @@ import { idOf } from '../catalog/routes.js';
 import type { PoolClient } from '../db/pool.js';
 import { withFamily } from '../db/transaction.js';
 import { type FileLinks, fileLinks, filesOf } from '../files/service.js';
+import { liveOf } from '../live/hub.js';
 import { type EntityName, isEntityId } from '../lib/ids.js';
 import { parseBody } from '../passkeys/shared.js';
 import { planRangeSchema } from '../plan/routes.js';
@@ -44,7 +45,8 @@ import {
  * children have too; lists, changes and what comes from the plan
  * `shopping.write`; removing, and finishing a trip, `shopping.delete`. Every
  * request runs in withFamily, so another family's ID is a 404 like one that
- * never existed. Contents are not audited.
+ * never existed. Contents are not audited. What changes something tells the
+ * family's other devices, once it is committed (Slice 20).
  */
 
 const id = (entity: EntityName) => z.string().refine((value) => isEntityId(entity, value));
@@ -99,6 +101,7 @@ export function addShoppingRoutes(router: Router, deps: ApiDeps): void {
   const write = [requireAuth, createRequirePermission(pool, PERMISSIONS.SHOPPING_WRITE)];
   const remove = [requireAuth, createRequirePermission(pool, PERMISSIONS.SHOPPING_DELETE)];
   const { signer } = filesOf(deps);
+  const live = liveOf(deps);
 
   /** Runs `work` in the caller's family, with the signer for its pictures. */
   function inFamily<T>(
@@ -109,6 +112,20 @@ export function addShoppingRoutes(router: Router, deps: ApiDeps): void {
     if (family === null) throw new Error('A family session without a family');
     const links = fileLinks(signer, family.id);
     return withFamily(pool, family.id, (client) => work(client, family.id, links));
+  }
+
+  /** The same for what changes something: the family's devices hear of it after the commit. */
+  async function changing<T>(
+    res: Response,
+    work: (client: PoolClient, familyId: string) => Promise<T>,
+  ): Promise<T> {
+    let family = '';
+    const result = await inFamily(res, (client, familyId) => {
+      family = familyId;
+      return work(client, familyId);
+    });
+    live.publish(family, 'shopping');
+    return result;
   }
 
   function answer(res: Response, body: object, status = 200): void {
@@ -123,7 +140,7 @@ export function addShoppingRoutes(router: Router, deps: ApiDeps): void {
 
   router.post('/shopping/lists', ...write, async (req, res) => {
     const { name } = parseBody(listSchema, req.body);
-    const created = await inFamily(res, async (client, familyId) =>
+    const created = await changing(res, async (client, familyId) =>
       getShoppingList(client, await insertShoppingList(client, familyId, name)),
     );
     answer(res, created, 201);
@@ -141,7 +158,7 @@ export function addShoppingRoutes(router: Router, deps: ApiDeps): void {
   router.patch('/shopping/lists/:id', ...write, async (req, res) => {
     const listId = idOf(req, 'shoppingList');
     const { name } = parseBody(listSchema, req.body);
-    const changed = await inFamily(res, async (client) => {
+    const changed = await changing(res, async (client) => {
       await renameShoppingList(client, listId, name);
       return getShoppingList(client, listId);
     });
@@ -150,14 +167,14 @@ export function addShoppingRoutes(router: Router, deps: ApiDeps): void {
 
   router.delete('/shopping/lists/:id', ...remove, async (req, res) => {
     const listId = idOf(req, 'shoppingList');
-    await inFamily(res, (client) => deleteShoppingList(client, listId));
+    await changing(res, (client) => deleteShoppingList(client, listId));
     res.status(204).end();
   });
 
   router.post('/shopping/lists/:id/items', ...check, async (req, res) => {
     const listId = idOf(req, 'shoppingList');
     const input = parseBody(newItemSchema, req.body);
-    const body: ShoppingItemAdded = await inFamily(res, async (client, familyId) => {
+    const body: ShoppingItemAdded = await changing(res, async (client, familyId) => {
       const { id: itemId, merged } = await addShoppingItem(client, familyId, listId, input);
       return { item: await getShoppingItem(client, itemId), merged };
     });
@@ -166,14 +183,14 @@ export function addShoppingRoutes(router: Router, deps: ApiDeps): void {
 
   router.post('/shopping/lists/:id/finish', ...remove, async (req, res) => {
     const listId = idOf(req, 'shoppingList');
-    const body: ShoppingFinished = await inFamily(res, (client) => finishShopping(client, listId));
+    const body: ShoppingFinished = await changing(res, (client) => finishShopping(client, listId));
     answer(res, body);
   });
 
   router.patch('/shopping/items/:id', ...write, async (req, res) => {
     const itemId = idOf(req, 'shoppingItem');
     const body = parseBody(itemChangeSchema, req.body);
-    const changed = await inFamily(res, async (client) => {
+    const changed = await changing(res, async (client) => {
       await updateShoppingItem(client, itemId, {
         ...(body.quantity !== undefined ? { quantity: body.quantity } : {}),
         ...(body.text !== undefined ? { text: body.text } : {}),
@@ -187,8 +204,8 @@ export function addShoppingRoutes(router: Router, deps: ApiDeps): void {
   router.put('/shopping/items/:id/checked', ...check, async (req, res) => {
     const itemId = idOf(req, 'shoppingItem');
     const { checked } = parseBody(checkedSchema, req.body);
-    const changed = await inFamily(res, async (client) => {
-      await checkShoppingItem(client, itemId, checked);
+    const changed = await changing(res, async (client) => {
+      await checkShoppingItem(client, itemId, checked ? getAuthUser(res).id : null);
       return getShoppingItem(client, itemId);
     });
     answer(res, changed);
@@ -196,7 +213,7 @@ export function addShoppingRoutes(router: Router, deps: ApiDeps): void {
 
   router.delete('/shopping/items/:id', ...remove, async (req, res) => {
     const itemId = idOf(req, 'shoppingItem');
-    await inFamily(res, (client) => deleteShoppingItem(client, itemId));
+    await changing(res, (client) => deleteShoppingItem(client, itemId));
     res.status(204).end();
   });
 
@@ -212,7 +229,7 @@ export function addShoppingRoutes(router: Router, deps: ApiDeps): void {
 
   router.post('/shopping/batch', ...write, async (req, res) => {
     const { list, entries, items } = parseBody(batchSchema, req.body);
-    const body: ShoppingBatchResult = await inFamily(res, async (client, familyId) => {
+    const body: ShoppingBatchResult = await changing(res, async (client, familyId) => {
       const listId = 'id' in list ? list.id : await insertShoppingList(client, familyId, list.name);
       const counts = await addFromPlan(client, familyId, listId, { entries, items });
       return { list: await getShoppingList(client, listId), ...counts };

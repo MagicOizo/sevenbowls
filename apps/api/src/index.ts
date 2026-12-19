@@ -13,6 +13,7 @@ import { createPool, ownerCredentials, waitForDatabase, type Pool } from './db/p
 import { createFileSigner } from './files/signing.js';
 import { sweepFiles } from './files/service.js';
 import { checkWritableDirectory, createDirectoryStore } from './files/store.js';
+import { createLiveHub } from './live/hub.js';
 import { listenFirst } from './lib/listen-first.js';
 
 /**
@@ -53,6 +54,8 @@ async function main(): Promise<void> {
   // The same, for the signed addresses of files (files/signing.ts).
   const files = { store: createDirectoryStore(config.filesDir), signer: createFileSigner() };
 
+  const live = createLiveHub();
+
   // The built SPA sits next to the compiled API in the production image
   // (/app/apps/web/dist). Absent in dev, where Vite serves it.
   const here = dirname(fileURLToPath(import.meta.url));
@@ -62,7 +65,7 @@ async function main(): Promise<void> {
     createApp({
       webRoot,
       maintenanceFile: config.maintenanceFile,
-      api: { pool, config, keys, files },
+      api: { pool, config, keys, files, live },
     }),
   );
   // In the background, at the start and once a day: files no row names any
@@ -96,6 +99,8 @@ async function main(): Promise<void> {
       server.close(() => {
         pool.end().finally(() => process.exit(0));
       });
+      // Open streams never finish by themselves; the devices connect again.
+      live.close();
     });
   }
 }
