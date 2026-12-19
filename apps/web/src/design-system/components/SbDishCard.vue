@@ -120,8 +120,10 @@ const kidsText = computed(() =>
   outline-offset: var(--sb-focus-ring-offset);
 }
 
+/* Without the overflow a tall photo would stretch the frame instead of being cut to it. */
 .sb-dish-card__picture {
   aspect-ratio: 16 / 10;
+  overflow: hidden;
   background-color: var(--sb-color-secondary-soft);
 }
 

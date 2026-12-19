@@ -994,6 +994,13 @@ Verbindung wieder da war; behoben vor dem Release. Veröffentlichung durch den A
   Plan schon auf einer Liste hat, weiß er auch von hier. Kinder sehen nur die Ideen. Der Platzhalter
   für leere Bereiche (`AreaView`) ist entfallen, jeder Bereich hat nun eine eigene Seite.
 
+**Release 0.6.0** — die Vorschau als volles Release; Release-Commit 2026-12-19 nach Prüfung im
+Produktions-Image: Upgrade einer Instanz von 0.5.0 mit zwei Familien bei offenen Browsern, darunter
+ein Gerät ohne Netz mit wartenden Änderungen an der Einkaufsliste; Rückspielen einer Sicherung aus
+0.5.0 und einer aus 0.6.0 auf frischer Datenbank. Die Prüfung fand einen Fehler, den es seit 0.3.0
+gab: ein Foto im Hochformat dehnte die Gerichtekarte, statt beschnitten zu werden; behoben vor dem
+Release. Veröffentlichung durch den Autor.
+
 ## Paket OIDC (→ 0.7.0)
 
 - **Slice 23 ff.:** OIDC für Server-Admins (eigene Konfiguration, Callback unter `/admin/`), zentral

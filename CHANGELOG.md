@@ -6,6 +6,28 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.6.0 — 2026-12-19
+
+Ideas from the fridge, released as the preview below: name what is there, and the app says what can
+be cooked from it.
+
+- **Say what you have,** and the dishes follow with every ingredient, those first of which the most is
+  there, with what is missing beside them. Amounts are not compared.
+- **"Let's cook this"** plans the dish on a day and puts what is missing on a shopping list, for as
+  many as you cook for. Either can be left out. The way from the week plan to the shopping list does
+  not offer that dish again.
+- **Always there:** ingredients a family always has at home, such as salt or oil, never count as
+  missing. Mark them in the catalogue or on the fridge page. From the week plan to the shopping list
+  they now start unticked as well.
+- Children see the ideas; planning and shopping from them is for members and family admins.
+- **Fixed since the preview:** a photo taken upright stretched the card of its dish, here and in the
+  list of dishes. It is now cut to the same size as the others.
+
+**Upgrading from 0.5.0:** migration 019 runs on start; `docker-compose.yml` and `.env` stay as they
+are. It marks every ingredient in the category "Spices, oil & vinegar" as always there, also when you
+renamed that category, and new ones in it start that way; change what does not fit. Changes made to a
+shopping list without a network before the upgrade still arrive afterwards.
+
 ## 0.6.0-slice.1 — 2026-12-19
 
 Ideas from what is in the fridge.
