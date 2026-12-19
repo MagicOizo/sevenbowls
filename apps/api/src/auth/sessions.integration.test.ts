@@ -100,7 +100,8 @@ describe('sessions', () => {
     const member = await user(USERS.member.id);
     const stolen = await issueSession(app, keys, 'family', member, TEST_ORIGIN);
     await issueSession(app, keys, 'family', member, TEST_ORIGIN); // a second device
-    const rotated = await refreshSession(app, keys, 'family', stolen.refreshToken, undefined);
+    const second = await refreshSession(app, keys, 'family', stolen.refreshToken, undefined);
+    const rotated = await refreshSession(app, keys, 'family', second.refreshToken, undefined);
 
     await assert.rejects(
       refreshSession(app, keys, 'family', stolen.refreshToken, undefined),

@@ -21,7 +21,7 @@ Hestia; those images stay at `ghcr.io/magicoizo/hestia`.
   months, weekdays and meals, and frequency
 - Weekly plans for the meals each family sets itself, with suggestions from the stored dishes
 - Shopping lists from the plan with the amounts added up, grouped by store section, live on every
-  device that has them open
+  device that has them open, and usable in the shop without a signal
 - Recipes taken over from a web page by their link
 - An ingredient catalogue per family, ordered by store section
 - A trash to bring deleted dishes and ingredients back
@@ -30,7 +30,6 @@ Hestia; those images stay at `ghcr.io/magicoizo/hestia`.
 
 Planned:
 
-- Shopping lists that work offline in the shop
 - Ad-hoc suggestions from the ingredients at hand
 - Sign-in through OpenID Connect, configurable per family
 
@@ -94,6 +93,11 @@ Events). The app sends something every 25 seconds, so a read timeout above that 
 60 s by default), and asks nginx not to buffer it (`X-Accel-Buffering: no`). A proxy that buffers or
 compresses answers must leave this path alone; without it the app still works, but shows the changes
 of others only when somebody comes back to it.
+
+**Without a network** the app opens the shopping list: every list is kept on the device, ticking off
+and adding go on, and both are sent once the app is open with a connection again. Browsers allow this
+only over HTTPS (and on `localhost`), so an instance reached over plain HTTP has no offline start.
+Open the app once with a connection after signing in; on a phone, install it to the home screen.
 
 A number of proxy hops, as 0.1.0 took it, is refused at start: a count trusts a position in the
 header, not the sender actually connected.

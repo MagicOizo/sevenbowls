@@ -19,7 +19,8 @@ import SessionList from '../components/SessionList.vue';
 import SbTextField from '../design-system/components/SbTextField.vue';
 import { errorText, isCancelled } from '../lib/error-text';
 import { suggestPasskeyName } from '../lib/passkeys';
-import { addPasskey, api, saveProfile, session, signOut } from '../lib/session';
+import { addPasskey, api, isUnreachable, saveProfile, session, signOut } from '../lib/session';
+import { sendChanges, waitingChanges } from '../lib/shopping-store';
 import { familyPath, WELCOME_PATH } from '../router/paths';
 
 /**
@@ -173,14 +174,29 @@ async function confirm(): Promise<void> {
   }
 }
 
+const leaving = ref(false);
+/** How many changes to the shopping lists signing out would lose; null while nobody is asked. */
+const unsent = ref<number | null>(null);
+
+/** Sends what is waiting first; what cannot be sent is only given up knowingly. */
+async function startLeaving(): Promise<void> {
+  if (leaving.value) return;
+  leaving.value = true;
+  const sent = await sendChanges();
+  leaving.value = false;
+  if (sent) await leave();
+  else unsent.value = waitingChanges.value.length;
+}
+
 async function leave(): Promise<void> {
+  unsent.value = null;
   pageError.value = null;
   const slug = session.value?.family?.slug;
   try {
     await signOut();
     await router.replace(slug ? familyPath(slug, 'login') : WELCOME_PATH);
   } catch (error) {
-    pageError.value = errorText(t, error);
+    pageError.value = isUnreachable(error) ? t('profile.signOutOffline') : errorText(t, error);
   }
 }
 
@@ -291,12 +307,25 @@ const dialogTitle = (current: Dialog): string =>
       <h2 id="session-title">{{ t('profile.signOut') }}</h2>
       <p class="sb-profile__muted">{{ t('profile.signOutHint') }}</p>
       <div>
-        <SbButton variant="secondary" :icon="faRightFromBracket" @click="leave">
+        <SbButton
+          variant="secondary"
+          :icon="faRightFromBracket"
+          :disabled="leaving"
+          @click="startLeaving"
+        >
           {{ t('profile.signOut') }}
         </SbButton>
       </div>
       <p v-if="pageError" class="sb-profile__error" role="alert">{{ pageError }}</p>
     </section>
+
+    <SbDialog :open="unsent !== null" :title="t('profile.unsentTitle')" @close="unsent = null">
+      <p>{{ t('profile.unsent', { n: unsent ?? 0 }, unsent ?? 0) }}</p>
+      <template #footer>
+        <SbButton variant="ghost" @click="unsent = null">{{ t('profile.cancel') }}</SbButton>
+        <SbButton @click="leave">{{ t('profile.signOut') }}</SbButton>
+      </template>
+    </SbDialog>
 
     <SbDialog :open="dialog !== null" :title="dialog ? dialogTitle(dialog) : ''" @close="close">
       <form

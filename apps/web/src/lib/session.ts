@@ -19,6 +19,7 @@ import { computed, ref } from 'vue';
 
 import { rememberFamily } from './last-family';
 import { applySessionLocale } from './locale';
+import { forgetOffline, readOffline, resetOfflineDb, updateOffline } from './offline-db';
 import { oneAtATime } from './one-at-a-time';
 import { createPasskey, suggestPasskeyName, usePasskey } from './passkeys';
 
@@ -48,6 +49,21 @@ export class ApiError extends Error {
   }
 }
 
+/** Answers that say nothing about the call: too many, a restart, a proxy without its server. */
+const PASSING = new Set([408, 429, 502, 503, 504]);
+
+/**
+ * Whether a failed call never got the API's word on it — no network, a
+ * timeout, a captive portal's page, a restart, a session that cannot be
+ * renewed just now — so that the same call may well work later.
+ */
+export function isUnreachable(error: unknown): boolean {
+  if (!(error instanceof ApiError)) return true;
+  if (error.status === 401 || PASSING.has(error.status)) return true;
+  // Not one of the API's own refusals, which all name their code.
+  return error.status !== 500 && error.code === ERROR_CODES.INTERNAL;
+}
+
 /** `unknown` until the first refresh has answered. */
 export type SessionState = 'unknown' | 'signedIn' | 'signedOut';
 
@@ -60,6 +76,11 @@ export const sessionState = ref<SessionState>('unknown');
  */
 export const sessionLost = ref(false);
 export const session = ref<SessionDescription | null>(null);
+/**
+ * Set while the session is the one this device remembers, because the server
+ * has not answered since the app was started (Slice 21).
+ */
+export const startedOffline = ref(false);
 let accessToken: string | null = null;
 let firstRefresh: Promise<boolean> | null = null;
 
@@ -93,17 +114,28 @@ function isSessionAnswer(body: unknown): body is SessionAnswer {
 function startSession(body: unknown): void {
   if (!isSessionAnswer(body)) throw new ApiError(500, ERROR_CODES.INTERNAL, 'Not a session');
   accessToken = body.accessToken;
-  session.value = { user: body.user, family: body.family, permissions: body.permissions };
+  const description = { user: body.user, family: body.family, permissions: body.permissions };
+  session.value = description;
   sessionState.value = 'signedIn';
   sessionLost.value = false;
+  startedOffline.value = false;
+  remember(description);
   if (body.family) rememberFamily(body.family.slug);
   applySessionLocale(body.user.locale, body.family?.locale ?? null);
+}
+
+/** Keeps who is signed in, without any token, for a start without a network. */
+function remember(description: SessionDescription): void {
+  updateOffline<SessionDescription>('session', () => description).catch(() => {
+    // No room: without a network this device then asks to sign in.
+  });
 }
 
 function forgetSession(): void {
   accessToken = null;
   session.value = null;
   sessionState.value = 'signedOut';
+  startedOffline.value = false;
 }
 
 /**
@@ -111,6 +143,7 @@ function forgetSession(): void {
  * session (no cookie, expired, revoked, offline): the router then leads to
  * the sign-in. Calls that overlap share one refresh.
  */
+const REFRESH_TIMEOUT_MS = 20_000;
 export const refreshSession = oneAtATime('sevenbowls-session', renewSession);
 
 async function renewSession(): Promise<boolean> {
@@ -119,6 +152,9 @@ async function renewSession(): Promise<boolean> {
       method: 'POST',
       headers: { Accept: 'application/json' },
       credentials: 'same-origin',
+      // Every other call waits for this one. Giving up is safe: the API lets
+      // a refresh be repeated whose answer was lost.
+      signal: AbortSignal.timeout(REFRESH_TIMEOUT_MS),
     });
     if (!response.ok) throw await errorFrom(response);
     startSession(await response.json());
@@ -127,9 +163,12 @@ async function renewSession(): Promise<boolean> {
     const refused = error instanceof ApiError && error.status === 401;
     // No network or a restart says nothing about the session. The live channel
     // asks unprompted, so it must not sign anyone out in a dead spot.
-    if (sessionState.value === 'signedIn' && !refused) return false;
+    if (!refused) return false;
     if (sessionState.value === 'signedIn') sessionLost.value = true;
     forgetSession();
+    // Signed out from another device, say: the lists go, but what was not sent
+    // yet waits for the same member (shopping-store.ts).
+    await forgetOffline(['session', 'copy']);
     return false;
   }
 }
@@ -140,9 +179,41 @@ async function renewSession(): Promise<boolean> {
  */
 export function ensureSession(): Promise<boolean> {
   if (sessionState.value !== 'unknown') return Promise.resolve(sessionState.value === 'signedIn');
-  firstRefresh ??= refreshSession();
+  firstRefresh ??= firstSession();
   return firstRefresh;
 }
+
+/** In the shop, nobody waits longer than this for an app that could start without the server. */
+const START_PATIENCE_MS = 4000;
+
+/**
+ * The session of a fresh page load. Without an answer from the server it is
+ * the one this device remembers; a renewal that answers later still counts,
+ * and one refused then leads to the sign-in.
+ */
+async function firstSession(): Promise<boolean> {
+  const renewal = refreshSession();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const patience = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, START_PATIENCE_MS);
+  });
+  const kept = await readOffline<SessionDescription>('session').catch(() => undefined);
+  await (kept ? Promise.race([renewal, patience]) : renewal);
+  clearTimeout(timer);
+  if (sessionState.value === 'unknown') {
+    if (!kept) {
+      forgetSession();
+      return false;
+    }
+    session.value = kept;
+    sessionState.value = 'signedIn';
+    startedOffline.value = true;
+    applySessionLocale(kept.user.locale, kept.family?.locale ?? null);
+  }
+  return isSignedIn();
+}
+
+const isSignedIn = (): boolean => sessionState.value === 'signedIn';
 
 /**
  * Sends a request with the access token; a 401 is answered with one refresh
@@ -158,6 +229,8 @@ async function sendWithSession(path: string, init: RequestInit): Promise<Respons
       },
       credentials: 'same-origin',
     });
+  // Started without the server: it wants a token first.
+  if (accessToken === null && startedOffline.value) await refreshSession();
   const used = accessToken;
   let response = await send();
   if (response.status === 401) {
@@ -198,6 +271,8 @@ export async function api<T>(
     method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
     body?: unknown;
     file?: Blob;
+    /** Gives up after this time; without it the browser decides. */
+    timeoutMs?: number;
   } = {},
 ): Promise<T> {
   const { body, file } = options;
@@ -214,6 +289,7 @@ export async function api<T>(
       ...(contentType !== null ? { 'Content-Type': contentType } : {}),
     },
     body: file ?? (body !== undefined ? JSON.stringify(body) : undefined),
+    ...(options.timeoutMs !== undefined ? { signal: AbortSignal.timeout(options.timeoutMs) } : {}),
   });
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
@@ -319,6 +395,7 @@ export async function addPasskey<T>(name: string = suggestPasskeyName()): Promis
 export async function saveProfile(input: ProfileInput): Promise<void> {
   const answer = await api<SessionDescription>('/me', { method: 'PATCH', body: input });
   session.value = answer;
+  remember(answer);
   applySessionLocale(answer.user.locale, answer.family?.locale ?? null);
 }
 
@@ -337,13 +414,20 @@ export async function saveProfileLocale(locale: Locale): Promise<void> {
   }
 }
 
-/** Ends the session: the cookie is revoked on the server, the token forgotten here. */
+/**
+ * Ends the session: the cookie is revoked on the server, and this device
+ * forgets the token and everything it kept. Throws without the server, with
+ * nothing changed: only it can take the cookie back, and an app that looks
+ * signed out would be signed in again at its next start.
+ */
 export async function signOut(): Promise<void> {
-  try {
-    await fetch(`${BASE}/auth/logout`, { method: 'POST', credentials: 'same-origin' });
-  } finally {
-    forgetSession();
-  }
+  const response = await fetch(`${BASE}/auth/logout`, {
+    method: 'POST',
+    credentials: 'same-origin',
+  });
+  if (!response.ok) throw await errorFrom(response);
+  forgetSession();
+  await forgetOffline(['session', 'copy', 'changes', 'news']);
 }
 
 /** Back to "not asked yet"; for the tests, which share this module. */
@@ -353,4 +437,6 @@ export function resetSession(): void {
   session.value = null;
   sessionState.value = 'unknown';
   sessionLost.value = false;
+  startedOffline.value = false;
+  resetOfflineDb();
 }

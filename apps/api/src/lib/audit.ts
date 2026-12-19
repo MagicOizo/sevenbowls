@@ -35,6 +35,7 @@ export const AUDIT_EVENTS = [
   'AUTH_UNAUTHENTICATED',
   'AUTH_FORBIDDEN',
   'AUTH_REFRESH_REUSE',
+  'AUTH_REFRESH_REPEATED',
   'AUTH_SESSION_REVOKED',
   'ADMIN_SETUP_LINK_CREATED',
   'ADMIN_RECOVERY_LINK_CREATED',
@@ -186,6 +187,14 @@ export function auditRefreshReuse(fields: {
     sessionsEnded: fields.sessionsEnded,
     ip: fields.ip,
   });
+}
+
+/**
+ * A family's refresh token was shown again while its successor was unused: an
+ * answer lost on the way, or rarely a copied token (auth/sessions.ts).
+ */
+export function auditRefreshRepeated(fields: { user: string; ip: SourceIp }): void {
+  logEvent('warn', 'AUTH_REFRESH_REPEATED', { user: fields.user, ip: fields.ip });
 }
 
 /** `admin-create.sh` issued a setup link; `created` tells a new admin from a repeated link. */

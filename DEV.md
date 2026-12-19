@@ -139,7 +139,9 @@ exception is listed there with its reason.
 token rotates on every use; family sessions die after 90 days unused, admin sessions 8 hours after
 sign-in, however often they are refreshed. A rotated refresh token shown again ends every session of
 that user in that world; one that was ended on purpose (signed out, logout, disabled) is just
-refused. Since Slice 9a a session is the chain of rotated tokens sharing a `session_id`; the access
+refused. One exception, for families only (Slice 21): while nobody has refreshed with its direct
+successor (`rotated_from`), the old token counts once more and the successor is void, because the
+answer may have been lost in a dead spot. Since Slice 9a a session is the chain of rotated tokens sharing a `session_id`; the access
 token carries it as `sid`, and `requireAuth` checks in its one user query that the session still
 lives, so signing a device out takes effect at its next request. Each session keeps a short device
 label from the User-Agent (`lib/device-label.ts`, no IP) and the sign-in method; users list and end
@@ -198,6 +200,7 @@ machine, and the Dockerfile deletes it from the image.
 | `AUTH_UNAUTHENTICATED`             | warn      | a request without a valid access token (an expired one stays silent)       |
 | `AUTH_FORBIDDEN`                   | warn      | a signed-in user lacked the permission                                     |
 | `AUTH_REFRESH_REUSE`               | warn      | a rotated refresh token came back; every session of the user ended         |
+| `AUTH_REFRESH_REPEATED`            | warn      | a family's old refresh token counted once more, its successor was unused   |
 | `AUTH_SESSION_REVOKED`             | info      | a user signed out one of their devices, or all others (Slice 9a)           |
 | `ADMIN_SETUP_LINK_CREATED`         | warn      | `admin-create` issued a setup link                                         |
 | `ADMIN_RECOVERY_LINK_CREATED`      | warn      | `admin-recover` issued a recovery link (nothing changed yet)               |
@@ -280,6 +283,12 @@ the family app's `main.ts` only — the admin bundle loads the same module).
 the app shell; only the app's own paths are answered from the cache. The icons in `public/` are
 generated from `public/favicon.svg` by `npm run icons --workspace apps/web` and committed; run it
 again only when the logo changes. In dev there is no service worker.
+
+**Without a network** (Slice 21): `lib/shopping-store.ts` keeps the shopping lists and the changes not
+sent yet in IndexedDB (`lib/offline-db.ts`), and `lib/session.ts` who is signed in, never a token.
+The page shows the copy with the waiting changes applied (`lib/shopping-changes.ts`), online as well;
+the conflict rules are in Notes/sevenbowls-plan.md §2.8. To try it, build the image and open it on
+`localhost`: the service worker needs a secure context.
 
 ## Design system
 

@@ -39,7 +39,9 @@ is sent to it. If a fetch fails, the server log notes the other site's name with
 stored only as a hash and expire after a few minutes.
 
 **Cookies and browser storage:** only what is technically necessary: a cookie for the signed-in
-session, the chosen language and – if you install the app – the app's files for working offline.
+session, the chosen language, the app's files and, for shopping without a network, your family's
+shopping lists with their ingredients and categories, changes not sent yet, and your name, e-mail
+address and role. Signing out removes the lists and these details from the device.
 There is no tracking, no analytics and no advertising.
 
 **E-mail:** invitations, sign-in and confirmation codes are sent through the mail server of [provider].

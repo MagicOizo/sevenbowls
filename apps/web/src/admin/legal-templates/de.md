@@ -40,8 +40,10 @@ Seite mit eurer internen Kennung im Server-Protokoll.
 Mail werden nur als Hash gespeichert und verfallen nach wenigen Minuten.
 
 **Cookies und Speicher im Browser:** nur, was technisch nötig ist (§ 25 Abs. 2 Nr. 2 TDDDG): ein
-Cookie für die angemeldete Sitzung, die gewählte Sprache und – wenn du die App installierst – die
-Dateien der App für den Betrieb ohne Netz. Es gibt kein Tracking, keine Analyse und keine Werbung.
+Cookie für die angemeldete Sitzung, die gewählte Sprache, die Dateien der App und für den Einkauf
+ohne Netz die Einkaufslisten eurer Familie mit Zutaten und Warengruppen, noch nicht gesendete
+Änderungen und dein Name, deine E-Mail-Adresse und deine Rolle. Beim Abmelden werden die Listen und
+diese Angaben vom Gerät gelöscht. Es gibt kein Tracking, keine Analyse und keine Werbung.
 
 **E-Mails:** Einladungen, Anmelde- und Bestätigungscodes werden über den Mailserver von [Anbieter] verschickt.
 

@@ -187,6 +187,7 @@ describe('live channel', () => {
         201,
       ),
     );
+    assert.ok(item);
     await tells('shopping', send('PUT', `/shopping/items/${item.id}/checked`, { checked: true }));
     await tells(
       'shopping',

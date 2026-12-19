@@ -61,6 +61,11 @@ export function errorText(t: Translate, error: unknown): string {
   return t('errors.other');
 }
 
+/** The sentence for an API code kept from an earlier answer. */
+export function codeText(t: Translate, code: string): string {
+  return isKnown(code) ? t(`errors.${code}`) : t('errors.other');
+}
+
 /** Whether the person closed the browser's passkey dialog: a choice, said quietly. */
 export function isCancelled(error: unknown): boolean {
   return error instanceof PasskeyError && error.problem === 'cancelled';

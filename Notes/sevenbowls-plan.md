@@ -164,6 +164,8 @@ Vorgang um), Datumsfelder als `DATE`, Zeitstempel als `timestamptz`.
   Freitext mit eigener Warengruppe, Menge, Einheit, Namen der Gerichte von damals, `checked_at`;
   endgültig gelöscht, ohne Papierkorb. Eine endgültig gelöschte Zutat bleibt als Text stehen.
   `checked_by` (seit Slice 20) nennt, wer abgehakt hat; leer, sobald das Mitglied entfernt ist
+- `shopping_additions` (seit Slice 21) — Schlüssel, die ein Gerät seinen Einträgen gibt, damit ein
+  erneut gesendeter nicht doppelt zählt; nach 100 Tagen und mit der Liste gelöscht
 - `shopping_plan_entries` (seit Slice 19) — welcher Plan-Eintrag auf welcher Liste steht, damit er
   nicht noch einmal vorgeschlagen wird; verschwindet mit der Liste, mit dem Eintrag und wenn der
   Eintrag ein anderes Gericht bekommt
@@ -247,7 +249,11 @@ Aktionen bleiben sichtbar und deaktiviert, Masken öffnen nur lesend.
   `sid`, und die Middleware prüft bei jeder Anfrage in derselben Abfrage wie den Nutzer, dass die
   Sitzung noch lebt: Abmelden, Deaktivieren und Diebstahl-Erkennung wirken sofort, nicht erst nach
   dem Ablauf des Access-Tokens. Jede Sitzung merkt sich ein kurzes Geräte-Label aus dem User-Agent
-  und die Anmeldeart (keine IP); Nutzer sehen ihre Geräte und melden sie ab.
+  und die Anmeldeart (keine IP); Nutzer sehen ihre Geräte und melden sie ab. Seit Slice 21 gilt ein
+  rotiertes Refresh-Token einer **Familie** noch einmal, solange mit seinem direkten Nachfolger
+  (`rotated_from`) nie erneuert wurde: Dann ging wohl die Antwort im Funkloch verloren. Der
+  Nachfolger wird dabei ungültig; taucht er doch noch auf, enden alle Sitzungen wie bisher. Ein
+  Diebstahl fällt also auf, nur etwas später. Der Admin-Bereich bleibt streng.
 - **Mail** nur zentral: der Server-Admin konfiguriert SMTP in der Oberfläche. Mails: Einladung,
   Anmelde-Code, Bestätigung der Selbstregistrierung. Ohne Mail-Konfiguration funktionieren
   Passkey und OIDC weiter; die Einstellungsseite sagt, was fehlt.
@@ -411,9 +417,15 @@ das Fehlende auf die Einkaufsliste setzen.
   (`apps/api/src/live/hub.ts`), immer erst nach dem Commit; mehrere Prozesse bräuchten LISTEN/NOTIFY.
   Alle 25 s kommt ein Lebenszeichen, dabei wird die Sitzung neu geprüft. Offen ist der Strom nur,
   solange die Einkaufsliste sichtbar ist.
-- **Offline:** Die offene Liste liegt im Service Worker bzw. in IndexedDB. Abhaken und freie Einträge
-  landen offline in einer Warteschlange und werden beim nächsten Netz abgeglichen. Konflikte pro
-  Eintrag: „abgehakt" gewinnt gegen „offen", sonst der letzte Schreiber.
+- **Offline** (Slice 21, `apps/web/src/lib/shopping-store.ts`): Alle Listen der Familie liegen samt
+  Katalog in IndexedDB und werden bei jedem App-Start aufgefrischt, egal auf welcher Seite. Abhaken
+  und Hinzufügen gehen mit und ohne Netz denselben Weg: Warteschlange auf dem Gerät, sofort
+  sichtbar, dann der Reihe nach gesendet. Alles andere braucht eine Verbindung. Der Service Worker
+  liefert nur die App-Hülle. **Konflikte** entscheidet der Server, nie die Uhr eines Geräts:
+  „abgehakt“ gewinnt, und ist es inzwischen mehr geworden, sagt die App das; wieder öffnen nimmt nur
+  den Haken zurück, den man gesehen hat (`seen`); ein Eintrag trägt einen Schlüssel und kommt so
+  genau einmal an. Eine gelöschte Zutat kommt als Freitext auf die Liste; was nicht übernommen
+  werden konnte, wird beim Namen genannt.
 
 ## 2.9 Navigations-, Design- und Barrierefreiheits-Konzept
 
@@ -804,6 +816,9 @@ Veröffentlichung durch den Autor.
   „Linsensuppe mit Möhren“ im Styleguide, mit einer kleinen Varianz von bis zu fünf Bildern; in der
   Gerichteliste **und im Wochenplan**. Vorschlag: die Variante folgt fest aus der ID des Gerichts,
   damit sie überall gleich bleibt, und die Farben passen zu Theme und Dunkelmodus.
+- **Backlog — Bilder für die Zutaten** (2026-12-19, Wunsch des Autors): Zutaten zeigen ein Bild statt
+  nur Text. Offen: wo überall (Katalog, Zutatenzeilen, Einkaufsliste) und woher die Bilder kommen
+  (eigene Fotos, mitgelieferter Satz passend zu den Vorgabe-Zutaten, Symbol als Ersatz).
 - **Slice 12 — Gerichte:** Liste als Karten mit Suche und Filtern, Anzeige-/Bearbeiten-Maske,
   Zutatenliste, Bewertung, Kindertauglichkeit, Frequenz, Monate/Wochentage/Mahlzeiten.
   **Umgesetzt (0.3.0-slice.3, 2026-12-18).** Entscheidungen des Autors: die **Mahlzeiten-Vorliebe
@@ -939,6 +954,19 @@ durch den Autor.
   `401` erneuerten die Sitzung mehrfach, was der Server als gestohlenes Token wertet und alle
   Sitzungen des Mitglieds beendet; und ein Funkloch beim Erneuern führte zur Anmeldung.
 - **Slice 21 — Offline:** Service Worker, IndexedDB-Warteschlange, Abgleich und Konfliktregel.
+  **Umgesetzt (0.5.0-slice.3, 2026-12-19).** Entscheidungen des Autors: **alle Listen** liegen auf dem
+  Gerät, aufgefrischt **bei jedem App-Start**; ohne Netz gestartet, öffnet die App die
+  **Einkaufsliste**; bei inzwischen größerer Menge bleibt der Haken, **mit Hinweis**; die
+  Wiederverwendungs-Erkennung wird für Familien gelockert (§2.5). Weitere Festlegungen: kein
+  Änderungszähler, kein Background Sync (Safari kennt ihn nicht, und der Service Worker käme nicht
+  an die Sitzung), gesendet wird bei offener App. Wer angemeldet ist, merkt sich das Gerät ohne
+  Token; antwortet der Server beim Start 4 s nicht, geht es damit los. „Keine Verbindung“ richtet
+  sich nach gescheiterten Anfragen, nicht nach `navigator.onLine`. Abmelden löscht alles vom Gerät,
+  fragt bei ungesendeten Änderungen nach und braucht den Server, weil nur er das Cookie
+  zurücknehmen kann. Beendet der Server die Sitzung, verschwinden die Listen; Ungesendetes wartet
+  auf dasselbe Mitglied.
+  Die Prüfung im Produktions-Image fand: nach einem Server-Update
+  blieb die alte App-Hülle aktiv, bis alle Fenster geschlossen waren; behoben (`skipWaiting`).
 
 ## Paket Kühlschrank (→ 0.6.0)
 

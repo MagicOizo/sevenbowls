@@ -8,7 +8,7 @@ import {
   type ShoppingFinished,
   type ShoppingItem,
   type ShoppingItemChange,
-  type ShoppingItemInput,
+  type ShoppingItemAddition,
   type ShoppingList,
   type ShoppingPlanDish,
   type ShoppingSum,
@@ -137,14 +137,14 @@ interface ItemRow {
   amount: string | null;
   unit: string | null;
   dishes: string[];
-  checked: boolean;
+  checked_at: Date | null;
   checked_by: string | null;
 }
 
 const SELECT_ITEMS = `
   SELECT s.id, s.ingredient_id, COALESCE(i.name, s.text) AS name,
          COALESCE(i.category_id, s.category_id) AS category_id,
-         s.amount, s.unit, s.dishes, s.checked_at IS NOT NULL AS checked,
+         s.amount, s.unit, s.dishes, s.checked_at,
          u.display_name AS checked_by
     FROM shopping_items s LEFT JOIN ingredients i ON i.id = s.ingredient_id
          LEFT JOIN users u ON u.id = s.checked_by`;
@@ -157,7 +157,8 @@ const toItem = (row: ItemRow): ShoppingItem => ({
   amount: toAmount(row.amount),
   unit: toUnit(row.unit),
   dishes: row.dishes,
-  checked: row.checked,
+  checked: row.checked_at !== null,
+  checkedAt: row.checked_at?.toISOString() ?? null,
   checkedBy: row.checked_by,
 });
 
@@ -259,13 +260,20 @@ async function holdIngredients(
   return new Map(result.rows.map((row) => [row.id, row.status]));
 }
 
-/** Adds one thing by hand: an ingredient of the catalogue or a free entry. */
+/** Longer than a session lasts without use, so no device comes back with an older key. */
+const KEYS_KEPT = '100 days';
+
+/**
+ * Adds one thing by hand: an ingredient of the catalogue or a free entry. With
+ * a key known already nothing is added again; `id` is the item of back then,
+ * null when it is gone.
+ */
 export async function addShoppingItem(
   client: PoolClient,
   familyId: string,
   listId: string,
-  input: ShoppingItemInput,
-): Promise<{ id: string; merged: boolean }> {
+  input: ShoppingItemAddition,
+): Promise<{ id: string | null; merged: boolean }> {
   const ingredientId = 'ingredientId' in input ? input.ingredientId : null;
   if (ingredientId !== null) {
     const status = (await holdIngredients(client, [ingredientId])).get(ingredientId);
@@ -277,13 +285,31 @@ export async function addShoppingItem(
     }
   }
   await lockList(client, listId);
-  return putOnList(client, familyId, listId, {
+  // Under the lock, so that the same key sent twice at once adds once.
+  const known = await client.query<{ item_id: string | null }>(
+    'SELECT item_id FROM shopping_additions WHERE key = $1',
+    [input.key ?? null],
+  );
+  if (known.rows[0]) return { id: known.rows[0].item_id, merged: false };
+  const added = await putOnList(client, familyId, listId, {
     ingredientId,
     text: 'text' in input ? input.text : null,
     amount: input.amount,
     unit: input.unit,
     dishes: [],
   });
+  if (input.key !== undefined) {
+    await client.query(
+      'INSERT INTO shopping_additions (family_id, key, list_id, item_id) VALUES ($1, $2, $3, $4)',
+      [familyId, input.key, listId, added.id],
+    );
+    await client.query(
+      `DELETE FROM shopping_additions
+        WHERE list_id = $1 AND created_at < now() - $2::interval`,
+      [listId, KEYS_KEPT],
+    );
+  }
+  return added;
 }
 
 /** Changes an item; text and category only of a free entry, an ingredient has its own. */
@@ -335,20 +361,28 @@ export async function updateShoppingItem(
 
 /**
  * Ticks an item off for this member, or opens it again (null). Doing it twice
- * changes nothing: the one who was first stays named.
+ * changes nothing: the one who was first stays named. `seen` is the tick that
+ * opening again takes back; a newer one stays (§2.8). The client knows it in
+ * milliseconds, the table in microseconds.
  */
 export async function checkShoppingItem(
   client: PoolClient,
   id: string,
   checkedBy: string | null,
+  seen: string | null = null,
 ): Promise<void> {
   const result = await client.query(
     `UPDATE shopping_items
-        SET checked_at = CASE WHEN $2::text IS NOT NULL THEN COALESCE(checked_at, now()) END,
-            checked_by = CASE WHEN $2::text IS NULL THEN NULL
-                              WHEN checked_at IS NULL THEN $2 ELSE checked_by END
-      WHERE id = $1`,
-    [id, checkedBy],
+        SET checked_at = CASE WHEN $2::text IS NOT NULL THEN COALESCE(checked_at, now())
+                              WHEN newer THEN checked_at END,
+            checked_by = CASE WHEN $2::text IS NOT NULL AND checked_at IS NULL THEN $2
+                              WHEN $2::text IS NOT NULL OR newer THEN checked_by END
+       FROM (SELECT id AS own,
+                    COALESCE(date_trunc('milliseconds', checked_at) <> $3::timestamptz, false)
+                      AS newer
+               FROM shopping_items WHERE id = $1 FOR UPDATE) AS current
+      WHERE id = current.own`,
+    [id, checkedBy, seen],
   );
   if (result.rowCount === 0) throw notFound();
 }

@@ -143,10 +143,16 @@ describe('shopping lists', () => {
   const detail = (client: Client, id: string) =>
     made<ShoppingListDetail>(client.get(`/shopping/lists/${id}`), 200);
 
-  const add = (client: Client, listId: string, body: object) =>
+  const addKeyed = (client: Client, listId: string, body: object) =>
     made<ShoppingItemAdded>(
       client.post(`/shopping/lists/${listId}/items`, { amount: null, unit: null, ...body }),
     );
+
+  async function add(client: Client, listId: string, body: object) {
+    const { item, merged } = await addKeyed(client, listId, body);
+    assert.ok(item);
+    return { item, merged };
+  }
 
   const planned = async (client: Client) =>
     (await made<ShoppingPlan>(client.get(`/shopping/plan?from=${DAY}&to=${DAY}`), 200)).dishes;
@@ -161,9 +167,9 @@ describe('shopping lists', () => {
     assert.deepEqual(inventory.unclassified, []);
     const tables = await owner.query(
       `SELECT 1 FROM pg_class WHERE relname = ANY ($1) AND relrowsecurity AND relforcerowsecurity`,
-      [['shopping_lists', 'shopping_items', 'shopping_plan_entries']],
+      [['shopping_lists', 'shopping_items', 'shopping_plan_entries', 'shopping_additions']],
     );
-    assert.equal(tables.rowCount, 3);
+    assert.equal(tables.rowCount, 4);
     const check = await owner.query<{ definition: string }>(
       `SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint
         WHERE conrelid = 'shopping_items'::regclass AND contype = 'c'
@@ -304,6 +310,55 @@ describe('shopping lists', () => {
       ),
     );
     assert.deepEqual(brief((await detail(member, list.id)).items), [['Eier', 6, 'piece', []]]);
+  });
+
+  test('an addition sent again with its key adds nothing, even at once', async (t) => {
+    if (!pool) return t.skip('no test database');
+    const member = await as(USERS.member.id);
+    const milk = await ingredient(member, 'Milch', 'dairy');
+    const list = await newList(member);
+    const addition = { ingredientId: milk.id, amount: 1, unit: 'l', key: '0a'.repeat(16) };
+    const answers = await Promise.all(
+      Array.from({ length: 4 }, () => addKeyed(member, list.id, addition)),
+    );
+    const ids = new Set(answers.map(({ item }) => item?.id));
+    assert.equal(ids.size, 1);
+    assert.deepEqual(brief((await detail(member, list.id)).items), [['Milch', 1, 'l', []]]);
+    assert.equal(
+      (await addKeyed(member, list.id, { ...addition, key: '0b'.repeat(16) })).merged,
+      true,
+    );
+
+    // Another family may use the same key for itself.
+    const stranger = await as(STRANGER.id);
+    const theirs = await newList(stranger);
+    const own = await addKeyed(stranger, theirs.id, { text: 'Eis', key: addition.key });
+    assert.equal(own.item?.name, 'Eis');
+
+    await member.delete(`/shopping/items/${[...ids][0]!}`);
+    assert.equal((await addKeyed(member, list.id, addition)).item, null);
+    assert.deepEqual((await detail(member, list.id)).items, []);
+  });
+
+  test('opening again takes back the tick that was seen, not a newer one', async (t) => {
+    if (!pool) return t.skip('no test database');
+    const member = await as(USERS.member.id);
+    const child = await as(USERS.child.id);
+    const list = await newList(member);
+    const { item } = await add(member, list.id, { text: 'Brot' });
+    const put = (client: Client, body: object) =>
+      made<ShoppingItem>(client.put(`/shopping/items/${item.id}/checked`, body), 200);
+
+    const first = await put(member, { checked: true });
+    assert.ok(first.checkedAt);
+    assert.equal((await put(member, { checked: false, seen: first.checkedAt })).checked, false);
+    // Open already: nothing to take back.
+    assert.equal((await put(member, { checked: false, seen: first.checkedAt })).checked, false);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    const second = await put(child, { checked: true });
+    const kept = await put(member, { checked: false, seen: first.checkedAt });
+    assert.deepEqual(kept, second);
+    assert.equal((await put(member, { checked: false })).checkedAt, null);
   });
 
   test('finishing removes what is ticked and keeps the rest', async (t) => {
@@ -492,6 +547,7 @@ describe('shopping lists', () => {
       member.post(items, { text: 'X', amount: 1, unit: 'barrel' }),
       member.post(items, { text: 'x'.repeat(101), amount: null, unit: null }),
       member.post(items, { text: 'X', ingredientId: 'zAAAAAAAAAAA', amount: null, unit: null }),
+      member.post(items, { text: 'X', amount: null, unit: null, key: 'short' }),
       member.get('/shopping/plan?from=2026-06-01&to=2026-08-01'),
       member.post('/shopping/batch', { list: { name: 'X' }, entries: [], items: [] }),
     ];

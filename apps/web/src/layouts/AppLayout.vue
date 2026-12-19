@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { nextTick, ref, watch } from 'vue';
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 
 import SbLogo from '../design-system/components/SbLogo.vue';
+import { keepShoppingFresh } from '../lib/shopping-store';
 import { START_PATH } from '../router/paths';
 import AppFooter from './AppFooter.vue';
 import AppNav from './AppNav.vue';
@@ -22,6 +23,20 @@ import ProfileLink from './ProfileLink.vue';
 const { t } = useI18n();
 const route = useRoute();
 const main = ref<HTMLElement | null>(null);
+
+// The shopping list is kept for the shop from whatever page is open (Slice 21).
+function onReturn(): void {
+  if (document.visibilityState === 'visible') void keepShoppingFresh();
+}
+onMounted(() => {
+  onReturn();
+  document.addEventListener('visibilitychange', onReturn);
+  window.addEventListener('online', onReturn);
+});
+onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', onReturn);
+  window.removeEventListener('online', onReturn);
+});
 
 /**
  * After a navigation within the app, focus moves to the new page's heading,

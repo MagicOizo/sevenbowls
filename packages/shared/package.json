@@ -1,6 +1,6 @@
 {
   "name": "@sevenbowls/shared",
-  "version": "0.5.0-slice.2",
+  "version": "0.5.0-slice.3",
   "private": true,
   "description": "Rules and contracts shared between apps/api and apps/web.",
   "type": "module",

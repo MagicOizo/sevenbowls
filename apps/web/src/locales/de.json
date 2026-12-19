@@ -188,7 +188,6 @@
     "grown": "„{name}“: jetzt {quantity}.",
     "ticked": "„{name}“ ist abgehakt.",
     "reopened": "„{name}“ ist wieder offen.",
-    "tickFailed": "„{name}“ wurde nicht gespeichert.",
     "checked": "Abgehakt ({n})",
     "finish": "Einkauf abschließen",
     "finishTitle": "Einkauf abschließen?",
@@ -225,6 +224,17 @@
       "remove": "Entfernen",
       "saved": "„{name}“ ist gespeichert.",
       "removed": "„{name}“ ist von der Liste entfernt."
+    },
+    "offline": {
+      "hint": "Keine Verbindung. Abhaken und Hinzufügen gehen weiter.",
+      "waiting": "Eine Änderung wird gesendet, sobald wieder Netz da ist. | {n} Änderungen werden gesendet, sobald wieder Netz da ist.",
+      "from": "Stand: {time}.",
+      "needed": "Das geht nur mit Verbindung."
+    },
+    "news": {
+      "more": "Inzwischen mehr auf der Liste: {name}, {quantity}.",
+      "refused": "„{name}“ wurde nicht übernommen.",
+      "dismiss": "Verstanden"
     },
     "plan": {
       "title": "Einkauf aus dem Wochenplan",
@@ -399,6 +409,9 @@
     "cancel": "Abbrechen",
     "signOut": "Abmelden",
     "signOutHint": "Meldet dich auf diesem Gerät ab. Auf anderen Geräten bleibst du angemeldet.",
+    "unsentTitle": "Trotzdem abmelden?",
+    "unsent": "Eine Änderung an der Einkaufsliste ist noch nicht gesendet und geht beim Abmelden verloren. | {n} Änderungen an der Einkaufsliste sind noch nicht gesendet und gehen beim Abmelden verloren.",
+    "signOutOffline": "Zum Abmelden brauchst du eine Verbindung. Du bist noch angemeldet.",
     "about": "Über dich",
     "nameHint": "So sieht dich deine Familie in Sevenbowls.",
     "language": "Sprache",

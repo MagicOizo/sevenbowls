@@ -93,7 +93,8 @@ function adminDevFallback(): Plugin {
 
 /**
  * The family app as an installable PWA (§2.1). The service worker precaches
- * the app shell; offline work for the shopping list follows in Slice 21.
+ * the app shell; the shopping list itself is kept in IndexedDB (Slice 21,
+ * src/lib/shopping-store.ts).
  *
  * Navigations are answered from the cache only for the app's own paths — an
  * allowlist rather than a denylist, so the family bundle never has to name
@@ -146,6 +147,11 @@ function pwa(): PluginOption[] {
         FAMILY_PATH_PATTERN,
       ],
       cleanupOutdatedCaches: true,
+      // The plugin sets these two for `autoUpdate` only when it registers the
+      // worker itself, not from registerSW.js. Without them a new version waits
+      // until every window of the app is closed; a reload keeps the old one.
+      skipWaiting: true,
+      clientsClaim: true,
     },
   });
 }

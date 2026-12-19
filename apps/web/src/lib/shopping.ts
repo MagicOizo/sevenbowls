@@ -7,7 +7,9 @@ import {
   type ShoppingBatchResult,
   type ShoppingFinished,
   type ShoppingItem,
+  type ShoppingCheckInput,
   type ShoppingItemAdded,
+  type ShoppingItemAddition,
   type ShoppingItemChange,
   type ShoppingItemInput,
   type ShoppingList,
@@ -65,17 +67,30 @@ export function finishShopping(id: string): Promise<ShoppingFinished> {
 
 export function addShoppingItem(
   listId: string,
-  input: ShoppingItemInput,
+  input: ShoppingItemAddition,
+  timeoutMs: number,
 ): Promise<ShoppingItemAdded> {
-  return api<ShoppingItemAdded>(`/shopping/lists/${listId}/items`, { method: 'POST', body: input });
+  return api<ShoppingItemAdded>(`/shopping/lists/${listId}/items`, {
+    method: 'POST',
+    body: input,
+    timeoutMs,
+  });
 }
 
 export function changeShoppingItem(id: string, change: ShoppingItemChange): Promise<ShoppingItem> {
   return api<ShoppingItem>(`/shopping/items/${id}`, { method: 'PATCH', body: change });
 }
 
-export function checkShoppingItem(id: string, checked: boolean): Promise<ShoppingItem> {
-  return api<ShoppingItem>(`/shopping/items/${id}/checked`, { method: 'PUT', body: { checked } });
+export function checkShoppingItem(
+  id: string,
+  input: ShoppingCheckInput,
+  timeoutMs: number,
+): Promise<ShoppingItem> {
+  return api<ShoppingItem>(`/shopping/items/${id}/checked`, {
+    method: 'PUT',
+    body: input,
+    timeoutMs,
+  });
 }
 
 export function deleteShoppingItem(id: string): Promise<void> {

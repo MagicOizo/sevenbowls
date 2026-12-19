@@ -210,14 +210,16 @@ export async function insertRefreshToken(
     method: SignInMethod | null;
     sessionStartedAt: Date;
     expiresAt: Date;
+    /** The token this one replaces; null at a sign-in. */
+    rotatedFrom: string | null;
   },
 ): Promise<string> {
   const id = generateId('refreshToken');
   await db.query(
     `INSERT INTO refresh_tokens
        (id, user_id, audience, token_hash, session_id, device_label, sign_in_method,
-        session_started_at, expires_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+        session_started_at, expires_at, rotated_from)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
     [
       id,
       token.userId,
@@ -228,6 +230,7 @@ export async function insertRefreshToken(
       token.method,
       token.sessionStartedAt,
       token.expiresAt,
+      token.rotatedFrom,
     ],
   );
   return id;
@@ -299,6 +302,19 @@ export async function wasRotated(db: Queryable, record: RefreshTokenRecord): Pro
       WHERE later.session_id = $1 AND later.id <> token.id AND later.created_at >= token.created_at
       LIMIT 1`,
     [record.sessionId, record.id],
+  );
+  return (result.rowCount ?? 0) > 0;
+}
+
+/**
+ * Takes the token that replaced this one out of use, if nobody has renewed
+ * the session with it and it was not ended. Returns whether there was one.
+ */
+export async function revokeUnusedSuccessor(db: Queryable, id: string): Promise<boolean> {
+  const result = await db.query(
+    `UPDATE refresh_tokens SET revoked_at = now()
+      WHERE rotated_from = $1 AND revoked_at IS NULL AND expires_at > now()`,
+    [id],
   );
   return (result.rowCount ?? 0) > 0;
 }

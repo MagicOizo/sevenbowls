@@ -6,6 +6,26 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.5.0-slice.3 — 2026-12-19
+
+The shopping list works without a signal.
+
+- **In the shop without a network:** the app starts all the same and opens the shopping list. Ticking
+  off and adding go on and are sent by themselves once there is a connection. All lists are kept on
+  the device and refreshed whenever the app is opened, on any page.
+- **When two change the same thing:** ticked wins. If somebody has put more of it on the list
+  meanwhile, the app says so. Nothing is added twice, and what could not be taken over is named.
+- Everything else, such as editing an item or finishing the trip, needs a connection and says so.
+- **Signing out** removes the lists from the device, asks before unsent changes are lost, and needs a
+  connection.
+- **Fixed:** losing the signal at the wrong moment could sign a member out on all devices. A family's
+  session can now be renewed once more if the answer got lost. The admin area stays as strict as it was.
+- **Fixed:** after an update of the server, the app kept running in its old version until all its
+  windows had been closed. Now the next reload or start brings the new one.
+
+**Upgrading:** migration 018 runs on start. Working without a network needs HTTPS. If you publish a
+privacy policy, see the updated template: the lists are now stored in the browser.
+
 ## 0.5.0-slice.2 — 2026-12-19
 
 The shopping list is live.

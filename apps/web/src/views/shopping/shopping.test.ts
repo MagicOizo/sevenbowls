@@ -14,8 +14,10 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 
 import { i18n } from '../../lib/i18n';
 import { resetLegal } from '../../lib/legal';
+import { updateOffline } from '../../lib/offline-db';
 import { resetSession } from '../../lib/session';
 import { arrivalNotice, LIST_STORAGE_KEY } from '../../lib/shopping';
+import { resetShopping } from '../../lib/shopping-store';
 import { guardSession, routes } from '../../router';
 import { axeViolations } from '../../test/axe';
 import { type Call, stubFamilyApi, TEST_SESSION } from '../../test/family-api';
@@ -55,6 +57,7 @@ const item = (id: string, over: Partial<ShoppingItem>): ShoppingItem => ({
   unit: null,
   dishes: [],
   checked: false,
+  checkedAt: null,
   checkedBy: null,
   ...over,
 });
@@ -203,6 +206,7 @@ const status = () => wrapper.get('.sb-shopping__notice').text();
 
 beforeEach(() => {
   resetSession();
+  resetShopping();
   resetLegal();
   window.localStorage.clear();
   arrivalNotice.value = null;
@@ -252,18 +256,22 @@ test('a tick shows at once and is saved', async () => {
   expect(document.activeElement?.closest('[data-item]')?.getAttribute('data-item')).toBe(ONIONS.id);
 });
 
-test('a tick that cannot be saved is taken back and said', async () => {
+test('a tick the server refuses is taken back and said until it is read', async () => {
   stub({
     answer: ({ path }) =>
       path.endsWith('/checked')
-        ? Response.json({ error: { code: 'not_found', message: 'x' } }, { status: 404 })
+        ? Response.json({ error: { code: 'forbidden', message: 'x' } }, { status: 403 })
         : undefined,
   });
   await open();
   await wrapper.get(`[data-item="${FLOURS.id}"] input`).setValue(true);
   await flushPromises();
-  expect(wrapper.get('[role="alert"]').text()).toContain('„Mehl“ wurde nicht gespeichert.');
+  await flushPromises();
+  expect(wrapper.get('[role="alert"]').text()).toContain('„Mehl“ wurde nicht übernommen.');
   expect(wrapper.text()).toContain('Abgehakt (1)');
+  await button('Verstanden').trigger('click');
+  await flushPromises();
+  expect(wrapper.find('[role="alert"]').exists()).toBe(false);
 });
 
 test('two quick ticks of one item are saved in their order', async () => {
@@ -276,6 +284,7 @@ test('two quick ticks of one item are saved in their order', async () => {
   });
   await open();
   await wrapper.get(`[data-item="${FLOURS.id}"] input`).setValue(true);
+  await flushPromises();
   await wrapper.get(`[data-item="${FLOURS.id}"] input`).setValue(false);
   await flushPromises();
   expect(answers).toHaveLength(1);
@@ -299,8 +308,8 @@ test('adds an ingredient from the catalogue and what was typed', async () => {
   await field.trigger('keydown', { key: 'Enter' });
   await flushPromises();
   expect(writes(calls).map(({ body }) => body)).toEqual([
-    { ingredientId: ONION.id, amount: null, unit: null },
-    { ingredientId: FLOUR.id, amount: 500, unit: 'g' },
+    { ingredientId: ONION.id, amount: null, unit: null, key: expect.any(String) },
+    { ingredientId: FLOUR.id, amount: 500, unit: 'g', key: expect.any(String) },
   ]);
   expect(document.activeElement).toBe(field.element);
 });
@@ -379,7 +388,7 @@ test('a child ticks off and adds; the rest is there, but not for them', async ()
 async function openLive(path?: string) {
   const stream = liveStream();
   const now = {
-    lists: [WEEKLY, DRUGSTORE],
+    lists: [WEEKLY, DRUGSTORE].map((own) => ({ ...own, open: 2, checked: 1 })),
     items: [ONIONS, FLOURS, CANDLES],
     down: false,
   };
@@ -432,11 +441,27 @@ test('a list that cannot be read anew stays on screen', async () => {
   await settled();
   expect(row(FLOURS.id).exists()).toBe(true);
   expect(wrapper.find('[role="alert"]').exists()).toBe(false);
-  // A tick that fails as well is taken back, though nothing can be read.
+  expect(wrapper.text()).toContain('Keine Verbindung. Abhaken und Hinzufügen gehen weiter.');
+  // What needs the server says so; a tick and an addition wait for it.
+  for (const text of ['Aus dem Wochenplan', 'Neue Liste', 'Mehl bearbeiten']) {
+    expect(button(text).attributes('disabled')).toBeDefined();
+    expect(button(text).attributes('title')).toBe('Das geht nur mit Verbindung.');
+  }
   await row(FLOURS.id).get('input').setValue(true);
   await settled();
-  expect(wrapper.text()).toContain('Abgehakt (1)');
-  expect(wrapper.get('[role="alert"]').text()).toContain('„Mehl“ wurde nicht gespeichert.');
+  const field = wrapper.get<HTMLInputElement>('.sb-shopping__add input');
+  await field.setValue('Kaffee');
+  await field.trigger('keydown', { key: 'Enter' });
+  await settled();
+  expect(wrapper.text()).toContain('Abgehakt (2)');
+  expect(wrapper.text()).toContain('Kaffee');
+  expect(wrapper.text()).toContain('2 Änderungen werden gesendet');
+  expect(await axeViolations(wrapper.element as HTMLElement)).toEqual([]);
+
+  now.down = false;
+  window.dispatchEvent(new Event('online'));
+  await settled();
+  expect(wrapper.text()).not.toContain('Keine Verbindung');
 });
 
 test('under a dialog nothing changes until it is closed', async () => {
@@ -477,6 +502,42 @@ test('a tick on its way is not undone by news from before it', async () => {
   expect(wrapper.text()).toContain('Abgehakt (2)');
   saved();
   await settled();
+});
+
+test('started without a network, the app opens the list kept on this device', async () => {
+  await updateOffline('session', () => TEST_SESSION);
+  await updateOffline('copy', () => ({
+    userId: TEST_SESSION.user.id,
+    value: {
+      at: '2026-12-19T08:00:00Z',
+      lists: [WEEKLY],
+      items: { [WEEKLY.id]: [FLOURS] },
+      categories: CATEGORIES,
+      ingredients: [FLOUR],
+    },
+  }));
+  vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')));
+  const router = await open('/');
+  await settled();
+  expect(router.currentRoute.value.path).toBe('/shopping');
+  expect(row(FLOURS.id).exists()).toBe(true);
+  expect(wrapper.text()).toContain('Keine Verbindung.');
+  expect(wrapper.text()).toContain('Stand: 19.12.26');
+
+  // Signing out needs the server; with a change waiting, it is asked about.
+  await row(FLOURS.id).get('input').setValue(true);
+  await settled();
+  await router.push('/profile');
+  await flushPromises();
+  const leave = wrapper.get('[aria-labelledby="session-title"] button');
+  await leave.trigger('click');
+  await settled();
+  const dialog = wrapper.get('dialog[open]');
+  expect(dialog.text()).toContain('Eine Änderung an der Einkaufsliste ist noch nicht gesendet');
+  await dialog.findAll('button').at(-1)!.trigger('click');
+  await settled();
+  expect(wrapper.text()).toContain('Zum Abmelden brauchst du eine Verbindung.');
+  expect(router.currentRoute.value.path).toBe('/profile');
 });
 
 const DAYS = '/shopping/from-plan?from=2026-12-16&to=2026-12-20';

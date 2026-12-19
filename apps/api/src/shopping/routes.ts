@@ -1,4 +1,5 @@
 import {
+  ADDITION_KEY_PATTERN,
   isUnit,
   PERMISSIONS,
   SHOPPING_LIMITS,
@@ -60,9 +61,10 @@ const listSchema = z.strictObject({
 });
 
 // Strict: a body with an ingredient and a text is refused instead of losing one.
+const key = z.string().regex(ADDITION_KEY_PATTERN).optional();
 const newItemSchema = z.union([
-  z.strictObject({ ingredientId: id('ingredient'), amount, unit }),
-  z.strictObject({ text, amount, unit }),
+  z.strictObject({ ingredientId: id('ingredient'), amount, unit, key }),
+  z.strictObject({ text, amount, unit, key }),
 ]);
 
 const itemChangeSchema = z
@@ -73,7 +75,10 @@ const itemChangeSchema = z
   })
   .refine((body) => Object.values(body).some((value) => value !== undefined));
 
-const checkedSchema = z.strictObject({ checked: z.boolean() });
+const checkedSchema = z.strictObject({
+  checked: z.boolean(),
+  seen: z.iso.datetime().optional(),
+});
 
 const batchSchema = z.strictObject({
   list: z.union([z.strictObject({ id: id('shoppingList') }), listSchema]),
@@ -173,10 +178,13 @@ export function addShoppingRoutes(router: Router, deps: ApiDeps): void {
 
   router.post('/shopping/lists/:id/items', ...check, async (req, res) => {
     const listId = idOf(req, 'shoppingList');
-    const input = parseBody(newItemSchema, req.body);
+    const { key: ownKey, ...input } = parseBody(newItemSchema, req.body);
     const body: ShoppingItemAdded = await changing(res, async (client, familyId) => {
-      const { id: itemId, merged } = await addShoppingItem(client, familyId, listId, input);
-      return { item: await getShoppingItem(client, itemId), merged };
+      const { id: itemId, merged } = await addShoppingItem(client, familyId, listId, {
+        ...input,
+        ...(ownKey !== undefined ? { key: ownKey } : {}),
+      });
+      return { item: itemId === null ? null : await getShoppingItem(client, itemId), merged };
     });
     answer(res, body, 201);
   });
@@ -203,9 +211,9 @@ export function addShoppingRoutes(router: Router, deps: ApiDeps): void {
 
   router.put('/shopping/items/:id/checked', ...check, async (req, res) => {
     const itemId = idOf(req, 'shoppingItem');
-    const { checked } = parseBody(checkedSchema, req.body);
+    const { checked, seen } = parseBody(checkedSchema, req.body);
     const changed = await changing(res, async (client) => {
-      await checkShoppingItem(client, itemId, checked ? getAuthUser(res).id : null);
+      await checkShoppingItem(client, itemId, checked ? getAuthUser(res).id : null, seen ?? null);
       return getShoppingItem(client, itemId);
     });
     answer(res, changed);

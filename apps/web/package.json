@@ -1,6 +1,6 @@
 {
   "name": "@sevenbowls/web",
-  "version": "0.5.0-slice.2",
+  "version": "0.5.0-slice.3",
   "private": true,
   "description": "Sevenbowls frontend SPA.",
   "type": "module",
@@ -37,6 +37,7 @@
     "@vue/test-utils": "^2.6.0",
     "@vue/tsconfig": "^0.9.1",
     "axe-core": "^4.14.1",
+    "fake-indexeddb": "^6.2.9",
     "jsdom": "^31.3.0",
     "typescript": "~6.0",
     "vite": "^8.4.4",

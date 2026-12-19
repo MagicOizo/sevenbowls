@@ -26,6 +26,7 @@ const EXPECTED_TABLES = [
   'role_permissions',
   'roles',
   'schema_migrations',
+  'shopping_additions',
   'shopping_items',
   'shopping_lists',
   'shopping_plan_entries',

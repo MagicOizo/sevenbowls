@@ -1,6 +1,6 @@
 import { isLiveTopic, LIVE_HEARTBEAT_MS, type LiveTopic } from '@sevenbowls/shared';
 
-import { openStream } from './session';
+import { isUnreachable, openStream } from './session';
 
 /**
  * The family's live channel as the web app listens to it
@@ -39,9 +39,13 @@ export interface LiveConnection {
 /**
  * Listens until closed, connecting again whenever the stream ends.
  * `onChange` gets the topic that changed, or null each time the channel has
- * (re)opened: anything may have changed until then.
+ * (re)opened: anything may have changed until then. `onUnreachable` is called
+ * when it could not be opened for want of an answer.
  */
-export function listenLive(onChange: (topic: LiveTopic | null) => void): LiveConnection {
+export function listenLive(
+  onChange: (topic: LiveTopic | null) => void,
+  onUnreachable?: () => void,
+): LiveConnection {
   let closed = false;
   let current: AbortController | null = null;
   let waiting: ReturnType<typeof setTimeout> | undefined;
@@ -73,11 +77,13 @@ export function listenLive(onChange: (topic: LiveTopic | null) => void): LiveCon
       silence = setTimeout(() => own.abort(), SILENCE_MS);
     };
     heard();
+    let open = false;
     try {
       const reader = (await openStream('/events', own.signal)).getReader();
       // A fetch aborted while its answer is read rejects; a stand-in may not.
       own.signal.addEventListener('abort', () => void reader.cancel().catch(() => {}));
       if (current !== own) return;
+      open = true;
       onChange(null);
       const decoder = new TextDecoder();
       let buffer = '';
@@ -97,8 +103,9 @@ export function listenLive(onChange: (topic: LiveTopic | null) => void): LiveCon
           if (topic !== null) onChange(topic);
         }
       }
-    } catch {
+    } catch (error) {
       // Offline, a restart, a proxy's page: again in a while.
+      if (!open && current === own && isUnreachable(error)) onUnreachable?.();
     } finally {
       clearTimeout(silence);
       if (current === own) connectLater();

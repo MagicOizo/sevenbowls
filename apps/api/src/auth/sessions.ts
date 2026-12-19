@@ -3,7 +3,13 @@ import type { Request } from 'express';
 
 import type { Pool, Queryable } from '../db/pool.js';
 import { withTransaction } from '../db/transaction.js';
-import { type AuthFailure, type SourceIp, auditLogout, auditRefreshReuse } from '../lib/audit.js';
+import {
+  type AuthFailure,
+  type SourceIp,
+  auditLogout,
+  auditRefreshRepeated,
+  auditRefreshReuse,
+} from '../lib/audit.js';
 import { deviceLabel } from '../lib/device-label.js';
 import { generateId } from '../lib/ids.js';
 import { invalidRefreshToken } from './errors.js';
@@ -12,6 +18,7 @@ import {
   findRefreshToken,
   insertRefreshToken,
   revokeRefreshToken,
+  revokeUnusedSuccessor,
   revokeUserRefreshTokens,
   wasRotated,
 } from './repository.js';
@@ -48,6 +55,8 @@ export function originOf(req: Request, method: SignInMethod): SessionOrigin {
 interface ContinuedSession extends SessionOrigin {
   sessionId: string;
   startedAt: Date;
+  /** The refresh token that was shown for it. */
+  rotatedFrom: string;
 }
 
 /** What a sign-in or a refresh hands to the client. */
@@ -114,6 +123,7 @@ export async function issueSession(
     method: from.method,
     sessionStartedAt,
     expiresAt: refreshExpiresAt,
+    rotatedFrom: continued?.rotatedFrom ?? null,
   });
   const accessToken = await signAccessToken(keys, audience, { userId: user.id, sessionId });
   return { sessionId, accessToken, refreshToken, refreshExpiresAt, user };
@@ -123,12 +133,16 @@ export async function issueSession(
  * Rotates a refresh token: the presented one is revoked, a new one with the
  * same session start is issued.
  *
- * A token presented after it was rotated is the one reliable sign of theft —
- * the real client never shows an old token again. So every session of that
- * user in this world ends, and the event is audited. The known cost: if the
- * answer to a good rotation is lost on the way, the client shows the old token
- * and has to sign in again. The caller hears the same 401 either way, so an
- * attacker cannot tell whether he tripped the alarm.
+ * A token presented after it was rotated is the one reliable sign of theft, so
+ * every session of that user in this world ends, and the event is audited. The
+ * caller hears the same 401 either way, so an attacker cannot tell whether he
+ * tripped the alarm.
+ *
+ * One exception, for families only (Slice 21): as long as nobody has renewed
+ * the session with the successor, the answer that carried it may have been
+ * lost in a dead spot. The old token then counts once more, and the successor
+ * is void. A thief gains no more than time: either he or the member shows the
+ * void successor next, and that trips the alarm. An admin signs in again.
  */
 export async function refreshSession(
   pool: Pool,
@@ -149,7 +163,25 @@ export async function refreshSession(
     throw invalidRefreshToken();
   };
 
+  const reissue = (client: Queryable): Promise<IssuedSession> =>
+    issueSession(client, keys, audience, record.user, {
+      sessionId: record.sessionId,
+      startedAt: record.sessionStartedAt,
+      deviceLabel: record.deviceLabel,
+      method: record.method,
+      rotatedFrom: record.id,
+    });
+
   if (record.revokedAt !== null) {
+    if (audience === 'family' && sessionRefusal(record.user, audience) === null) {
+      const repeated = await withTransaction(pool, async (client) =>
+        (await revokeUnusedSuccessor(client, record.id)) ? reissue(client) : null,
+      );
+      if (repeated) {
+        auditRefreshRepeated({ user: record.user.id, ip });
+        return repeated;
+      }
+    }
     // A rotated token shown again was copied: end every session. One that was
     // ended on purpose (signed out on another device, logout, disabled) is
     // merely stale; the device it lived on just has to sign in again.
@@ -165,12 +197,7 @@ export async function refreshSession(
     // Conditional, so two requests racing with the same token cannot both
     // rotate it: the loser is treated exactly like a replay.
     if (!(await revokeRefreshToken(client, record.id))) return null;
-    return issueSession(client, keys, audience, record.user, {
-      sessionId: record.sessionId,
-      startedAt: record.sessionStartedAt,
-      deviceLabel: record.deviceLabel,
-      method: record.method,
-    });
+    return reissue(client);
   });
   return rotated ?? endChain();
 }

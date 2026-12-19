@@ -188,7 +188,6 @@
     "grown": "“{name}”: now {quantity}.",
     "ticked": "“{name}” is ticked off.",
     "reopened": "“{name}” is open again.",
-    "tickFailed": "“{name}” was not saved.",
     "checked": "Ticked off ({n})",
     "finish": "Finish shopping",
     "finishTitle": "Finish shopping?",
@@ -225,6 +224,17 @@
       "remove": "Remove",
       "saved": "“{name}” is saved.",
       "removed": "“{name}” is off the list."
+    },
+    "offline": {
+      "hint": "No connection. You can still tick off and add items.",
+      "waiting": "One change will be sent once you are back online. | {n} changes will be sent once you are back online.",
+      "from": "As of {time}.",
+      "needed": "This needs a connection."
+    },
+    "news": {
+      "more": "There is more on the list now: {name}, {quantity}.",
+      "refused": "“{name}” was not saved.",
+      "dismiss": "Got it"
     },
     "plan": {
       "title": "Shopping from the week plan",
@@ -399,6 +409,9 @@
     "cancel": "Cancel",
     "signOut": "Sign out",
     "signOutHint": "Signs you out on this device. Other devices stay signed in.",
+    "unsentTitle": "Sign out anyway?",
+    "unsent": "One change to the shopping list has not been sent yet and will be lost when you sign out. | {n} changes to the shopping list have not been sent yet and will be lost when you sign out.",
+    "signOutOffline": "Signing out needs a connection. You are still signed in.",
     "about": "About you",
     "nameHint": "This is how your family sees you in Sevenbowls.",
     "language": "Language",

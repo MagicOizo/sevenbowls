@@ -2,19 +2,19 @@
 import {
   faCalendarWeek,
   faCheckDouble,
+  faCloudArrowUp,
   faPen,
   faPlus,
   faTrashCan,
 } from '@fortawesome/free-solid-svg-icons';
 import {
-  type Category,
-  type Ingredient,
   PERMISSIONS,
   SHOPPING_LIMITS,
   type ShoppingItem,
   type ShoppingItemInput,
   type ShoppingList,
 } from '@sevenbowls/shared';
+import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome';
 import {
   computed,
   nextTick,
@@ -34,19 +34,15 @@ import SbCheckItem from '../../design-system/components/SbCheckItem.vue';
 import SbDialog from '../../design-system/components/SbDialog.vue';
 import SbTextField from '../../design-system/components/SbTextField.vue';
 import SbTypeahead from '../../design-system/components/SbTypeahead.vue';
-import { byName, categoryLabel, fetchCategories, fetchIngredients } from '../../lib/catalog';
-import { errorText } from '../../lib/error-text';
+import { byName, categoryLabel } from '../../lib/catalog';
+import { codeText, errorText } from '../../lib/error-text';
 import { listenLive, type LiveConnection } from '../../lib/live';
-import { permissions, session } from '../../lib/session';
+import { permissions } from '../../lib/session';
 import {
-  addShoppingItem,
   arrivalNotice,
   byCategory,
-  checkShoppingItem,
   createShoppingList,
   deleteShoppingList,
-  fetchShoppingList,
-  fetchShoppingLists,
   finishShopping,
   lastShoppingList,
   quantityText,
@@ -54,6 +50,18 @@ import {
   rememberShoppingList,
   renameShoppingList,
 } from '../../lib/shopping';
+import {
+  addItem,
+  dismissNews,
+  loadShopping,
+  offline,
+  sendChanges,
+  shoppingCopy,
+  shoppingLists,
+  shoppingNews,
+  tickItem,
+  waitingChanges,
+} from '../../lib/shopping-store';
 import { areaPath, SHOPPING_FROM_PLAN_PATH, shoppingListPath } from '../../router/paths';
 import ShoppingItemDialog from './ShoppingItemDialog.vue';
 
@@ -62,20 +70,29 @@ import ShoppingItemDialog from './ShoppingItemDialog.vue';
  * screen: the one in the address (`?list=`), else the one this device used
  * last, else the newest.
  *
- * A tick shows at once and is saved behind it: in the shop nobody waits for
- * the network between two shelves. What others change comes through the live
- * channel (Slice 20): an event says that something changed, and the page reads
- * it anew, quietly — nobody in the shop wants to hear of every tick elsewhere.
+ * A tick or an addition shows at once and is sent behind it, now or when there
+ * is a network again (Slice 21, lib/shopping-store.ts): in the shop nobody
+ * waits between two shelves. Everything else needs the server. What others
+ * change comes through the live channel (Slice 20): an event says that
+ * something changed, and the page reads it anew, quietly — nobody in the shop
+ * wants to hear of every tick elsewhere.
  */
 const { t, locale } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const listFieldId = useId();
 
-const lists = ref<ShoppingList[] | null>(null);
-const shown = ref<{ list: ShoppingList; items: ShoppingItem[] } | null>(null);
-const categories = ref<Category[]>([]);
-const ingredients = ref<Ingredient[]>([]);
+const lists = computed(() => shoppingLists.value?.map(({ list }) => list) ?? null);
+const categories = computed(() => shoppingCopy.value?.categories ?? []);
+const ingredients = computed(() => shoppingCopy.value?.ingredients ?? []);
+/** The list in the address, else the one used last, else the newest. */
+const shown = computed(() => {
+  const all = shoppingLists.value ?? [];
+  const candidates = [route.query.list, lastShoppingList()];
+  return (
+    candidates.map((id) => all.find(({ list }) => list.id === id)).find(Boolean) ?? all[0] ?? null
+  );
+});
 const loadFailed = ref(false);
 const notice = ref<string | null>(arrivalNotice.value);
 arrivalNotice.value = null;
@@ -86,96 +103,94 @@ const may = (permission: 'SHOPPING_CHECK' | 'SHOPPING_WRITE' | 'SHOPPING_DELETE'
 const mayCheck = may('SHOPPING_CHECK');
 const mayWrite = may('SHOPPING_WRITE');
 const mayDelete = may('SHOPPING_DELETE');
-const notAllowed = computed(() => (mayWrite.value ? undefined : t('shopping.readOnly')));
+const blocked = computed(() =>
+  offline.value
+    ? t('shopping.offline.needed')
+    : mayWrite.value
+      ? undefined
+      : t('shopping.readOnly'),
+);
+const canWrite = computed(() => mayWrite.value && !offline.value);
+const canDelete = computed(() => mayDelete.value && !offline.value);
+
+/** What goes on without a connection, what is waiting, and how old the lists are. */
+const offlineText = computed(() => {
+  const waiting = waitingChanges.value.length;
+  const time =
+    shoppingCopy.value &&
+    new Intl.DateTimeFormat(locale.value, { dateStyle: 'short', timeStyle: 'short' }).format(
+      new Date(shoppingCopy.value.at),
+    );
+  return [
+    t('shopping.offline.hint'),
+    ...(waiting > 0 ? [t('shopping.offline.waiting', { n: waiting }, waiting)] : []),
+    ...(time ? [t('shopping.offline.from', { time })] : []),
+  ].join(' ');
+});
 
 // --- loading ------------------------------------------------------------------
 
-/** Ticks on their way. A load that overlaps one may have read the state before it. */
-let saving = 0;
-let ticks = 0;
-let stale = false;
-let loads = 0;
 let running = 0;
 /** Counts the changes of the catalogue, and which of them is on screen. */
 let catalogNews = 0;
-let catalogShown = -1;
+let catalogShown = 0;
 
-/**
- * Reads the list on screen. `quiet` is for what nobody here asked for: it
- * leaves out the catalogue unless that changed, and a failure leaves the list
- * as it is, because in the shop an old list is worth more than none.
- */
-async function load(quiet = false): Promise<void> {
+/** Reads everything; only without any list to show is a failure worth a word. */
+async function load(): Promise<void> {
+  const news = catalogNews;
   running += 1;
   try {
-    await read(quiet);
-  } finally {
-    running -= 1;
-    if (running === 0 && wanted) refreshSoon();
-  }
-}
-
-async function read(quiet: boolean): Promise<void> {
-  // Of several loads on their way, only the latest counts.
-  const turn = (loads += 1);
-  const before = ticks;
-  const news = catalogNews;
-  const catalogue = !quiet || catalogShown < news;
-  if (saving > 0) {
-    stale = true;
-    return;
-  }
-  try {
-    const [all, groups, known] = await Promise.all([
-      fetchShoppingLists(),
-      catalogue ? fetchCategories() : categories.value,
-      catalogue ? fetchIngredients() : ingredients.value,
-    ]);
-    const candidates = [route.query.list, lastShoppingList()];
-    const list =
-      candidates.map((id) => all.find((other) => other.id === id)).find(Boolean) ?? all[0] ?? null;
-    const detail = list === null ? null : await fetchShoppingList(list.id);
-    if (turn !== loads) return;
-    if (ticks !== before) {
-      if (saving > 0) stale = true;
-      else void load(quiet);
-      return;
-    }
-    const previous = shown.value?.list;
-    const keepFocus = holdFocus();
-    lists.value = all;
-    categories.value = groups;
-    ingredients.value = known;
+    await loadShopping();
     catalogShown = Math.max(catalogShown, news);
-    shown.value = detail;
-    keepFocus();
-    if (detail) rememberShoppingList(detail.list.id);
     loadFailed.value = false;
-    if (quiet && previous && !all.some(({ id }) => id === previous.id)) {
-      failure.value = null;
-      notice.value = t('shopping.gone', { name: previous.name });
-      await router.replace(detail ? shoppingListPath(detail.list.id) : areaPath('shopping'));
-    }
   } catch {
-    if (turn !== loads) return;
-    if (quiet && lists.value !== null) {
-      // Connecting again, with growing pauses, reads the list anew as well.
-      live?.retry();
-      return;
-    }
-    lists.value = null;
-    shown.value = null;
-    loadFailed.value = true;
+    loadFailed.value = lists.value === null;
+  } finally {
+    ended();
   }
 }
 
-watch(
-  () => route.query.list,
-  () => {
-    // The same list named in the address, e.g. after opening it by default.
-    if (route.query.list !== shown.value?.list.id) void load();
-  },
-);
+/**
+ * For what nobody here asked for: leaves out the catalogue unless that
+ * changed, and a failure leaves the list as it is, because in the shop an old
+ * list is worth more than none.
+ */
+async function refresh(): Promise<void> {
+  const news = catalogNews;
+  running += 1;
+  try {
+    await loadShopping({ listId: shown.value?.list.id, catalogue: catalogShown < news });
+    catalogShown = Math.max(catalogShown, news);
+    loadFailed.value = false;
+  } catch {
+    // Connecting again, with growing pauses, reads the list anew as well.
+    live?.retry();
+  } finally {
+    ended();
+  }
+}
+
+function ended(): void {
+  running -= 1;
+  if (running === 0 && wanted) refreshSoon();
+}
+
+/** The list this device has just deleted itself, so nobody needs to be told. */
+let ownDeleted: string | null = null;
+
+watch(shown, (now, before) => {
+  holdFocus()();
+  if (now) rememberShoppingList(now.list.id);
+  const left = before?.list;
+  if (!left || left.id === now?.list.id || lists.value === null) return;
+  if (left.id === ownDeleted || lists.value.some(({ id }) => id === left.id)) return;
+  failure.value = null;
+  notice.value = t('shopping.gone', { name: left.name });
+  void router.replace(now ? shoppingListPath(now.list.id) : areaPath('shopping'));
+});
+
+// Another list: shown at once from this device, then as it is now.
+watch(() => route.query.list, refreshSoon);
 
 /** Changes in quick succession, such as two shoppers ticking, become one load. */
 const REFRESH_AFTER_MS = 150;
@@ -190,7 +205,7 @@ function refreshSoon(): void {
     // After the load on its way, and not under a dialog that asks about this list.
     if (running > 0 || dialog.value !== null || editing.value !== null) return;
     wanted = false;
-    void load(true);
+    void refresh();
   }, REFRESH_AFTER_MS);
 }
 
@@ -199,16 +214,21 @@ function onVisible(): void {
   catalogNews += 1;
   refreshSoon();
 }
+function onOffline(): void {
+  offline.value = true;
+}
 onMounted(() => {
   void load();
   document.addEventListener('visibilitychange', onVisible);
+  window.addEventListener('offline', onOffline);
   live = listenLive((topic) => {
     if (topic !== 'shopping') catalogNews += 1;
     refreshSoon();
-  });
+  }, onOffline);
 });
 onBeforeUnmount(() => {
   document.removeEventListener('visibilitychange', onVisible);
+  window.removeEventListener('offline', onOffline);
   live?.close();
   clearTimeout(refreshTimer);
 });
@@ -238,10 +258,6 @@ const checked = computed(() =>
 const root = useTemplateRef<HTMLElement>('root');
 const find = (selector: string) => root.value?.querySelector<HTMLElement>(selector) ?? null;
 
-/** The answers of one item come in the order of its ticks, however fast they were. */
-const queues = new Map<string, Promise<void>>();
-const lastTick = new Map<string, number>();
-
 /**
  * To be called before the rows change; the function it returns, right after.
  * The row with the focus may leave its group; whoever ticks by keyboard then
@@ -261,38 +277,17 @@ function holdFocus(): () => void {
 }
 
 function tick(item: ShoppingItem, value: boolean): void {
-  const keepFocus = holdFocus();
-  const before = { checked: item.checked, checkedBy: item.checkedBy };
-  item.checked = value;
-  item.checkedBy = value ? (session.value?.user.displayName ?? null) : null;
-  keepFocus();
+  if (!shown.value) return;
   failure.value = null;
   notice.value = value
     ? t('shopping.ticked', { name: item.name })
     : t('shopping.reopened', { name: item.name });
+  tickItem(shown.value.list.id, item, value);
+}
 
-  saving += 1;
-  const turn = (ticks += 1);
-  lastTick.set(item.id, turn);
-  const save = async (): Promise<void> => {
-    try {
-      await checkShoppingItem(item.id, value);
-    } catch (error) {
-      // What is saved counts, also when the item is gone by now.
-      stale = true;
-      const row = shown.value?.items.find(({ id }) => id === item.id);
-      if (row && lastTick.get(item.id) === turn) Object.assign(row, before);
-      notice.value = null;
-      failure.value = `${t('shopping.tickFailed', { name: item.name })} ${errorText(t, error)}`;
-    } finally {
-      saving -= 1;
-      if (saving === 0 && stale) {
-        stale = false;
-        void load(true);
-      }
-    }
-  };
-  queues.set(item.id, (queues.get(item.id) ?? Promise.resolve()).then(save));
+function dismiss(): void {
+  dismissNews();
+  void nextTick(() => find('h1')?.focus({ preventScroll: true }));
 }
 
 const note = (item: ShoppingItem): string | undefined =>
@@ -304,25 +299,19 @@ const ingredientOptions = computed(() =>
   byName(ingredients.value, locale.value).map(({ id, name }) => ({ value: id, label: name })),
 );
 
-async function add(input: ShoppingItemInput): Promise<void> {
+function add(input: ShoppingItemInput): void {
   const list = shown.value?.list;
   if (!list) return;
   // Choosing from the list took the focus away; the next thing to buy follows at once.
   void nextTick(() => find('.sb-shopping__add input')?.focus({ preventScroll: true }));
-  notice.value = null;
   failure.value = null;
-  try {
-    const { item, merged } = await addShoppingItem(list.id, input);
-    const quantity = quantityText(t, item, locale.value);
-    notice.value = merged
-      ? input.amount === null
-        ? t('shopping.already', { name: item.name })
-        : t('shopping.grown', { name: item.name, quantity })
-      : t('shopping.added', { name: item.name });
-    await load();
-  } catch (error) {
-    failure.value = errorText(t, error);
-  }
+  const { item, merged } = addItem(list.id, input);
+  const quantity = quantityText(t, item, locale.value);
+  notice.value = merged
+    ? input.amount === null
+      ? t('shopping.already', { name: item.name })
+      : t('shopping.grown', { name: item.name, quantity })
+    : t('shopping.added', { name: item.name });
 }
 
 function addTyped(typed: string): void {
@@ -331,7 +320,7 @@ function addTyped(typed: string): void {
     failure.value = t('shopping.tooLong', { max: SHOPPING_LIMITS.textMaxLength });
     return;
   }
-  void add(readEntry(typed, ingredients.value, locale.value));
+  add(readEntry(typed, ingredients.value, locale.value));
 }
 
 // --- dialogs ------------------------------------------------------------------
@@ -339,6 +328,8 @@ function addTyped(typed: string): void {
 type Dialog = 'create' | 'rename' | 'delete' | 'finish';
 const dialog = ref<Dialog | null>(null);
 const editing = ref<ShoppingItem | null>(null);
+/** The list the open dialog is about, whatever happens meanwhile. */
+const subject = ref<ShoppingList | null>(null);
 const name = ref('');
 const nameError = ref<string | undefined>(undefined);
 const dialogError = ref<string | null>(null);
@@ -361,7 +352,8 @@ function focusBack(): void {
 
 function open(kind: Dialog): void {
   rememberOpener();
-  name.value = kind === 'rename' ? (shown.value?.list.name ?? '') : '';
+  subject.value = shown.value?.list ?? null;
+  name.value = kind === 'rename' ? (subject.value?.name ?? '') : '';
   nameError.value = undefined;
   dialogError.value = null;
   dialog.value = kind;
@@ -407,7 +399,7 @@ const dialogTitle = computed(() => {
 
 /** What the open dialog does; returns the sentence that says it is done. */
 async function perform(kind: Dialog): Promise<string> {
-  const list = shown.value?.list;
+  const list = subject.value;
   const typed = name.value.trim();
   if (kind === 'create') {
     const created = await createShoppingList(typed);
@@ -421,11 +413,12 @@ async function perform(kind: Dialog): Promise<string> {
   }
   if (kind === 'finish') {
     // A tick still on its way would be left behind.
-    await Promise.all(queues.values());
+    if (!(await sendChanges())) throw new Error('Out of reach');
     const { removed } = await finishShopping(list.id);
     return t('shopping.finished', { n: removed }, removed);
   }
   await deleteShoppingList(list.id);
+  ownDeleted = list.id;
   await router.replace(areaPath('shopping'));
   return t('shopping.deleted', { name: list.name });
 }
@@ -466,20 +459,53 @@ async function submit(): Promise<void> {
     <header class="sb-shopping__header">
       <h1 tabindex="-1">{{ t('nav.shopping') }}</h1>
       <div class="sb-shopping__actions">
-        <SbButton v-if="mayWrite" :icon="faCalendarWeek" :to="SHOPPING_FROM_PLAN_PATH">
+        <SbButton
+          v-if="mayWrite"
+          :icon="faCalendarWeek"
+          :to="offline ? undefined : SHOPPING_FROM_PLAN_PATH"
+          :disabled="offline"
+          :title="blocked"
+        >
           {{ t('shopping.fromPlan') }}
         </SbButton>
         <SbButton
           variant="secondary"
           :icon="faPlus"
-          :disabled="!mayWrite"
-          :title="notAllowed"
+          :disabled="!canWrite"
+          :title="blocked"
           @click="open('create')"
         >
           {{ t('shopping.newList') }}
         </SbButton>
       </div>
     </header>
+
+    <p class="sb-shopping__offline" role="status">
+      <template v-if="offline">
+        <FontAwesomeIcon :icon="faCloudArrowUp" aria-hidden="true" />
+        <span>
+          {{ offlineText }}
+        </span>
+      </template>
+    </p>
+    <div v-if="shoppingNews.length > 0" class="sb-shopping__news" role="alert">
+      <ul>
+        <li v-for="news in shoppingNews" :key="news.id">
+          <template v-if="news.kind === 'more'">
+            {{
+              t('shopping.news.more', {
+                name: news.name,
+                quantity: quantityText(t, news.quantity, locale),
+              })
+            }}
+          </template>
+          <template v-else>
+            {{ t('shopping.news.refused', { name: news.name }) }} {{ codeText(t, news.code) }}
+          </template>
+        </li>
+      </ul>
+      <SbButton variant="secondary" @click="dismiss">{{ t('shopping.news.dismiss') }}</SbButton>
+    </div>
 
     <p v-if="loadFailed" class="sb-shopping__error" role="alert">{{ t('shopping.loadFailed') }}</p>
     <p v-else-if="lists === null" role="status">{{ t('shopping.loading') }}</p>
@@ -500,8 +526,8 @@ async function submit(): Promise<void> {
           icon-only
           :icon="faPen"
           :aria-label="t('shopping.rename', { name: shown.list.name })"
-          :disabled="!mayWrite"
-          :title="notAllowed"
+          :disabled="!canWrite"
+          :title="blocked"
           @click="open('rename')"
         />
         <SbButton
@@ -509,8 +535,8 @@ async function submit(): Promise<void> {
           icon-only
           :icon="faTrashCan"
           :aria-label="t('shopping.delete', { name: shown.list.name })"
-          :disabled="!mayDelete"
-          :title="notAllowed"
+          :disabled="!canDelete"
+          :title="blocked"
           @click="open('delete')"
         />
       </div>
@@ -564,8 +590,8 @@ async function submit(): Promise<void> {
               icon-only
               :icon="faPen"
               :aria-label="t('shopping.item.edit', { name: item.name })"
-              :disabled="!mayWrite"
-              :title="notAllowed"
+              :disabled="!canWrite"
+              :title="blocked"
               @click="edit(item)"
             />
           </li>
@@ -578,8 +604,8 @@ async function submit(): Promise<void> {
           <SbButton
             variant="secondary"
             :icon="faCheckDouble"
-            :disabled="!mayDelete"
-            :title="notAllowed"
+            :disabled="!canDelete"
+            :title="blocked"
             @click="open('finish')"
           >
             {{ t('shopping.finish') }}
@@ -617,7 +643,7 @@ async function submit(): Promise<void> {
           :error="nameError"
         />
         <p v-else-if="dialog === 'delete'">
-          {{ t('shopping.deleteConfirm', { name: shown?.list.name ?? '' }) }}
+          {{ t('shopping.deleteConfirm', { name: subject?.name ?? '' }) }}
         </p>
         <template v-else-if="dialog === 'finish'">
           <p>{{ t('shopping.finishConfirm', { n: checked.length }, checked.length) }}</p>
@@ -744,6 +770,40 @@ h3 {
   font-size: 0.9rem;
 }
 
+.sb-shopping__offline {
+  margin: 0;
+}
+
+.sb-shopping__offline:not(:empty) {
+  display: flex;
+  gap: 0.75rem;
+  align-items: baseline;
+  margin: 0 0 0.75rem;
+  padding: 0.75rem 1rem;
+  background-color: var(--sb-color-surface);
+  border: 1px solid var(--sb-color-border);
+  border-radius: var(--sb-radius-m);
+}
+
+.sb-shopping__news {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+  padding: 0.75rem 1rem;
+  background-color: var(--sb-color-surface);
+  border: 2px solid var(--sb-color-primary);
+  border-radius: var(--sb-radius-m);
+}
+
+.sb-shopping__news ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .sb-shopping__error {
   margin: 0 0 0.75rem;
   padding: 0.75rem 1rem;
@@ -752,7 +812,7 @@ h3 {
   border-radius: var(--sb-radius-m);
 }
 
-/* A tick that failed is far down the list: the message stays in sight. */
+/* What was added is far up the list: the message stays in sight. */
 .sb-shopping__failure {
   position: sticky;
   top: 0.5rem;

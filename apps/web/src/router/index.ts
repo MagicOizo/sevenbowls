@@ -17,7 +17,7 @@ import { fetchDefaultFamily } from '../lib/families';
 import { i18n } from '../lib/i18n';
 import { lastFamily } from '../lib/last-family';
 import { pageSubject } from '../lib/page-subject';
-import { ensureSession, session, sessionLost } from '../lib/session';
+import { ensureSession, session, sessionLost, startedOffline } from '../lib/session';
 import AreaView from '../views/AreaView.vue';
 import CategoriesView from '../views/dishes/CategoriesView.vue';
 import DishesLayout from '../views/dishes/DishesLayout.vue';
@@ -163,9 +163,12 @@ async function signInTarget(redirect?: string): Promise<RouteLocationRaw> {
   return { path: familyPath(slug, 'login'), ...(query ? { query } : {}) };
 }
 
-/** `/`: the week plan with a session, else a sign-in. */
+/** The first page with a session: the week plan, and without the server the one area that works. */
+const homeTarget = (): string => (startedOffline.value ? areaPath('shopping') : START_PATH);
+
+/** `/`: the app with a session, else a sign-in. */
 async function startTarget(): Promise<RouteLocationRaw> {
-  return (await ensureSession()) ? START_PATH : signInTarget();
+  return (await ensureSession()) ? homeTarget() : signInTarget();
 }
 
 /**
@@ -175,7 +178,7 @@ async function startTarget(): Promise<RouteLocationRaw> {
 async function skipOwnLogin(to: RouteLocationNormalized): Promise<RouteLocationRaw | true> {
   if (!(await ensureSession())) return true;
   const slug = String(to.params.slug).toLowerCase();
-  return session.value?.family?.slug === slug ? START_PATH : true;
+  return session.value?.family?.slug === slug ? homeTarget() : true;
 }
 
 /**

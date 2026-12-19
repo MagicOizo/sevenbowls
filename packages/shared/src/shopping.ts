@@ -155,6 +155,11 @@ export interface ShoppingItem extends Quantity {
   /** The names of the dishes it is for, as they were called then; empty when added by hand. */
   dishes: string[];
   checked: boolean;
+  /**
+   * When it was ticked off, by the server's clock; null while open. Whoever
+   * opens it again names the tick they saw ({@link ShoppingCheckInput}).
+   */
+  checkedAt: string | null;
   /** The name of who ticked it off; null while open, and for a member removed since. */
   checkedBy: string | null;
 }
@@ -168,10 +173,30 @@ export interface ShoppingListDetail {
 /** What `POST /api/v1/shopping/lists/:id/items` takes; a free entry goes to "Other". */
 export type ShoppingItemInput = Quantity & ({ ingredientId: string } | { text: string });
 
+/**
+ * The same with a key of the device's own making. Sent again with the same
+ * key, because the answer was lost, it adds nothing (Slice 21).
+ */
+export type ShoppingItemAddition = ShoppingItemInput & { key?: string };
+
+/** What a key looks like: 128 random bits in hex. */
+export const ADDITION_KEY_PATTERN = /^[0-9a-f]{32}$/;
+
 /** The item, new or the open one that took the addition. */
 export interface ShoppingItemAdded {
-  item: ShoppingItem;
+  /** Null when the key was known and its item is gone by now. */
+  item: ShoppingItem | null;
   merged: boolean;
+}
+
+/** What `PUT /api/v1/shopping/items/:id/checked` takes. */
+export interface ShoppingCheckInput {
+  checked: boolean;
+  /**
+   * When opening again: the `checkedAt` that was seen. If the item was ticked
+   * anew since, it stays ticked, for "ticked" wins. Without it, it opens.
+   */
+  seen?: string;
 }
 
 /** What `PATCH /api/v1/shopping/items/:id` takes; text and category only for a free entry. */

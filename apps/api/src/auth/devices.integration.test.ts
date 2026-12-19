@@ -11,7 +11,7 @@ import { insertUsers, testConfig, USERS } from '../test/fixtures.js';
 import { migratedWithAppRole, openTestDatabase } from '../test/harness.js';
 import { REFRESH_COOKIE } from './http.js';
 import { findUserById } from './repository.js';
-import { issueSession, refreshSession, type SessionOrigin } from './sessions.js';
+import { endSession, issueSession, refreshSession, type SessionOrigin } from './sessions.js';
 import { type Audience, createSigningKeys } from './tokens.js';
 
 const keys = createSigningKeys();
@@ -191,9 +191,44 @@ describe('signed-in devices', () => {
     assert.equal((await call('family', phone.accessToken).get('/me')).status, 401);
 
     const stolen = await signIn('family', USERS.member.id, LAPTOP);
-    const rotated = await refreshSession(pool, keys, 'family', stolen.refreshToken, undefined);
+    const second = await refreshSession(pool, keys, 'family', stolen.refreshToken, undefined);
+    const rotated = await refreshSession(pool, keys, 'family', second.refreshToken, undefined);
     await assert.rejects(refreshSession(pool, keys, 'family', stolen.refreshToken, undefined));
     assert.equal((await call('family', rotated.accessToken).get('/me')).status, 401);
+  });
+
+  test('a refresh whose answer was lost can be repeated until its successor is used', async (t) => {
+    if (!pool) return t.skip('no database');
+    const renew = (token: string) => refreshSession(pool!, keys, 'family', token, undefined);
+    const other = await signIn('family', USERS.member.id, LAPTOP);
+    const phone = await signIn('family', USERS.member.id, PHONE);
+    const lost = await renew(phone.refreshToken);
+    const lostAgain = await renew(phone.refreshToken);
+    const arrived = await renew(phone.refreshToken);
+    assert.equal(arrived.sessionId, phone.sessionId);
+    const { sessions } = (await call('family', arrived.accessToken).get('/sessions'))
+      .body as SessionList;
+    assert.equal(sessions.length, 2);
+
+    // The void successor turning up after all means two hold this session.
+    await assert.rejects(renew(lostAgain.refreshToken));
+    await assert.rejects(renew(lost.refreshToken));
+    for (const { accessToken } of [arrived, other]) {
+      assert.equal((await call('family', accessToken).get('/me')).status, 401);
+    }
+  });
+
+  test('a token is not repeated once the session was ended, nor for an admin', async (t) => {
+    if (!pool) return t.skip('no database');
+    const phone = await signIn('family', USERS.member.id, PHONE);
+    const lost = await refreshSession(pool, keys, 'family', phone.refreshToken, undefined);
+    await endSession(pool, 'family', lost.refreshToken, undefined);
+    await assert.rejects(refreshSession(pool, keys, 'family', phone.refreshToken, undefined));
+
+    const desk = await signIn('admin', USERS.serverAdmin.id, LAPTOP);
+    const next = await refreshSession(pool, keys, 'admin', desk.refreshToken, undefined);
+    await assert.rejects(refreshSession(pool, keys, 'admin', desk.refreshToken, undefined));
+    assert.equal((await call('admin', next.accessToken).get('/me')).status, 401);
   });
 
   test('server admins manage their own devices, apart from the family world', async (t) => {
