@@ -16,7 +16,8 @@ export interface ChoiceChip {
  * Real inputs under the look — checkboxes with `multiple`, radios without —
  * in a fieldset whose legend names the group, so the keyboard and screen
  * readers get what they know. A chosen pill is filled **and** shows a tick:
- * never colour alone (WCAG 1.4.1).
+ * never colour alone (WCAG 1.4.1). The tick's place is kept while it is not
+ * shown, so choosing never changes a pill's width and the row stays put.
  */
 const props = withDefaults(
   defineProps<{
@@ -75,12 +76,7 @@ function onChange(value: string, checked: boolean): void {
           :aria-label="option.longLabel"
           @change="onChange(option.value, ($event.target as HTMLInputElement).checked)"
         />
-        <FontAwesomeIcon
-          v-if="isChecked(option.value)"
-          :icon="faCheck"
-          class="sb-choice-chips__tick"
-          aria-hidden="true"
-        />
+        <FontAwesomeIcon :icon="faCheck" class="sb-choice-chips__tick" aria-hidden="true" />
         <span :aria-hidden="option.longLabel ? 'true' : undefined">{{ option.label }}</span>
       </label>
     </div>
@@ -116,12 +112,13 @@ function onChange(value: string, checked: boolean): void {
   align-items: center;
   gap: 0.35em;
   min-height: var(--sb-touch-target);
-  padding: 0 0.9rem;
+  padding: 0 0.9rem 0 0.65rem;
   border: 2px solid var(--sb-color-control-border);
   border-radius: var(--sb-radius-pill);
   background-color: var(--sb-color-surface);
   color: var(--sb-color-text);
-  font-weight: 600;
+  /* The same weight chosen or not: bolder letters would be wider. */
+  font-weight: 700;
   cursor: pointer;
 }
 
@@ -133,7 +130,6 @@ function onChange(value: string, checked: boolean): void {
   border-color: var(--sb-color-primary);
   background-color: var(--sb-color-primary);
   color: var(--sb-color-on-primary);
-  font-weight: 800;
 }
 
 /* Visually hidden, still focusable and announced. */
@@ -151,6 +147,11 @@ function onChange(value: string, checked: boolean): void {
 
 .sb-choice-chips__tick {
   font-size: 0.8em;
+  visibility: hidden;
+}
+
+.is-checked .sb-choice-chips__tick {
+  visibility: visible;
 }
 
 .sb-choice-chips__hint {

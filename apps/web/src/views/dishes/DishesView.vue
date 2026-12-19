@@ -6,6 +6,8 @@ import {
   type DishSummary,
   type Ingredient,
   PERMISSIONS,
+  type RecipeImport,
+  isHttpUrl,
 } from '@sevenbowls/shared';
 import { computed, nextTick, onMounted, ref, useId, useTemplateRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -30,6 +32,7 @@ import {
   filterToQuery,
 } from '../../lib/dishes';
 import { errorText } from '../../lib/error-text';
+import { handOver, readRecipePage, withScheme } from '../../lib/recipe-import';
 import { ApiError, permissions } from '../../lib/session';
 import { dishPath } from '../../router/paths';
 
@@ -38,8 +41,8 @@ import { dishPath } from '../../router/paths';
  * with a search over names and ingredients, filters and an order. The
  * whole list comes at once and is filtered here; the filter lives in the
  * address, so "back" from a dish finds the list as it was left. Creating
- * needs `dishes.write` and asks for the name only — the dish's page opens
- * in its form right after.
+ * needs `dishes.write` and asks for a name or a link to a recipe (Slice 14) —
+ * the dish's page opens in its form right after.
  */
 const { t, locale } = useI18n();
 const route = useRoute();
@@ -167,14 +170,26 @@ function minutesText(minutes: number | null): string | undefined {
 
 const createOpen = ref(false);
 const newName = ref('');
+const newUrl = ref('');
 const nameError = ref<string | undefined>(undefined);
+const urlError = ref<string | undefined>(undefined);
+/**
+ * The page behind the link, once read; `recipe` is null when that failed.
+ * Kept, so a name that is taken does not read the page again, and after a
+ * failure "Anlegen" makes the dish with just its name and the link.
+ */
+let readPage: { url: string; recipe: RecipeImport | null } | null = null;
+const reading = ref(false);
 const createError = ref<string | null>(null);
 const working = ref(false);
 const createButton = useTemplateRef<InstanceType<typeof SbButton>>('createButton');
 
 function openCreate(): void {
   newName.value = search.value.trim();
+  newUrl.value = '';
   nameError.value = undefined;
+  urlError.value = undefined;
+  readPage = null;
   createError.value = null;
   createOpen.value = true;
 }
@@ -184,28 +199,77 @@ function closeCreate(): void {
   void nextTick(() => (createButton.value?.$el as HTMLElement | undefined)?.focus());
 }
 
+/** Reads the page once per link. False when it could not be read; the dialog then says why. */
+async function readLink(url: string): Promise<boolean> {
+  if (readPage?.url === url) return true;
+  reading.value = true;
+  try {
+    readPage = { url, recipe: await readRecipePage(url) };
+    return true;
+  } catch (error) {
+    readPage = { url, recipe: null };
+    createError.value = `${errorText(t, error)} ${t('dishes.importFailedNext')}`;
+    return false;
+  } finally {
+    reading.value = false;
+  }
+}
+
 async function submitCreate(): Promise<void> {
-  const name = newName.value.trim();
+  if (working.value) return;
+  nameError.value = undefined;
+  urlError.value = undefined;
+  createError.value = null;
+  const url = withScheme(newUrl.value);
+  if (url !== '' && !isHttpUrl(url)) {
+    urlError.value = t('dish.urlInvalid');
+    return;
+  }
+  working.value = true;
+  try {
+    if (url !== '' && !(await readLink(url))) return;
+    // Closed while the page was read: then no dish is wanted.
+    if (createOpen.value) await create(url);
+  } finally {
+    working.value = false;
+  }
+}
+
+async function create(url: string): Promise<void> {
+  const recipe = url === '' ? null : (readPage?.recipe ?? null);
+  const ownName = newName.value.trim();
+  const name = ownName === '' ? (recipe?.name ?? '') : ownName;
   if (name === '') {
-    nameError.value = t('dishes.nameRequired');
+    nameError.value = recipe ? t('dishes.importNoName') : t('dishes.nameRequired');
     return;
   }
   if (name.length > DISH_LIMITS.nameMaxLength) {
     nameError.value = t('dishes.tooLong', { max: DISH_LIMITS.nameMaxLength });
     return;
   }
-  working.value = true;
-  createError.value = null;
   try {
-    const dish = await createDish(name);
+    const dish = await createDish({
+      name,
+      ...(url === '' ? {} : { recipeUrl: url }),
+      ...(recipe
+        ? {
+            description: recipe.description,
+            instructions: recipe.instructions,
+            prepMinutes: recipe.prepMinutes,
+            servings: recipe.servings,
+          }
+        : {}),
+    });
+    if (recipe) handOver({ dishId: dish.id, recipe, ownName: ownName !== '' });
     createOpen.value = false;
     await router.push({ path: dishPath(dish.id), query: { edit: '1' } });
   } catch (error) {
     const text = errorText(t, error);
-    if (error instanceof ApiError && error.code === 'dish_name_taken') nameError.value = text;
-    else createError.value = text;
-  } finally {
-    working.value = false;
+    if (error instanceof ApiError && error.code === 'dish_name_taken') {
+      // The page's name is the one that is taken: into the field, to be changed.
+      newName.value = name;
+      nameError.value = text;
+    } else createError.value = text;
   }
 }
 </script>
@@ -354,12 +418,23 @@ async function submitCreate(): Promise<void> {
       <form id="dish-create" novalidate @submit.prevent="submitCreate">
         <SbTextField
           v-model="newName"
-          required
           :label="t('dishes.fieldName')"
           :hint="t('dishes.createHint')"
           :error="nameError"
         />
+        <SbTextField
+          v-model="newUrl"
+          class="sb-dishes-list__link"
+          type="url"
+          inputmode="url"
+          :label="t('dishes.fieldLink')"
+          :hint="t('dishes.linkHint')"
+          :error="urlError"
+        />
       </form>
+      <p role="status">
+        <template v-if="reading">{{ t('dish.import.reading') }}</template>
+      </p>
       <p v-if="createError" class="sb-dishes-list__error" role="alert">{{ createError }}</p>
       <template #footer>
         <SbButton variant="ghost" @click="closeCreate">{{ t('dishes.cancel') }}</SbButton>
@@ -379,6 +454,10 @@ h1 {
 
 h1:focus {
   outline: none;
+}
+
+.sb-dishes-list__link {
+  margin-top: 1rem;
 }
 
 .sb-dishes-list__tools {

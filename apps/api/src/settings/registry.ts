@@ -146,6 +146,12 @@ export const SETTINGS = {
     min: 1,
     max: REGISTRATION_DAILY_LIMIT_MAX,
   },
+  /**
+   * Whether the recipe import may open addresses in private networks (Slice
+   * 14, lib/safe-fetch.ts). Off: on a hosted instance a member could
+   * otherwise make the server talk to its neighbours.
+   */
+  'import.privateNetworks': { type: 'bool', fallback: false },
 } as const satisfies Record<SettingKey, SettingDefinition>;
 
 /** The value a `type` resolves to. */

@@ -31,6 +31,11 @@ Fotos werden auf dem Server neu gespeichert, ohne ihre Metadaten (Kamera, Aufnah
 PDFs bleiben, wie sie sind. Abgerufen werden sie nur über Adressen, die die App einem angemeldeten
 Mitglied ausgibt und die nach einem halben Tag ungültig werden.
 
+**Rezept von einer Webseite übernehmen:** Auf euren Wunsch ruft der Server die Seite hinter einem
+Rezept-Link und ihr Bild ab. Die fremde Seite sieht dabei die Adresse dieses Servers, nicht eure;
+es werden keine Angaben über euch übermittelt. Schlägt ein Abruf fehl, steht der Name der fremden
+Seite mit eurer internen Kennung im Server-Protokoll.
+
 **Anmeldung:** Für Passkeys speichert der Server nur den öffentlichen Schlüssel. Anmelde-Codes per
 Mail werden nur als Hash gespeichert und verfallen nach wenigen Minuten.
 

@@ -63,6 +63,12 @@ const REGISTRATION_PATH = '/api/v1/registration';
  */
 const FILES_PATH = '/api/v1/files/';
 
+/**
+ * The recipe import (Slice 14): the two routes that make the server fetch
+ * something from elsewhere share one limit, beside the global one.
+ */
+const IMPORT_PATHS = ['/api/v1/recipe-import', '/api/v1/dishes/:id/image/import'];
+
 /** The admin sign-in and setup-link endpoints, under the strict admin rate limit. */
 const ADMIN_CEREMONY_PATHS = ['/admin/api/v1/auth/passkey', '/admin/api/v1/auth/setup'];
 
@@ -223,6 +229,7 @@ export function createApp(options: AppOptions = {}): Express {
       limiter(limits.global, (req) => req.originalUrl.startsWith(FILES_PATH)),
     );
     app.use(FILES_PATH, limiter(limits.files));
+    app.use(IMPORT_PATHS, limiter(limits.import));
     app.use(FAMILY_CEREMONY_PATHS, limiter(limits.auth));
     const registrationLimiter = limiter(limits.registration);
     app.use(REGISTRATION_PATH, (req, res, next) => {

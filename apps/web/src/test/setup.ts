@@ -21,3 +21,14 @@ if (typeof HTMLDialogElement !== 'undefined' && !HTMLDialogElement.prototype.sho
     this.dispatchEvent(new Event('close'));
   };
 }
+
+/**
+ * A clock that never goes back. Vue drops an event that looks older than its
+ * handler (`Date.now()` of both), and under WSL the system clock is set back
+ * now and then, by a second or more: a click in a test then did nothing, and
+ * some test failed, a different one each time. Fake timers replace `Date`
+ * themselves and are not affected.
+ */
+const systemNow = Date.now.bind(Date);
+let latest = 0;
+Date.now = () => (latest = Math.max(latest, systemNow()));

@@ -33,6 +33,7 @@ export const SETTING_KEYS = [
   'families.defaultId',
   'registration.enabled',
   'registration.dailyLimit',
+  'import.privateNetworks',
 ] as const;
 
 export type SettingKey = (typeof SETTING_KEYS)[number];

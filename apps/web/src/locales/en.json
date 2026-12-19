@@ -242,7 +242,10 @@
     "dish_name_taken": "You already have a dish of this name.",
     "ingredient_deleted": "One of the ingredients was deleted meanwhile. Please choose another.",
     "file_too_large": "The file is too large.",
-    "file_type_unsupported": "This file is not taken here: a picture (JPEG, PNG, WebP), for the recipe also a PDF."
+    "file_type_unsupported": "This file is not taken here: a picture (JPEG, PNG, WebP), for the recipe also a PDF.",
+    "import_unreachable": "The page could not be fetched. Some sites block automatic requests; addresses in a private network only work if the server admin allows them.",
+    "import_not_a_page": "There is no web page behind this link. You can upload a PDF as the dish’s recipe file.",
+    "import_no_recipe": "No recipe data was found on this page. Please enter the dish by hand; the link is kept."
   },
   "invitationResult": {
     "sent": "The invitation went by mail to {email}.",
@@ -548,12 +551,16 @@
     "add": "Add dish",
     "readOnly": "You do not have the right to do this.",
     "createTitle": "New dish",
-    "createHint": "You fill in the rest right after.",
+    "createHint": "You fill in the rest right after. With a recipe link the name may stay empty.",
     "fieldName": "Name",
     "nameRequired": "Please enter a name.",
     "tooLong": "At most {max} characters.",
     "create": "Add",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "fieldLink": "Link to the recipe (optional)",
+    "linkHint": "Takes over what the page offers: name, picture, ingredients, method …",
+    "importNoName": "The page does not give a name. Please enter one.",
+    "importFailedNext": "With a name, “Create” still adds the dish, link included."
   },
   "dish": {
     "back": "All dishes",
@@ -650,6 +657,34 @@
       "removed": "Removed.",
       "tooLarge": "The file is too large (at most {mb} MB).",
       "pdf": "PDF"
+    },
+    "import": {
+      "button": "Take over from the page",
+      "hint": "Reads the recipe behind the link and fills only what is still empty. It is saved with “Save”, only the picture at once.",
+      "reading": "Reading the page …",
+      "unstructured": "This page does not offer its recipe in a machine-readable form.",
+      "byHand": "Please enter the ingredients and the method by hand.",
+      "taken": "Taken over: {fields}.",
+      "nothingTaken": "Nothing was taken over.",
+      "kept": "Already filled in and left as it was: {fields}.",
+      "missing": "Not given on the page: {fields}.",
+      "imageFailed": "The picture could not be loaded.",
+      "linesDeclined": "The ingredients were not taken over; the button above fetches them again.",
+      "fields": {
+        "name": "name",
+        "image": "picture",
+        "description": "description",
+        "prepMinutes": "preparation time",
+        "servings": "servings",
+        "ingredients": "ingredients",
+        "instructions": "method"
+      },
+      "reviewTitle": "Check the ingredients",
+      "reviewIntro": "Each line as the page has it, and below what Sevenbowls reads from it. Switch off what you do not need.",
+      "new": "new",
+      "newHint": "New, goes under “Other”.",
+      "newCount": "All ingredients are known already. | One new ingredient will be added. | {n} new ingredients will be added.",
+      "accept": "Take over | Take over (1) | Take over ({n})"
     }
   }
 }

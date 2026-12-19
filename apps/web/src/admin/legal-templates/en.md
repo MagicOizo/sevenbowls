@@ -31,6 +31,10 @@ stored anew on the server, without their metadata (camera, place, time taken); P
 they are. They are fetched only through addresses the app hands to a signed-in member, which stop
 working after half a day.
 
+**Taking a recipe over from a web page:** when you ask for it, the server fetches the page behind a
+recipe link and its picture. The other site sees this server's address, not yours; nothing about you
+is sent to it. If a fetch fails, the server log notes the other site's name with your internal ID.
+
 **Signing in:** for passkeys the server stores only the public key. Sign-in codes sent by mail are
 stored only as a hash and expire after a few minutes.
 

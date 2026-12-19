@@ -96,6 +96,12 @@
         "unauthenticated": "Your session has ended.",
         "rate_limited": "Too many requests – try again in a moment.",
         "other": "That did not work. Please try again."
+      },
+      "import": {
+        "title": "Recipe import",
+        "intro": "Families can take over a recipe by its link. This server then fetches the page. It does not open addresses in private networks.",
+        "privateNetworks": "Also allow addresses in private networks",
+        "warning": "Only for a home network where you trust every family, e.g. for a recipe collection of your own in the LAN. Every member who may change dishes can then make the server call addresses in its network. The server itself and link-local addresses always stay blocked."
       }
     },
     "legal": {

@@ -37,8 +37,9 @@ export async function fetchTags(): Promise<string[]> {
   return listOf<string>((await api<TagList>('/tags')).tags);
 }
 
-export function createDish(name: string): Promise<Dish> {
-  return api<Dish>('/dishes', { method: 'POST', body: { name } });
+/** A new dish; whatever is left out starts empty. */
+export function createDish(input: Pick<DishInput, 'name'> & Partial<DishInput>): Promise<Dish> {
+  return api<Dish>('/dishes', { method: 'POST', body: input });
 }
 
 export function saveDish(id: string, input: DishInput): Promise<Dish> {

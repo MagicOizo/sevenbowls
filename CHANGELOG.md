@@ -6,6 +6,31 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.3.0-slice.5 — 2026-12-19
+
+Recipes from the web.
+
+- **Add a dish by its link:** the "new dish" dialog takes a link to a recipe beside, or instead of,
+  a name. The server reads the page and takes over what it offers: name, picture, description,
+  preparation time, servings, method and ingredients.
+- **"Take over from the page"** does the same in a dish's form. It fills only what is still empty;
+  nothing of yours is replaced.
+- **Ingredients are checked first:** each line as the page has it, with the amount, unit, ingredient
+  and note Sevenbowls read from it, all of it changeable. Ingredients you know already are matched,
+  singular and plural included; new ones are marked and added only when you take them over. A measure
+  Sevenbowls has no unit for ("8 oz") goes into the note.
+- **It says what happened:** what was taken over, what the page does not give, what was kept — and
+  when a page offers no machine-readable recipe, cannot be fetched or is not a web page, that and
+  what to do instead.
+- **Fixed:** choosing months, weekdays and the like no longer shifts the row; every choice keeps the
+  place for its tick.
+- **Operators:** the server now opens addresses its members type in. It connects to public addresses
+  only; a new setting allows private networks for a home lab (README, "Recipe import"). New limit
+  `RATE_LIMIT_IMPORT_MAX`. The privacy policy template has a paragraph on it.
+
+**Upgrading from 0.3.0-slice.4:** nothing to do; there is no migration. A host with an egress
+firewall has to let the app reach ports 80 and 443 for the import to work.
+
 ## 0.3.0-slice.4 — 2026-12-18
 
 Pictures and recipe files.

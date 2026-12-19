@@ -21,11 +21,18 @@ import { createRequireAuth, createRequirePermission, getAuthUser } from '../auth
 import { idOf } from '../catalog/routes.js';
 import type { PoolClient } from '../db/pool.js';
 import { withFamily } from '../db/transaction.js';
-import { processUpload, tooLarge, unsupported, type UploadPurpose } from '../files/process.js';
+import {
+  type ProcessedFile,
+  processUpload,
+  tooLarge,
+  unsupported,
+  type UploadPurpose,
+} from '../files/process.js';
 import { insertFile } from '../files/repository.js';
 import { type FileLinks, fileLinks, filesOf, putFile, removeFile } from '../files/service.js';
 import { generateId, isEntityId } from '../lib/ids.js';
 import { parseBody } from '../passkeys/shared.js';
+import { fetchPicture, importRecipe } from '../recipes/import.js';
 import {
   getDish,
   insertDish,
@@ -49,6 +56,9 @@ import {
  * multipart, no file name. The content is checked and converted first
  * (files/process.ts), written to the store, and only then recorded; the file
  * it replaces goes after the commit.
+ *
+ * The recipe import (Slice 14) reads a page into a preview, which the form
+ * takes over, and fetches the picture it names into the empty picture slot.
  */
 
 /** Trimmed text up to `max`; empty means none. */
@@ -66,6 +76,11 @@ const recipeUrl = optionalText(DISH_LIMITS.recipeUrlMaxLength).refine(
   (value) => value === null || isHttpUrl(value),
   { message: 'recipeUrl must be an http(s) URL' },
 );
+
+/** The address of a page or a picture to fetch; where it may lead is lib/safe-fetch.ts's to say. */
+const importSchema = z.object({
+  url: z.string().trim().refine(isHttpUrl, { message: 'url must be an http(s) URL' }),
+});
 
 const int = (min: number, max: number) => z.number().int().min(min).max(max);
 
@@ -226,11 +241,7 @@ export function addDishRoutes(router: Router, deps: ApiDeps): void {
     res.status(204).end();
   });
 
-  /**
-   * Fills a slot with an upload. The dish is looked at first, so a wrong ID
-   * costs no decoding; the file is written before the transaction and taken
-   * away again when it fails.
-   */
+  /** Fills a slot with an upload. The dish is looked at first, so a wrong ID costs no decoding. */
   async function upload(
     req: express.Request,
     res: Response,
@@ -241,14 +252,32 @@ export function addDishRoutes(router: Router, deps: ApiDeps): void {
     const data: unknown = req.body;
     if (!Buffer.isBuffer(data) || data.length === 0) throw unsupported();
     await inFamily(res, (client, _familyId, links) => getDish(client, dishId, links));
-    const file = await processUpload(data, purpose);
+    await fill(res, dishId, slot, await processUpload(data, purpose));
+  }
+
+  /**
+   * Puts a checked file into a slot and answers with the dish. It is written
+   * before the transaction and taken away again when that fails — or when
+   * `onlyEmpty` finds that somebody filled the slot in the meantime.
+   */
+  async function fill(
+    res: Response,
+    dishId: string,
+    slot: DishFileSlot,
+    file: ProcessedFile,
+    { onlyEmpty = false } = {},
+  ) {
     const familyId = familyOf(res);
     const fileId = generateId('file');
     await putFile(store, familyId, fileId, file);
     let result;
     try {
       result = await inFamily(res, async (client, _familyId, links) => {
-        await getDish(client, dishId, links, { lock: true });
+        const current = await getDish(client, dishId, links, { lock: true });
+        const taken = slot === 'image' ? current.image : current.recipeFile;
+        if (onlyEmpty && taken !== null) {
+          return { replaced: { id: fileId, kind: file.kind }, dish: current };
+        }
         await insertFile(client, familyId, fileId, file);
         const replaced = await setDishFile(client, dishId, slot, fileId);
         return { replaced, dish: await getDish(client, dishId, links) };
@@ -291,6 +320,29 @@ export function addDishRoutes(router: Router, deps: ApiDeps): void {
     upload(req, res, 'recipe', 'recipe'),
   );
   router.delete('/dishes/:id/recipe-file', ...write, (req, res) => clear(req, res, 'recipe'));
+
+  router.post('/recipe-import', ...write, async (req, res) => {
+    const { url } = parseBody(importSchema, req.body);
+    const recipe = await importRecipe(deps, getAuthUser(res).id, url);
+    res.set('Cache-Control', 'no-store');
+    res.json(recipe);
+  });
+
+  // Only into an empty slot: an import never replaces the family's own picture.
+  router.post('/dishes/:id/image/import', ...write, async (req, res) => {
+    const dishId = idOf(req, 'dish');
+    const { url } = parseBody(importSchema, req.body);
+    const dish = await inFamily(res, (client, _familyId, links) => getDish(client, dishId, links));
+    if (dish.image !== null) {
+      res.set('Cache-Control', 'no-store');
+      res.json(dish);
+      return;
+    }
+    const data = await fetchPicture(deps, getAuthUser(res).id, url);
+    await fill(res, dishId, 'image', await processUpload(data, 'dishImage'), {
+      onlyEmpty: true,
+    });
+  });
 
   router.get('/tags', ...read, async (_req, res) => {
     const body: TagList = { tags: await inFamily(res, listTags) };

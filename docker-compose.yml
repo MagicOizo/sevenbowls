@@ -38,6 +38,9 @@ services:
       # Encrypts the secrets in the system settings (the mail password). The
       # app does not start without it; keep it with your backups.
       CONFIG_ENCRYPTION_KEY: ${CONFIG_ENCRYPTION_KEY:-}
+      # Pages and pictures the recipe import may fetch per client address in 15
+      # minutes; empty means 60 (README, "Recipe import").
+      RATE_LIMIT_IMPORT_MAX: ${RATE_LIMIT_IMPORT_MAX:-}
     # Bound to the loopback interface by default: with a reverse proxy on this
     # host in front (the documented setup), anything reachable on another
     # interface would be reachable past the proxy — and so past its TLS and its

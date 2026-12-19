@@ -106,6 +106,16 @@ export const ERROR_CODES = {
    * a PDF where only a picture goes, or a picture that cannot be decoded.
    */
   FILE_TYPE_UNSUPPORTED: 'file_type_unsupported',
+  /**
+   * A page or picture to import could not be fetched: no answer, an error
+   * status, too large — or an address the server does not open. Always this
+   * one answer, so nobody can feel out the server's network with it.
+   */
+  IMPORT_UNREACHABLE: 'import_unreachable',
+  /** The link leads to something other than a web page, e.g. a PDF. */
+  IMPORT_NOT_A_PAGE: 'import_not_a_page',
+  /** The page has nothing to take over, not even a title. */
+  IMPORT_NO_RECIPE: 'import_no_recipe',
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];

@@ -6,6 +6,7 @@ import { useI18n } from 'vue-i18n';
 import SbButton from '../../design-system/components/SbButton.vue';
 import { adminApi } from '../api';
 import { adminPageName } from '../router';
+import ImportSection from '../settings/ImportSection.vue';
 import LegalSection from '../settings/LegalSection.vue';
 import MailSection from '../settings/MailSection.vue';
 import RegistrationSection from '../settings/RegistrationSection.vue';
@@ -41,6 +42,7 @@ onMounted(load);
       <MailSection :snapshot="snapshot" @saved="snapshot = $event" />
       <LegalSection :snapshot="snapshot" @saved="snapshot = $event" />
       <RegistrationSection :snapshot="snapshot" @saved="snapshot = $event" />
+      <ImportSection :snapshot="snapshot" @saved="snapshot = $event" />
     </template>
   </section>
 </template>

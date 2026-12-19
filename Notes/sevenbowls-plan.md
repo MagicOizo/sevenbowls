@@ -348,6 +348,13 @@ Eine öffentlich gehostete Instanz braucht ein Impressum (§ 5 DDG) und eine Dat
   Abruf ist ein SSRF-Risiko: nur http(s), Ziel-IP nach der Auflösung prüfen (private Netze
   standardmäßig gesperrt, per Systemeinstellung für das Home-Lab freigebbar), Zeit- und
   Größenlimit, keine Cookies.
+- **Umgesetzt mit Slice 14:** `apps/api/src/lib/safe-fetch.ts` ist der **einzige Weg**, auf dem der
+  Server eine eingetippte Adresse öffnet. Namen werden dort aufgelöst, nur geprüfte Adressen
+  verbunden (kein DNS-Rebinding), IP-Literale vorab und jede Weiterleitung neu geprüft (höchstens 5);
+  bei IPv6 ist nur `2000::/3` ohne Teredo, 6to4 und Doku-Netze offen. Ports 80/443, 10 s, Seite 3 MB
+  (danach abgeschnitten), Bild 15 MB, gezählt nach dem Entpacken. `import.privateNetworks` gibt
+  RFC 1918, CGNAT und ULA frei, dann auf jedem Port; Loopback und Link-Local nie. Nach außen gibt es
+  für gesperrt und nicht erreichbar **dieselbe** Antwort, der Grund steht als `IMPORT_FAILED` im Log.
 
 ## 2.7 Vorschläge
 
@@ -529,7 +536,7 @@ Scheiben zugeordnet.
 | 6 | Proxy im Container erreicht `127.0.0.1:3000` des Hosts nicht | README „Proxy in Docker“ → Betriebsreife |
 | 7 | geprüfte Traefik-Regeln; `PathPrefix(/admin)` trifft auch `/administrator` | Regeln → Betriebsreife; `/admin*` außerhalb von `/admin/` antwortet `404` → **erledigt in Slice 4** |
 | 8 | Mail: Absender = SMTP-Konto, 465 und 587, immer Textteil, Mails einzeln | Slice 5 (Versand einzeln auch für Einladungen in Slice 6/9) |
-| 9 | ausgehende Verbindungen dokumentieren; SSRF auch für IPv6 und Weiterleitungen | Liste → Betriebsreife; SSRF → Slice 14 |
+| 9 | ausgehende Verbindungen dokumentieren; SSRF auch für IPv6 und Weiterleitungen | Liste → Betriebsreife; SSRF → Slice 14 (**erledigt**, 0.3.0-slice.5) |
 | 10 | Version pinnen statt `latest`; Healthcheck, `read_only`, `cap_drop`, Limits so lassen | README → Betriebsreife; Härtung bleibt |
 
 ---
@@ -801,6 +808,16 @@ Veröffentlichung durch den Autor.
   vorab dieselben).
 - **Slice 14 — Import von Rezeptseiten:** Titel und Bild per Link, SSRF-Schutz — auch IPv6 (ULA
   `fc00::/7`, Link-Local `fe80::/10`, `::1`) und jede Weiterleitung erneut prüfen (§2.14 Punkt 9).
+  **Umgesetzt (0.3.0-slice.5, 2026-12-19).** Entscheidungen des Autors: übernommen wird **alles**, was
+  die Seite strukturiert mitliefert (schema.org), also auch Zubereitung und **Zutaten**; ausgelöst im
+  Anlegen-Dialog und am Rezept-Link im Formular; **gefüllt wird nur Leeres**; fehlen strukturierte
+  Daten, sagt eine Meldung das und was zu tun ist. Weitere Festlegungen: `POST /recipe-import` liefert
+  nur eine Vorschau, gespeichert wird mit dem Formular (das Bild sofort, `POST
+  /dishes/:id/image/import`, nur in den leeren Platz). Zutaten gehen immer durch die Prüfmaske; neue
+  kommen erst beim Übernehmen in den Katalog („Sonstiges“). Die Zerlegung
+  (`ingredient-lines.ts`, deutsch und englisch) rät nicht: ein Maß ohne passende Einheit landet in der
+  Notiz, zugeordnet wird nur bei gleichem Namen oder eindeutiger Ein-/Mehrzahl. Ohne schema.org
+  bleiben Titel, Bild und Beschreibung aus den `og:`-Angaben.
 - **Slice 15 — Papierkorb:** weich löschen, wiederherstellen, endgültig löschen (Familien-Admin).
   Für gelöschte Zutaten (2026-12-18): je Zutat die Gerichte, die sie verwenden, mit Link zum
   Gericht, um sie dort zu ersetzen; endgültig löschen nur ohne Verwendung.

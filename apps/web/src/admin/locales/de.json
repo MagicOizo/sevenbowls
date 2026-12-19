@@ -96,6 +96,12 @@
         "unauthenticated": "Deine Sitzung ist abgelaufen.",
         "rate_limited": "Zu viele Anfragen – versuch es gleich noch einmal.",
         "other": "Das hat nicht geklappt. Versuch es noch einmal."
+      },
+      "import": {
+        "title": "Rezept-Import",
+        "intro": "Familien können ein Rezept über seinen Link übernehmen. Dafür ruft dieser Server die Seite ab. Adressen in privaten Netzen öffnet er dabei nicht.",
+        "privateNetworks": "Auch Adressen in privaten Netzen erlauben",
+        "warning": "Nur für ein Heimnetz, in dem du allen Familien vertraust, etwa für eine eigene Rezeptsammlung im LAN. Jedes Mitglied, das Gerichte ändern darf, kann den Server damit Adressen in seinem Netz aufrufen lassen. Der Server selbst und Link-Local-Adressen bleiben immer gesperrt."
       }
     },
     "legal": {

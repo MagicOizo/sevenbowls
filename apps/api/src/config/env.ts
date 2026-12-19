@@ -56,6 +56,11 @@ export interface RateLimitConfig {
    * one address.
    */
   files: RateLimit;
+  /**
+   * The recipe import (Slice 14): each request makes the server open a page
+   * or a picture elsewhere. An import is two of them.
+   */
+  import: RateLimit;
 }
 
 /**
@@ -339,6 +344,10 @@ export function loadConfig(env: Env = process.env): AppConfig {
       files: {
         max: optionalCount(env, 'RATE_LIMIT_FILES_MAX', 1000),
         windowMs: MINUTE_MS,
+      },
+      import: {
+        max: optionalCount(env, 'RATE_LIMIT_IMPORT_MAX', 60),
+        windowMs: 15 * MINUTE_MS,
       },
     },
     publicUrl: url,

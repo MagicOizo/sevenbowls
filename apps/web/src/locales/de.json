@@ -242,7 +242,10 @@
     "dish_name_taken": "Ein Gericht mit diesem Namen habt ihr schon.",
     "ingredient_deleted": "Eine der Zutaten wurde inzwischen gelöscht. Bitte wählt eine andere.",
     "file_too_large": "Die Datei ist zu groß.",
-    "file_type_unsupported": "Diese Datei geht hier nicht: ein Bild (JPEG, PNG, WebP), für das Rezept auch ein PDF."
+    "file_type_unsupported": "Diese Datei geht hier nicht: ein Bild (JPEG, PNG, WebP), für das Rezept auch ein PDF.",
+    "import_unreachable": "Die Seite ließ sich nicht abrufen. Manche Seiten sperren automatische Abrufe; Adressen im privaten Netz gehen nur, wenn der Server-Admin sie freigibt.",
+    "import_not_a_page": "Unter diesem Link liegt keine Webseite. Ein PDF könnt ihr beim Gericht als Rezept-Datei hochladen.",
+    "import_no_recipe": "Auf dieser Seite wurden keine Rezeptdaten gefunden. Bitte tragt das Gericht von Hand ein; der Link bleibt erhalten."
   },
   "invitationResult": {
     "sent": "Die Einladung ging per Mail an {email}.",
@@ -548,12 +551,16 @@
     "add": "Gericht anlegen",
     "readOnly": "Dafür fehlt dir das Recht.",
     "createTitle": "Neues Gericht",
-    "createHint": "Alles Weitere füllt ihr gleich danach aus.",
+    "createHint": "Alles Weitere füllt ihr gleich danach aus. Mit einem Rezept-Link darf der Name leer bleiben.",
     "fieldName": "Name",
     "nameRequired": "Bitte einen Namen eingeben.",
     "tooLong": "Höchstens {max} Zeichen.",
     "create": "Anlegen",
-    "cancel": "Abbrechen"
+    "cancel": "Abbrechen",
+    "fieldLink": "Link zum Rezept (optional)",
+    "linkHint": "Was die Seite hergibt, wird übernommen: Name, Bild, Zutaten, Zubereitung …",
+    "importNoName": "Die Seite nennt keinen Namen. Bitte gebt einen ein.",
+    "importFailedNext": "Mit einem Namen legt „Anlegen“ das Gericht samt Link trotzdem an."
   },
   "dish": {
     "back": "Alle Gerichte",
@@ -650,6 +657,34 @@
       "removed": "Entfernt.",
       "tooLarge": "Die Datei ist zu groß (höchstens {mb} MB).",
       "pdf": "PDF"
+    },
+    "import": {
+      "button": "Von der Seite übernehmen",
+      "hint": "Liest das Rezept hinter dem Link und füllt nur, was noch leer ist. Gespeichert wird erst mit „Speichern“, nur das Bild sofort.",
+      "reading": "Die Seite wird gelesen …",
+      "unstructured": "Diese Seite stellt ihr Rezept nicht in maschinenlesbarer Form bereit.",
+      "byHand": "Zutaten und Zubereitung tragt ihr bitte von Hand ein.",
+      "taken": "Übernommen: {fields}.",
+      "nothingTaken": "Es wurde nichts übernommen.",
+      "kept": "Schon ausgefüllt und unverändert: {fields}.",
+      "missing": "Auf der Seite nicht angegeben: {fields}.",
+      "imageFailed": "Das Bild ließ sich nicht laden.",
+      "linesDeclined": "Die Zutaten wurden nicht übernommen; der Knopf oben holt sie noch einmal.",
+      "fields": {
+        "name": "Name",
+        "image": "Bild",
+        "description": "Beschreibung",
+        "prepMinutes": "Zubereitungszeit",
+        "servings": "Portionen",
+        "ingredients": "Zutaten",
+        "instructions": "Zubereitung"
+      },
+      "reviewTitle": "Zutaten prüfen",
+      "reviewIntro": "So steht es auf der Seite, und darunter, was Sevenbowls daraus liest. Schaltet aus, was ihr nicht braucht.",
+      "new": "neu",
+      "newHint": "Neu, kommt unter „Sonstiges“.",
+      "newCount": "Alle Zutaten sind schon bekannt. | Eine neue Zutat wird angelegt. | {n} neue Zutaten werden angelegt.",
+      "accept": "Übernehmen | Übernehmen (1) | Übernehmen ({n})"
     }
   }
 }

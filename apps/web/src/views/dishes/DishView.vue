@@ -5,6 +5,7 @@ import {
   faArrowUp,
   faArrowUpRightFromSquare,
   faChild,
+  faFileImport,
   faPen,
   faPlus,
   faStar,
@@ -27,6 +28,7 @@ import {
   OTHER_CATEGORY,
   PERMISSIONS,
   RECIPE_FILE_ACCEPT,
+  type RecipeImport,
   UNIT_KEYS,
   WEEKDAYS,
   isHttpUrl,
@@ -44,6 +46,8 @@ import SbTextArea from '../../design-system/components/SbTextArea.vue';
 import SbTextField from '../../design-system/components/SbTextField.vue';
 import SbTypeahead, { type TypeaheadOption } from '../../design-system/components/SbTypeahead.vue';
 import DishFileSlot from './DishFileSlot.vue';
+import ImportLinesDialog, { type AcceptedLine } from './ImportLinesDialog.vue';
+import ImportNotice from './ImportNotice.vue';
 import {
   byName,
   createIngredient,
@@ -67,6 +71,16 @@ import {
 } from '../../lib/dishes';
 import { errorText } from '../../lib/error-text';
 import { pageSubject } from '../../lib/page-subject';
+import {
+  IMPORT_FIELDS,
+  importDishImage,
+  type ImportField,
+  type ImportReport,
+  readRecipePage,
+  reportOf,
+  takeOver,
+  withScheme,
+} from '../../lib/recipe-import';
 import { ApiError, permissions } from '../../lib/session';
 import { areaPath } from '../../router/paths';
 
@@ -222,6 +236,7 @@ async function startEditing(): Promise<void> {
   if (!dish.value || !mayWrite.value) return;
   saveError.value = null;
   errors.value = { lines: {} };
+  resetImport();
   try {
     const [loadedIngredients, loadedCategories, loadedTags] = await Promise.all([
       fetchIngredients(),
@@ -250,6 +265,7 @@ async function stopEditing(): Promise<void> {
   editing.value = false;
   draft.value = null;
   pristine = '';
+  resetImport();
   if (route.query.edit !== undefined) await router.replace({ query: {} });
   await nextTick();
   document.querySelector<HTMLElement>('h1')?.focus();
@@ -426,13 +442,6 @@ function wholeNumber(text: string, max: number): number | null | undefined {
   return number >= 1 && number <= max ? number : undefined;
 }
 
-/** "example.org/rezept" is meant as a web address: it gets its https://. */
-function withScheme(url: string): string {
-  const value = url.trim();
-  if (value === '' || /^[a-z][a-z0-9+.-]*:/i.test(value)) return value;
-  return `https://${value}`;
-}
-
 /** The draft as the API takes it, or null after marking what is wrong. */
 function toInput(source: Draft): DishInput | null {
   const found: typeof errors.value = { lines: {} };
@@ -454,9 +463,7 @@ function toInput(source: Draft): DishInput | null {
 
   const lines: DishInput['lines'] = [];
   for (const line of source.lines) {
-    const empty =
-      line.ingredientId === null && line.amount.trim() === '' && line.note.trim() === '';
-    if (empty) continue;
+    if (isEmptyLine(line)) continue;
     const lineErrors: { ingredient?: string; amount?: string } = {};
     if (line.ingredientId === null) lineErrors.ingredient = t('dish.ingredientRequired');
     const amount = parseAmount(line.amount);
@@ -542,7 +549,15 @@ async function cancel(): Promise<void> {
 onMounted(async () => {
   window.addEventListener('beforeunload', beforeUnload);
   await load();
-  if (route.query.edit !== undefined && mayWrite.value) await startEditing();
+  if (route.query.edit !== undefined && mayWrite.value) {
+    await startEditing();
+    const arrived = takeOver(props.id);
+    // The dish was created with the page's texts; its picture and lines are still to come.
+    if (arrived && draft.value) {
+      const filled = new Set<ImportField>(arrived.ownName ? ['name'] : []);
+      await finishImport(arrived.recipe, filled);
+    }
+  }
 });
 
 onBeforeUnmount(() => {
@@ -617,6 +632,120 @@ async function pictureFailed(): Promise<void> {
   } catch {
     // The page keeps what it has; the placeholder stays.
   }
+}
+
+// --- taking a recipe over from its page (Slice 14) -----------------------------
+
+const importBusy = ref(false);
+const importError = ref<string | null>(null);
+const importReport = ref<ImportReport | null>(null);
+/** The page's ingredient lines while they are looked over; null when the review is closed. */
+const importLines = ref<string[] | null>(null);
+const linesOutcome = ref<'none' | 'taken' | 'declined'>('none');
+
+/** The report as shown: the ingredients count as taken only once somebody said so. */
+const shownReport = computed<ImportReport | null>(() => {
+  const report = importReport.value;
+  if (!report || importLines.value) return null;
+  return {
+    ...report,
+    taken: report.taken.filter(
+      (field) => field !== 'ingredients' || linesOutcome.value === 'taken',
+    ),
+    linesDeclined: linesOutcome.value === 'declined',
+  };
+});
+
+function resetImport(): void {
+  importError.value = null;
+  importReport.value = null;
+  importLines.value = null;
+  linesOutcome.value = 'none';
+}
+
+const isEmptyLine = (line: DraftLine): boolean =>
+  line.ingredientId === null && line.amount.trim() === '' && line.note.trim() === '';
+
+/** What the form has already, which an import leaves alone. */
+function filledFields(form: Draft): Set<ImportField> {
+  return new Set(
+    IMPORT_FIELDS.filter((field) => {
+      if (field === 'image') return dish.value?.image != null;
+      if (field === 'ingredients') return !form.lines.every(isEmptyLine);
+      return form[field].trim() !== '';
+    }),
+  );
+}
+
+/** Reads the page behind the recipe link and fills what is empty in the form. */
+async function importFromPage(): Promise<void> {
+  if (!draft.value || importBusy.value) return;
+  resetImport();
+  const url = withScheme(draft.value.recipeUrl);
+  const valid = isHttpUrl(url);
+  errors.value = { ...errors.value, recipeUrl: valid ? undefined : t('dish.urlInvalid') };
+  if (!valid) return;
+  importBusy.value = true;
+  try {
+    const recipe = await readRecipePage(url);
+    // The form may have been closed while the page was read.
+    const form = draft.value;
+    if (!form) return;
+    const filled = filledFields(form);
+    for (const field of ['name', 'description', 'instructions'] as const) {
+      if (!filled.has(field)) form[field] = recipe[field] ?? '';
+    }
+    for (const field of ['prepMinutes', 'servings'] as const) {
+      if (!filled.has(field)) form[field] = recipe[field]?.toString() ?? '';
+    }
+    await finishImport(recipe, filled);
+  } catch (error) {
+    importError.value = errorText(t, error);
+  } finally {
+    importBusy.value = false;
+  }
+}
+
+/** The parts of an import that are not plain fields: the lines to look over, and the picture. */
+async function finishImport(recipe: RecipeImport, filled: ReadonlySet<ImportField>): Promise<void> {
+  if (!dish.value) return;
+  const report = reportOf(recipe, filled);
+  if (report.taken.includes('ingredients')) importLines.value = recipe.ingredients;
+  else void focusImport();
+  if (recipe.imageUrl !== null && report.taken.includes('image')) {
+    fileBusy.value.image = true;
+    try {
+      const changed = await importDishImage(dish.value.id, recipe.imageUrl);
+      dish.value = { ...dish.value, image: changed.image, recipeFile: changed.recipeFile };
+    } catch {
+      report.imageFailed = true;
+      report.taken = report.taken.filter((field) => field !== 'image');
+    } finally {
+      fileBusy.value.image = false;
+    }
+  }
+  if (draft.value) importReport.value = report;
+}
+
+/** Back to the button, where the message about the import stands. */
+async function focusImport(): Promise<void> {
+  await nextTick();
+  const button = document.querySelector<HTMLElement>('[data-action="import"]');
+  button?.focus({ preventScroll: true });
+  // To the middle: at the edge, the phone's navigation bar would cover the message.
+  button?.scrollIntoView?.({ block: 'center' });
+}
+
+function closeImportLines(): void {
+  importLines.value = null;
+  if (linesOutcome.value === 'none') linesOutcome.value = 'declined';
+  void focusImport();
+}
+
+function acceptImportLines(lines: AcceptedLine[]): void {
+  if (draft.value) draft.value.lines = lines.map((line) => ({ ...line, key: nextKey++ }));
+  linesOutcome.value = 'taken';
+  closeImportLines();
 }
 
 // --- deleting -----------------------------------------------------------------
@@ -827,6 +956,23 @@ function closeDelete(): void {
           :hint="t('dish.recipeUrlHint')"
           :error="errors.recipeUrl"
         />
+        <div class="sb-dish__import">
+          <SbButton
+            variant="secondary"
+            :icon="faFileImport"
+            data-action="import"
+            :aria-disabled="importBusy"
+            @click="importFromPage"
+          >
+            {{ t('dish.import.button') }}
+          </SbButton>
+          <p class="sb-dish__muted">{{ t('dish.import.hint') }}</p>
+          <div role="status">
+            <p v-if="importBusy">{{ t('dish.import.reading') }}</p>
+            <ImportNotice v-else-if="shownReport" :report="shownReport" />
+          </div>
+          <p v-if="importError" class="sb-dish__error" role="alert">{{ importError }}</p>
+        </div>
         <DishFileSlot
           :legend="t('dish.files.recipe')"
           :hint="t('dish.files.recipeHint')"
@@ -1003,6 +1149,16 @@ function closeDelete(): void {
         </div>
       </form>
     </template>
+
+    <ImportLinesDialog
+      v-if="importLines"
+      :texts="importLines"
+      :ingredients="ingredients"
+      :categories="categories"
+      @created="ingredients = [...ingredients, $event]"
+      @accept="acceptImportLines"
+      @close="closeImportLines"
+    />
 
     <SbDialog :open="deleteOpen" :title="t('dish.deleteTitle')" @close="closeDelete">
       <form id="dish-delete" @submit.prevent="confirmDelete">
@@ -1294,6 +1450,17 @@ h2 {
   margin: 0;
   color: var(--sb-color-error-fg);
   font-size: 0.875rem;
+}
+
+.sb-dish__import {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.sb-dish__import p {
+  margin: 0;
 }
 
 .sb-dish__form-actions {

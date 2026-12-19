@@ -220,6 +220,22 @@ advice: fill in the controller, the hosting and the retention periods, and check
 instance. Markdown is shown without raw HTML and without images; links go only to http(s), mail
 addresses and this site.
 
+### Recipe import
+
+Members can take a recipe over by its link; the server then fetches that page and its picture. These
+are the only connections the app opens to addresses its users choose. It connects to public
+addresses on ports 80 and 443 only, checks every address after resolving the name and again on each
+redirect, sends no cookies, and stops after 10 seconds or 3 MB (a picture: 15 MB).
+
+Addresses in private networks (RFC 1918, 100.64.0.0/10, IPv6 ULA) are refused. In a home lab with a
+recipe collection of its own, `/admin/settings` can allow them, on any port. Leave that off on an
+instance with families you do not know: every member who may change dishes could make the server call
+its neighbours. Loopback, link-local (cloud metadata) and reserved addresses stay blocked either way.
+
+A failed fetch logs `IMPORT_FAILED` with the host and the reason; the member gets one general answer.
+`RATE_LIMIT_IMPORT_MAX` limits the fetches per client address in 15 minutes (default 60; one import
+is two of them, page and picture).
+
 ### Self-registration
 
 Off by default. Switched on at `/admin/settings`, anyone who finds the instance can create a family

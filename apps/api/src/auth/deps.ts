@@ -1,5 +1,6 @@
 import type { AppConfig } from '../config/env.js';
 import type { Pool } from '../db/pool.js';
+import type { SafeFetch } from '../lib/safe-fetch.js';
 import type { FileServices } from '../files/service.js';
 import type { MailTransport, MailTransportOptions } from '../mail/mailer.js';
 import type { SigningKeys } from './tokens.js';
@@ -14,4 +15,6 @@ export interface ApiDeps {
   mailTransport?: (options: MailTransportOptions) => MailTransport;
   /** Store and signer for files (Slice 13); built from the config when left out. */
   files?: FileServices;
+  /** Replaces the guarded fetch of the recipe import; for tests, whose pages are on loopback. */
+  fetchRemote?: SafeFetch;
 }

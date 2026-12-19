@@ -835,3 +835,16 @@ export function auditMailNotConfigured(fields: {
     reason: fields.reason,
   });
 }
+
+/**
+ * A page or picture to import could not be fetched (Slice 14). The member
+ * gets one answer for every reason; the operator finds the real one here —
+ * with the host, never the rest of the address.
+ */
+export function auditImportFailed(fields: { user: string; host: string; reason: string }): void {
+  logEvent('warn', 'IMPORT_FAILED', {
+    user: fields.user,
+    host: fields.host,
+    reason: fields.reason,
+  });
+}
