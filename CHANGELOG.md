@@ -6,6 +6,29 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.4.0 — 2026-12-19
+
+The week plan, released as the five previews below: a family plans its meals for the week and lets
+the app suggest dishes for what is still empty. The shopping list from the plan comes with 0.5.0.
+
+- **The week plan** is the start page: seven days with your meals. Put in dishes or a few words such
+  as "leftovers", as many for a meal as you like, and move them to another day by dialog or by
+  dragging with the mouse. Jump to any week from the week number. Past weeks stay as a record of
+  what you ate.
+- **Suggestions for the week:** the app fills the empty meals from today on, by how often a dish
+  should come round and when you last had it, its months, weekdays and meals, its rating and how
+  well the children like it. No dish comes twice within seven days. Draw again, lock or replace
+  single dishes; nothing is planned until you accept it.
+- **The family's meals:** lunch on Saturday and Sunday and dinner every day to start with. Rename
+  them, choose their weekdays, add your own. "Another meal" plans an exception on a single day.
+- **Dishes have preferred meals** beside their months and weekdays, and the list filters by meal.
+- **Whose recipe it is:** a dish with a recipe link names the site it comes from and says that text
+  and pictures belong to their authors.
+- Members and family admins plan and change the meals; children look only.
+
+**Upgrading from 0.3.0:** migrations 014 and 015 run on start and give existing families the two
+default meals. There is nothing else to do; `docker-compose.yml` and `.env` stay as they are.
+
 ## 0.4.0-slice.5 — 2026-12-19
 
 Suggestions for the week.

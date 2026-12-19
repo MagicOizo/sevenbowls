@@ -888,6 +888,11 @@ Veröffentlichung durch den Autor.
   Neuladen; von Hand Gewähltes ist gesperrt; beim Übernehmen fällt weg, was inzwischen nicht mehr
   geht (Platz belegt, Mahlzeit oder Gericht gelöscht), und die Meldung nennt die Zahl.
 
+**Release 0.4.0** — die fünf Vorschauen als volles Release; Release-Commit 2026-12-19 nach Prüfung
+im Produktions-Image: Upgrade einer Instanz von 0.3.0 mit zwei Familien, Rückspielen einer Sicherung
+aus 0.3.0 und einer aus 0.4.0 auf frischer Datenbank. Die Prüfung fand keine Fehler. Veröffentlichung
+durch den Autor.
+
 ## Paket Einkaufsliste (→ 0.5.0)
 
 - **Slice 19 — Liste erzeugen:** aus Plan-Zeitraum, Summen nach Einheiten, freie Einträge,
