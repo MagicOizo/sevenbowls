@@ -962,6 +962,21 @@ durch den Autor.
 Sicherheits-Review und Code-Review (eigene Akten wie in eunomia), Befunde in Scheiben abarbeiten,
 Betrieb mit echten Daten; dann entscheidet der Autor über 1.0.0.
 
+- **Backlog — Öffentliche Startseite** (2026-12-19, **Pflicht für 1.0.0**): die Startseite soll von
+  Suchmaschinen gut gefunden und indexiert werden. Wunsch des Autors: eine kleine Rubrik, die das
+  Projekt erklärt, der Link zum GitHub-Repository, die Einladung, es im eigenen Home-Lab zu betreiben
+  **oder** direkt eine Familie auf der offiziellen Instanz zu registrieren, vielleicht dazu ein paar
+  Screenshots zum Kennenlernen.
+  - Ausgangslage: `/` leitet heute nur weiter (Wochenplan, Anmeldung oder `/welcome`), und das HTML
+    ist bis zum Start der App leer, ohne Beschreibung, `robots.txt` oder Sitemap.
+  - Zu bedenken: Inhalt schon im ausgelieferten HTML statt erst per JavaScript; Titel, Beschreibung,
+    Open Graph, kanonische Adresse (`sevenbowls.de`/`.app`), Sitemap und `robots.txt`; Deutsch und
+    Englisch unter eigenen Adressen mit `hreflang`; Familien- und Anmeldeseiten nicht indexieren;
+    Screenshots nur aus einer erfundenen Familie; Angemeldete kommen weiter direkt zum Wochenplan.
+  - Offen: Vorschlag, die Seite je Instanz schaltbar zu machen (Vorgabe aus), damit ein Home-Lab
+    nicht für Sevenbowls wirbt und nicht in Suchmaschinen landet; wie sie sich zu `/welcome` und zur
+    Standard-Familie verhält.
+
 ## Ausblick (nicht Teil dieser Slices)
 
 Nativer Android-Client (Refresh-Token im Body, ggf. Push), gepflegter Vorrat, Zutaten-Import von
