@@ -968,6 +968,12 @@ durch den Autor.
   Die Prüfung im Produktions-Image fand: nach einem Server-Update
   blieb die alte App-Hülle aktiv, bis alle Fenster geschlossen waren; behoben (`skipWaiting`).
 
+**Release 0.5.0** — die drei Vorschauen als volles Release; Release-Commit 2026-12-19 nach Prüfung im
+Produktions-Image: Upgrade einer Instanz von 0.4.0 mit zwei Familien bei offenen Browsern, Rückspielen
+einer Sicherung aus 0.4.0 und einer aus 0.5.0 auf frischer Datenbank. Die Prüfung fand einen kleinen
+Fehler: nach einem Start ohne Netz blieb in der Fußzeile „Version unbekannt“ stehen, auch als die
+Verbindung wieder da war; behoben vor dem Release. Veröffentlichung durch den Autor.
+
 ## Paket Kühlschrank (→ 0.6.0)
 
 - **Slice 22 — Ad-hoc-Vorschlag:** Zutaten eingeben, „immer da"-Zutaten, Reihung, fehlende Zutaten;

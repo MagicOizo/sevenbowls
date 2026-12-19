@@ -97,14 +97,19 @@ describe('AppLayout', () => {
     wrapper.unmount();
   });
 
-  test('says so when the version cannot be read', async () => {
+  test('says so when the version cannot be read, and asks again once online', async () => {
+    let down = true;
     stubFamilyApi({
       session: TEST_SESSION,
       handler: (call) =>
-        call.path === '/api/v1/version' ? new Response('down', { status: 502 }) : undefined,
+        down && call.path === '/api/v1/version' ? new Response('down', { status: 502 }) : undefined,
     });
     const { wrapper } = await mountApp();
     expect(wrapper.get('[data-testid="version"]').text()).toBe('Version unbekannt');
+    down = false;
+    window.dispatchEvent(new Event('online'));
+    await flushPromises();
+    expect(wrapper.get('[data-testid="version"]').text()).toBe('Version 0.1.0-slice.6');
     wrapper.unmount();
   });
 

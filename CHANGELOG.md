@@ -6,6 +6,40 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.5.0 — 2026-12-19
+
+The shopping list, released as the three previews below: a family turns its week plan into a
+shopping list and shops from it together, with or without a signal. Ideas from what is in the fridge
+come with 0.6.0.
+
+- **From the week plan to the shopping list:** choose the days and the dishes, set how many you cook
+  for, and untick what you still have at home. Amounts of the same ingredient are added up, and what
+  is on a list already is not offered again.
+- **The list** is sorted by category in the order of your shop and says which dishes an item is for.
+  Add anything else by typing, "500 g flour" or just "candles". Several lists side by side are
+  possible.
+- **Shopping together:** what one person ticks off, adds or changes shows on every other device
+  within a moment, with the name of who ticked it.
+- **In the shop without a network:** the app starts all the same and opens the shopping list. Ticking
+  off and adding go on and are sent by themselves once there is a connection. If two change the same
+  thing, ticked wins, and the app says what could not be taken over.
+- Everyone ticks off and adds, children too. Members and family admins create, change and delete
+  lists.
+- **Fixed:** opening the app after a break, or losing the signal at the wrong moment, could sign a
+  member out on all devices. And after an update of the server, the next reload or start of the app
+  now brings the new version.
+- **Fixed since the last preview:** an app started without a network kept showing "Version unknown"
+  after the connection was back.
+
+**Upgrading from 0.4.0:** migrations 016 to 018 run on start; `docker-compose.yml` and `.env` stay as
+they are. The app installed on a device may need to be opened twice before it shows the new version,
+this one last time. Three things to check:
+
+- The reverse proxy must pass `/api/v1/events` on without buffering and with a read timeout above 25
+  seconds. Traefik, Caddy and nginx do so by default.
+- Working without a network needs HTTPS.
+- If you publish a privacy policy, see the updated template: the lists are now stored in the browser.
+
 ## 0.5.0-slice.3 — 2026-12-19
 
 The shopping list works without a signal.

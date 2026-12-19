@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { onBeforeUnmount, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import { fetchAppInfo, type AppInfo } from '../lib/app-info';
@@ -9,9 +9,24 @@ const { t } = useI18n();
 const info = ref<AppInfo | null>(null);
 const loaded = ref(false);
 
-onMounted(async () => {
-  info.value = await fetchAppInfo();
+async function load(): Promise<void> {
+  info.value ??= await fetchAppInfo();
   loaded.value = true;
+}
+
+/** The app starts without a network too (Slice 21): an unknown version is asked for again. */
+function retry(): void {
+  if (loaded.value && info.value === null && document.visibilityState === 'visible') void load();
+}
+
+onMounted(() => {
+  window.addEventListener('online', retry);
+  document.addEventListener('visibilitychange', retry);
+  void load();
+});
+onBeforeUnmount(() => {
+  window.removeEventListener('online', retry);
+  document.removeEventListener('visibilitychange', retry);
 });
 </script>
 
