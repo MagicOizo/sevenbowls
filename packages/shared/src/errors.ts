@@ -92,6 +92,14 @@ export const ERROR_CODES = {
   CATEGORY_PROTECTED: 'category_protected',
   /** A new order must name every category of the family exactly once. */
   CATEGORY_ORDER_MISMATCH: 'category_order_mismatch',
+  /** The family has a meal of this name (case ignored). */
+  MEAL_SLOT_NAME_TAKEN: 'meal_slot_name_taken',
+  /** Only a default meal has its own name to go back to. */
+  MEAL_SLOT_PROTECTED: 'meal_slot_protected',
+  /** A new order must name every meal of the family exactly once. */
+  MEAL_SLOT_ORDER_MISMATCH: 'meal_slot_order_mismatch',
+  /** A family keeps at least one meal: without any there is nothing to plan. */
+  MEAL_SLOT_LAST: 'meal_slot_last',
   /** The family has an active dish of this name (case ignored). */
   DISH_NAME_TAKEN: 'dish_name_taken',
   /**

@@ -6,6 +6,7 @@ import {
   type DishSummary,
   FILE_LIMITS,
   type TagList,
+  WEEKDAYS,
   isDishFrequency,
 } from '@sevenbowls/shared';
 import type { LocationQuery, LocationQueryRaw } from 'vue-router';
@@ -129,6 +130,17 @@ export function weekdayName(weekday: number, locale: string, width: 'short' | 'l
   );
 }
 
+/** The weekdays as chips to choose from, Monday first; their values are the ISO numbers. */
+export function weekdayChips(
+  locale: string,
+): { value: string; label: string; longLabel: string }[] {
+  return WEEKDAYS.map((day) => ({
+    value: String(day),
+    label: weekdayName(day, locale, 'short'),
+    longLabel: weekdayName(day, locale, 'long'),
+  }));
+}
+
 // --- the list's search, filters and order ------------------------------------
 
 export const DISH_SORTS = ['name', 'rating', 'newest'] as const;
@@ -145,6 +157,8 @@ export interface DishFilter {
   frequency: DishFrequency | null;
   /** Only dishes whose months include this one, or that name none. */
   thisMonth: boolean;
+  /** Only dishes that prefer this meal (its ID), or that prefer none. */
+  mealSlotId: string | null;
   sort: DishSort;
 }
 
@@ -156,6 +170,7 @@ export const EMPTY_FILTER: DishFilter = {
   minKids: null,
   frequency: null,
   thisMonth: false,
+  mealSlotId: null,
   sort: 'name',
 };
 
@@ -163,9 +178,13 @@ export const EMPTY_FILTER: DishFilter = {
 export function activeFilterCount(filter: DishFilter): number {
   return (
     filter.tags.length +
-    [filter.maxMinutes, filter.minRating, filter.minKids, filter.frequency].filter(
-      (value) => value !== null,
-    ).length +
+    [
+      filter.maxMinutes,
+      filter.minRating,
+      filter.minKids,
+      filter.frequency,
+      filter.mealSlotId,
+    ].filter((value) => value !== null).length +
     (filter.thisMonth ? 1 : 0)
   );
 }
@@ -198,6 +217,7 @@ export function filterFromQuery(query: LocationQuery): DishFilter {
     minKids: intIn(first(query.kids), 1, 3),
     frequency: isDishFrequency(frequency) ? frequency : null,
     thisMonth: first(query.month) === '1',
+    mealSlotId: first(query.meal) || null,
     sort: (DISH_SORTS as readonly string[]).includes(sort ?? '') ? (sort as DishSort) : 'name',
   };
 }
@@ -212,6 +232,7 @@ export function filterToQuery(filter: DishFilter): LocationQueryRaw {
   if (filter.minKids !== null) query.kids = String(filter.minKids);
   if (filter.frequency !== null) query.freq = filter.frequency;
   if (filter.thisMonth) query.month = '1';
+  if (filter.mealSlotId !== null) query.meal = filter.mealSlotId;
   if (filter.sort !== 'name') query.sort = filter.sort;
   return query;
 }
@@ -247,6 +268,13 @@ export function filterDishes(
     if (filter.minKids !== null && (dish.kids ?? 0) < filter.minKids) return false;
     if (filter.frequency !== null && dish.frequency !== filter.frequency) return false;
     if (filter.thisMonth && dish.months.length > 0 && !dish.months.includes(month)) return false;
+    if (
+      filter.mealSlotId !== null &&
+      dish.mealSlotIds.length > 0 &&
+      !dish.mealSlotIds.includes(filter.mealSlotId)
+    ) {
+      return false;
+    }
     return true;
   });
   const collator = new Intl.Collator(locale, { sensitivity: 'base', numeric: true });

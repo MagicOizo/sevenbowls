@@ -6,6 +6,21 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.4.0-slice.1 — 2026-12-19
+
+The family's meals.
+
+- **Say which meals you plan, and on which days.** Every family starts with lunch on Saturday and
+  Sunday and dinner every day. Rename them, choose their weekdays, put them in order, add your own
+  or delete one; one meal always stays. The page opens from the week plan. Members and family admins
+  change the meals, children look only.
+- **Dishes have preferred meals** beside their months and weekdays; none chosen means any meal.
+  Deleting a meal says first how many dishes prefer it. A dish left without one suits any meal again.
+- **Filter the dishes by meal.** Dishes without a preferred meal always match.
+- The week itself is still to come, with the next previews.
+
+**Upgrading:** migration 014 runs on start and gives existing families the two default meals.
+
 ## 0.3.0 — 2026-12-19
 
 Dishes, released as the six previews below: a family collects what it likes to eat, with

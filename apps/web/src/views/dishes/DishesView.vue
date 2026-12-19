@@ -5,6 +5,7 @@ import {
   DISH_LIMITS,
   type DishSummary,
   type Ingredient,
+  type MealSlot,
   PERMISSIONS,
   type RecipeImport,
   isHttpUrl,
@@ -32,6 +33,7 @@ import {
   filterToQuery,
 } from '../../lib/dishes';
 import { errorText } from '../../lib/error-text';
+import { fetchMealSlots, mealSlotLabel } from '../../lib/meal-slots';
 import { handOver, readRecipePage, withScheme } from '../../lib/recipe-import';
 import { ApiError, permissions } from '../../lib/session';
 import { dishPath } from '../../router/paths';
@@ -50,6 +52,7 @@ const router = useRouter();
 
 const dishes = ref<DishSummary[] | null>(null);
 const ingredients = ref<Ingredient[]>([]);
+const mealSlots = ref<MealSlot[]>([]);
 const loadFailed = ref(false);
 
 const mayWrite = computed(() => permissions.value?.has(PERMISSIONS.DISHES_WRITE) ?? false);
@@ -57,12 +60,20 @@ const mayWrite = computed(() => permissions.value?.has(PERMISSIONS.DISHES_WRITE)
 async function load(): Promise<void> {
   loadFailed.value = false;
   try {
-    const [loadedDishes, loadedIngredients] = await Promise.all([
+    const [loadedDishes, loadedIngredients, loadedMealSlots] = await Promise.all([
       fetchDishes(),
       fetchIngredients(),
+      fetchMealSlots(),
     ]);
     dishes.value = loadedDishes;
     ingredients.value = loadedIngredients;
+    mealSlots.value = loadedMealSlots;
+    // An address may name a meal deleted since: no chip would show that
+    // filter, yet it would hide dishes.
+    const wanted = filter.value.mealSlotId;
+    if (wanted !== null && !loadedMealSlots.some((slot) => slot.id === wanted)) {
+      setFilter({ mealSlotId: null });
+    }
   } catch {
     loadFailed.value = true;
   }
@@ -148,6 +159,11 @@ const frequencyChips = computed(() => [
   })),
 ]);
 
+const mealSlotChips = computed(() => [
+  { value: NONE, label: t('dishes.filter.any') },
+  ...mealSlots.value.map((slot) => ({ value: slot.id, label: mealSlotLabel(t, slot) })),
+]);
+
 const numberOrNull = (value: string | string[]): number | null =>
   typeof value === 'string' && value !== NONE ? Number(value) : null;
 
@@ -159,6 +175,7 @@ function resetFilters(): void {
     minKids: null,
     frequency: null,
     thisMonth: false,
+    mealSlotId: null,
   });
 }
 
@@ -365,6 +382,13 @@ async function create(url: string): Promise<void> {
               frequency: $event === NONE ? null : ($event as DishFilter['frequency']),
             })
           "
+        />
+        <SbChoiceChips
+          :legend="t('dishes.filter.mealSlot')"
+          :hint="t('dishes.filter.mealSlotHint')"
+          :options="mealSlotChips"
+          :model-value="filter.mealSlotId ?? NONE"
+          @update:model-value="setFilter({ mealSlotId: $event === NONE ? null : String($event) })"
         />
         <SbToggle
           :label="t('dishes.filter.thisMonth')"

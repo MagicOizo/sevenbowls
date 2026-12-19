@@ -1,4 +1,4 @@
-import type { Pool, PoolClient } from './pool.js';
+import type { Pool, PoolClient, Queryable } from './pool.js';
 
 /**
  * The session setting the row-level-security policies read, through the SQL
@@ -63,4 +63,29 @@ export async function withFamily<T>(
     await client.query('SELECT set_config($1, $2, true)', [FAMILY_SETTING, familyId]);
     return work(client);
   });
+}
+
+/**
+ * Writes rows of a family that is not the caller's, inside a transaction that
+ * runs already: creating a family happens before anyone of it is signed in.
+ * The family is set for `work` only, the way withFamily sets it, and what was
+ * set before comes back afterwards. Must run inside a transaction: outside
+ * one the setting would end with its own statement and the policies would
+ * turn the rows away — loudly, not silently.
+ */
+export async function asFamily(
+  client: Queryable,
+  familyId: string,
+  work: () => Promise<void>,
+): Promise<void> {
+  const previous = await client.query<{ value: string | null }>(
+    'SELECT current_setting($1, true) AS value',
+    [FAMILY_SETTING],
+  );
+  await client.query('SELECT set_config($1, $2, true)', [FAMILY_SETTING, familyId]);
+  await work();
+  await client.query('SELECT set_config($1, $2, true)', [
+    FAMILY_SETTING,
+    previous.rows[0]?.value ?? '',
+  ]);
 }

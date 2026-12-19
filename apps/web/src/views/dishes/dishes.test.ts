@@ -3,6 +3,7 @@ import {
   type Dish,
   type DishSummary,
   type Ingredient,
+  type MealSlot,
   ROLE_PERMISSIONS,
   ROLES,
   type SessionDescription,
@@ -35,6 +36,25 @@ const INGREDIENTS: Ingredient[] = [
   { id: 'zAAAAAAAAAAB', name: 'Sahne', categoryId: 'wAAAAAAAAAAC', defaultUnit: 'ml' },
 ];
 
+const MEAL_SLOTS: MealSlot[] = [
+  {
+    id: 'mAAAAAAAAAAA',
+    key: 'lunch',
+    name: null,
+    weekdays: [6, 7],
+    position: 0,
+    dishCount: 1,
+  },
+  {
+    id: 'mAAAAAAAAAAB',
+    key: 'dinner',
+    name: 'Abendbrot',
+    weekdays: [1, 2, 3, 4, 5, 6, 7],
+    position: 1,
+    dishCount: 0,
+  },
+];
+
 const SOUP: Dish = {
   id: 'dAAAAAAAAAAA',
   name: 'Lauchsuppe',
@@ -43,6 +63,7 @@ const SOUP: Dish = {
   frequency: 'often',
   months: [1, 11],
   weekdays: [],
+  mealSlotIds: ['mAAAAAAAAAAB'],
   prepMinutes: 30,
   tags: ['Suppe'],
   ingredientIds: ['zAAAAAAAAAAA', 'zAAAAAAAAAAZ'],
@@ -81,6 +102,7 @@ const CAKE: DishSummary = {
   frequency: 'rare',
   months: [],
   weekdays: [],
+  mealSlotIds: [],
   prepMinutes: 90,
   tags: ['Kuchen'],
   ingredientIds: [],
@@ -137,6 +159,7 @@ function stubDishes(session: SessionDescription = TEST_SESSION): Call[] {
       if (call.path.startsWith('/api/v1/dishes/') && call.method === 'GET') {
         return json({ error: { code: 'not_found', message: 'x' } }, 404);
       }
+      if (call.path === '/api/v1/meal-slots') return json({ mealSlots: MEAL_SLOTS });
       if (call.path === '/api/v1/tags') return json({ tags: ['Kuchen', 'Suppe'] });
       if (call.path === '/api/v1/categories') return json({ categories: CATEGORIES });
       if (call.path === '/api/v1/ingredients' && call.method === 'GET') {
@@ -184,6 +207,31 @@ describe('the dishes list', () => {
     expect(cards[1]!.text()).toContain('Häufig');
     expect(cards[1]!.text()).toContain('Suppe');
     expect(await axeViolations(wrapper.element)).toEqual([]);
+    wrapper.unmount();
+  });
+
+  test('filters by meal, and drops a meal from the address that is gone', async () => {
+    stubDishes();
+    const { wrapper, router } = await mountAt('/dishes?meal=mAAAAAAAAAAA');
+    const names = () => wrapper.findAll('.sb-dish-card h2').map((h) => h.text());
+    // The soup is for dinner; the cake suits any meal.
+    expect(names()).toEqual(['Apfelkuchen']);
+    await wrapper.get('input[type="radio"][value="mAAAAAAAAAAB"]').setValue(true);
+    await flushPromises();
+    expect(router.currentRoute.value.query.meal).toBe('mAAAAAAAAAAB');
+    expect(names()).toEqual(['Apfelkuchen', 'Lauchsuppe']);
+    wrapper.unmount();
+
+    const gone = await mountAt('/dishes?meal=mAAAAAAAAAAZ');
+    expect(gone.router.currentRoute.value.query.meal).toBeUndefined();
+    expect(gone.wrapper.findAll('.sb-dish-card')).toHaveLength(2);
+    gone.wrapper.unmount();
+  });
+
+  test('a dish names its preferred meals', async () => {
+    stubDishes();
+    const { wrapper } = await mountAt(`/dishes/${SOUP.id}`);
+    expect(wrapper.text()).toContain('MahlzeitenAbendbrot');
     wrapper.unmount();
   });
 
@@ -349,6 +397,8 @@ describe('a dish’s page', () => {
     await tagInput.trigger('keydown', { key: 'Enter' });
     // Saturday too.
     await form.get('input[type="checkbox"][aria-label="Samstag"]').setValue(true);
+    // Lunch beside dinner.
+    await form.get('input[type="checkbox"][value="mAAAAAAAAAAA"]').setValue(true);
     // A new line: cream, its unit comes along.
     await form.get('[data-action="add-line"]').trigger('click');
     await flushPromises();
@@ -367,6 +417,7 @@ describe('a dish’s page', () => {
       name: 'Lauchcremesuppe',
       tags: ['Suppe', 'Winter'],
       weekdays: [6],
+      mealSlotIds: ['mAAAAAAAAAAA', 'mAAAAAAAAAAB'],
       months: [1, 11],
       rating: 4,
       kids: 2,

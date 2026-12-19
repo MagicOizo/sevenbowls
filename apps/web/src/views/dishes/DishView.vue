@@ -24,13 +24,13 @@ import {
   type DishRating,
   IMAGE_ACCEPT,
   type Ingredient,
+  type MealSlot,
   MONTHS,
   OTHER_CATEGORY,
   PERMISSIONS,
   RECIPE_FILE_ACCEPT,
   type RecipeImport,
   UNIT_KEYS,
-  WEEKDAYS,
   isHttpUrl,
   isUnit,
 } from '@sevenbowls/shared';
@@ -67,9 +67,11 @@ import {
   removeDishFile,
   saveDish,
   uploadDishFile,
+  weekdayChips,
   weekdayName,
 } from '../../lib/dishes';
 import { errorText } from '../../lib/error-text';
+import { fetchMealSlots, mealSlotLabel } from '../../lib/meal-slots';
 import { pageSubject } from '../../lib/page-subject';
 import {
   IMPORT_FIELDS,
@@ -99,6 +101,8 @@ const route = useRoute();
 const router = useRouter();
 
 const dish = ref<Dish | null>(null);
+/** The family's meals, which the dish names by ID. */
+const mealSlots = ref<MealSlot[]>([]);
 const missing = ref(false);
 const loadFailed = ref(false);
 const notice = ref<string | null>(null);
@@ -110,7 +114,12 @@ async function load(): Promise<void> {
   loadFailed.value = false;
   missing.value = false;
   try {
-    dish.value = await fetchDish(props.id);
+    const [loadedDish, loadedMealSlots] = await Promise.all([
+      fetchDish(props.id),
+      fetchMealSlots(),
+    ]);
+    mealSlots.value = loadedMealSlots;
+    dish.value = loadedDish;
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) missing.value = true;
     else loadFailed.value = true;
@@ -150,6 +159,13 @@ const weekdaysText = computed(() =>
     : t('dish.anyDay'),
 );
 
+const mealSlotsText = computed(() => {
+  const preferred = mealSlots.value.filter((slot) => dish.value?.mealSlotIds.includes(slot.id));
+  return preferred.length > 0
+    ? listOf(preferred.map((slot) => mealSlotLabel(t, slot)))
+    : t('dish.anyMeal');
+});
+
 function amountText(line: Dish['lines'][number]): string {
   const parts = [
     line.amount === null ? null : formatAmount(line.amount, locale.value),
@@ -179,6 +195,7 @@ interface Draft {
   frequency: string;
   months: string[];
   weekdays: string[];
+  mealSlotIds: string[];
   servings: string;
   prepMinutes: string;
   tags: string[];
@@ -217,6 +234,7 @@ function toDraft(source: Dish): Draft {
     frequency: source.frequency,
     months: source.months.map(String),
     weekdays: source.weekdays.map(String),
+    mealSlotIds: [...source.mealSlotIds],
     servings: source.servings === null ? '' : String(source.servings),
     prepMinutes: source.prepMinutes === null ? '' : String(source.prepMinutes),
     tags: [...source.tags],
@@ -238,14 +256,16 @@ async function startEditing(): Promise<void> {
   errors.value = { lines: {} };
   resetImport();
   try {
-    const [loadedIngredients, loadedCategories, loadedTags] = await Promise.all([
+    const [loadedIngredients, loadedCategories, loadedTags, loadedMealSlots] = await Promise.all([
       fetchIngredients(),
       fetchCategories(),
       fetchTags(),
+      fetchMealSlots(),
     ]);
     ingredients.value = loadedIngredients;
     categories.value = loadedCategories;
     knownTags.value = loadedTags;
+    mealSlots.value = loadedMealSlots;
   } catch (error) {
     notice.value = null;
     saveError.value = errorText(t, error);
@@ -404,12 +424,10 @@ const monthChips = computed(() =>
   })),
 );
 
-const weekdayChips = computed(() =>
-  WEEKDAYS.map((day) => ({
-    value: String(day),
-    label: weekdayName(day, locale.value, 'short'),
-    longLabel: weekdayName(day, locale.value, 'long'),
-  })),
+const dayChips = computed(() => weekdayChips(locale.value));
+
+const mealSlotChips = computed(() =>
+  mealSlots.value.map((slot) => ({ value: slot.id, label: mealSlotLabel(t, slot) })),
 );
 
 const ratingChips = computed(() => [
@@ -498,6 +516,7 @@ function toInput(source: Draft): DishInput | null {
     frequency: source.frequency as DishFrequency,
     months: source.months.map(Number),
     weekdays: source.weekdays.map(Number),
+    mealSlotIds: source.mealSlotIds,
     servings: servings ?? null,
     prepMinutes: prepMinutes ?? null,
     tags: source.tags,
@@ -871,6 +890,8 @@ function closeDelete(): void {
         <dd>{{ monthsText }}</dd>
         <dt>{{ t('dish.weekdays') }}</dt>
         <dd>{{ weekdaysText }}</dd>
+        <dt>{{ t('dish.mealSlots') }}</dt>
+        <dd>{{ mealSlotsText }}</dd>
       </dl>
 
       <p v-if="dish.recipeUrl || dish.recipeFile" class="sb-dish__recipe">
@@ -1022,7 +1043,14 @@ function closeDelete(): void {
           multiple
           :legend="t('dish.weekdays')"
           :hint="t('dish.weekdaysHint')"
-          :options="weekdayChips"
+          :options="dayChips"
+        />
+        <SbChoiceChips
+          v-model="draft.mealSlotIds"
+          multiple
+          :legend="t('dish.mealSlots')"
+          :hint="t('dish.mealSlotsHint')"
+          :options="mealSlotChips"
         />
 
         <div class="sb-dish__tag-field" data-field="tags">

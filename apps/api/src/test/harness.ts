@@ -10,6 +10,7 @@ import { provisionAppRole } from '../db/app-role.js';
 import { runMigrations } from '../db/migrate.js';
 import { createPool, ownerCredentials, waitForDatabase, type Pool } from '../db/pool.js';
 import { withTransaction } from '../db/transaction.js';
+import { seedMealSlots } from '../meal-slots/defaults.js';
 
 /** An owner pool on the test database, plus the config it was opened with. */
 export interface TestDatabase {
@@ -71,7 +72,7 @@ export const TEST_APP_PASSWORD = 'test-app-role-password';
 
 /**
  * A fresh database, migrated, with the two test families (and their default
- * categories) and a family table
+ * categories and meals) and a family table
  * `rls_probe` under row-level security — then the app role provisioned, so its
  * grants cover the probe too. Returns a pool signed in as the app role; the
  * caller ends it.
@@ -85,8 +86,12 @@ export async function migratedWithAppRole({ owner, config }: TestDatabase): Prom
       family.slug,
       family.name,
     ]);
-    // Like every family the app creates: with its default categories (Slice 11).
-    await withTransaction(owner, (client) => seedFamilyCatalog(client, family.id));
+    // Like every family the app creates: with its default categories (Slice 11)
+    // and meals (Slice 16).
+    await withTransaction(owner, async (client) => {
+      await seedFamilyCatalog(client, family.id);
+      await seedMealSlots(client, family.id);
+    });
   }
   await owner.query(`
     CREATE TABLE rls_probe (

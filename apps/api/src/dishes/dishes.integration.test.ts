@@ -41,6 +41,7 @@ const empty = (name: string) => ({
   frequency: 'normal',
   months: [],
   weekdays: [],
+  mealSlotIds: [],
   servings: null,
   prepMinutes: null,
   tags: [],

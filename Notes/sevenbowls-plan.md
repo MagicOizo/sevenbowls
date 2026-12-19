@@ -144,14 +144,17 @@ Vorgang um), Datumsfelder als `DATE`, Zeitstempel als `timestamptz`.
   Zubereitung (Rezepttext), Rezept-Link (nur http/https) oder Rezept-Datei und Bild (Slice 13),
   Bewertung (1–5), Kindertauglichkeit (1–3), Frequenz (`often`, `normal`, `rare`, `special`),
   bevorzugte Monate und Wochentage (ISO 1–7; jeweils leer = egal), Portionen, Zubereitungszeit
-  (Minuten); **weich gelöscht** wie Zutaten. Die bevorzugten Mahlzeiten kommen mit den
-  `meal_slots` (Slice 16).
+  (Minuten); **weich gelöscht** wie Zutaten
 - `dish_ingredients` (seit Slice 12) — Position, Menge (optional, `numeric(10,3)`), Einheit
   (optional), Zutat (über den zusammengesetzten Schlüssel nur aus der eigenen Familie), Notiz
 - `tags`, `dish_tags` (seit Slice 12) — freie Schlagwörter je Familie, beim Gericht angelegt
   (Groß-/Kleinschreibung egal); ein Tag, den kein Gericht mehr trägt (gelöschte mitgezählt),
   verschwindet
-- `meal_slots` — Mahlzeiten der Familie (Name, Reihenfolge, an welchen Wochentagen geplant)
+- `meal_slots` (seit Slice 16) — Mahlzeiten der Familie: Vorgabe-Schlüssel (`lunch` Sa/So, `dinner`
+  täglich) **oder** eigener Name wie bei den Warengruppen, Reihenfolge, Wochentage (ISO, mindestens
+  einer); mindestens eine Mahlzeit bleibt
+- `dish_meal_slots` (seit Slice 16) — bevorzugte Mahlzeiten eines Gerichts (keine = jede); sie
+  verschwinden mit der Mahlzeit
 - `plan_entries` — Datum, Mahlzeit, Gericht **oder** Freitext („Reste", „Essen gehen"), Herkunft
   (von Hand / Vorschlag); die vergangenen Einträge sind zugleich die Koch-Historie
 - `shopping_lists`, `shopping_items` — Zutat oder Freitext, Menge, Einheit, Warengruppe, Herkunft
@@ -202,7 +205,8 @@ dasselbe in die Tabellen, ein Test hält beide zusammen:
 | `family.members`, `family.settings`, `family.trash` | – | – | x |
 
 Der Server-Admin hat nur `admin.families`, `admin.users`, `admin.settings`, **kein** Familienrecht.
-Zutaten und Warengruppen zählen zu `dishes.*`, Vorschläge zu `plan.write`. Rechte und Rollen haben
+Zutaten und Warengruppen zählen zu `dishes.*`, die Mahlzeiten der Familie zu `plan.*`, Vorschläge zu
+`plan.write`. Rechte und Rollen haben
 einen Scope (`instance`/`family`); zusammengesetzte Fremdschlüssel verhindern, dass eine Rolle ein
 Recht des anderen Scopes trägt und dass ein Nutzer ohne Familie etwas anderes als Server-Admin ist.
 `users` hat zwar `family_id`, steht aber mit Begründung in `INSTANCE_TABLES` (Anmeldung findet den
@@ -842,7 +846,15 @@ Veröffentlichung durch den Autor.
 
 - **Slice 16 — Mahlzeiten der Familie:** Slots und Wochentage einstellen; dazu die
   **Mahlzeiten-Vorliebe der Gerichte** (aus Slice 12 hierher verschoben, 2026-12-18).
+  **Umgesetzt (0.4.0-slice.1, 2026-12-19).** Entscheidungen des Autors: Vorgabe für neue und
+  bestehende Familien ist **Mittagessen Sa/So und Abendessen täglich**; ändern dürfen auch
+  **Mitglieder** (`plan.write`), auf einer eigenen Seite `/plan/meals` unter dem Wochenplan; Löschen
+  ist **endgültig**, ein Gericht ohne weitere bevorzugte Mahlzeit passt wieder zu jeder (der Dialog
+  nennt die Zahl der Gerichte); die Gerichteliste filtert nach Mahlzeit. Weitere Festlegungen: die
+  letzte Mahlzeit bleibt; eine Mahlzeit, die beim Bearbeiten eines Gerichts gelöscht wurde, fällt beim
+  Speichern still weg. Keine Uhrzeiten, Farben oder Icons.
 - **Slice 17 — Wochenplan:** Wochenansicht, Slots von Hand belegen, Freitext-Einträge, verschieben.
+  Dabei festlegen, was beim Löschen einer Mahlzeit mit ihren Plan-Einträgen geschieht.
 - **Slice 18 — Vorschlag:** Vorschlagsregeln (2.7), Entwurf mit Neu-Würfeln/Sperren, Übernahme.
 
 ## Paket Einkaufsliste (→ 0.5.0)

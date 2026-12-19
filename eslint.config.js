@@ -111,6 +111,8 @@ export default tseslint.config(
             '/^categories\\.(default|colors|icons)\\./',
             '/^units\\./',
             '/^dishesTabs\\.(dishes|ingredients|categories)$/',
+            // The meals (Slice 16): a default one by its shared key (lib/meal-slots.ts).
+            '/^mealSlots\\.default\\./',
             // Dishes (Slice 12): a frequency or a sort order by its key (lib/dishes.ts).
             '/^dishes\\.(frequency|sort)\\.(?!label$)/',
           ],

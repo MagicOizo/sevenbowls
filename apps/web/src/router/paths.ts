@@ -45,6 +45,12 @@ export function dishPath(id: string): string {
  */
 export const TRASH_PATH = `${areaPath('family')}/trash`;
 
+/**
+ * The family's meals (Slice 16), a page below the week plan, for everyone who
+ * plans. The service worker's allowlist covers it with the area's prefix.
+ */
+export const MEAL_SLOTS_PATH = `${areaPath('plan')}/meals`;
+
 /** The first page after `/` — the week plan is the start (§2.9). */
 export const START_PATH = areaPath('plan');
 

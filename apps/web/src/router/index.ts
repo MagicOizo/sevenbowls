@@ -1,4 +1,4 @@
-import { watch } from 'vue';
+import { type Component, watch } from 'vue';
 import {
   createRouter,
   createWebHistory,
@@ -30,6 +30,8 @@ import FamilyLoginView from '../views/FamilyLoginView.vue';
 import FamilyView from '../views/FamilyView.vue';
 import LegalView from '../views/LegalView.vue';
 import ProfileView from '../views/ProfileView.vue';
+import MealSlotsView from '../views/plan/MealSlotsView.vue';
+import PlanView from '../views/plan/PlanView.vue';
 import RegisterView from '../views/RegisterView.vue';
 import WelcomeView from '../views/WelcomeView.vue';
 import {
@@ -37,6 +39,7 @@ import {
   AREAS,
   familyPath,
   LEGAL_PATHS,
+  MEAL_SLOTS_PATH,
   PROFILE_PATH,
   REGISTER_PATH,
   START_PATH,
@@ -48,7 +51,7 @@ import {
 } from './paths';
 
 /** The pages with a title of their own that are neither an area nor a family's sign-in page. */
-type NamedPage = 'profile' | 'welcome' | 'register' | 'trash';
+type NamedPage = 'profile' | 'welcome' | 'register' | 'trash' | 'mealSlots';
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -113,10 +116,6 @@ const dishesRoute: RouteRecordRaw = {
 };
 
 /**
- * Until each area's package arrives, its page is the empty AreaView. The
- * family's page came with Slice 9.
- */
-/**
  * A dish (Slice 12): a page of its own, without the tabs. The pattern of a
  * dish ID keeps the catalogue's paths apart; the dish's name becomes the
  * window title once it is loaded.
@@ -129,22 +128,19 @@ const dishRoute: RouteRecordRaw = {
   meta: { area: 'dishes', requiresSession: true },
 };
 
+/** The areas with a page of their own; the others show AreaView until their package arrives. */
+const AREA_VIEWS: Partial<Record<Area, Component>> = { plan: PlanView, family: FamilyView };
+
 const areaRoutes: RouteRecordRaw[] = AREAS.map((area): RouteRecordRaw => {
   if (area === 'dishes') return dishesRoute;
-  return area === 'family'
-    ? {
-        path: areaPath(area).slice(1),
-        name: area,
-        component: FamilyView,
-        meta: { area, requiresSession: true },
-      }
-    : {
-        path: areaPath(area).slice(1),
-        name: area,
-        component: AreaView,
-        props: { area },
-        meta: { area, requiresSession: true },
-      };
+  const own = AREA_VIEWS[area];
+  return {
+    path: areaPath(area).slice(1),
+    name: area,
+    component: own ?? AreaView,
+    ...(own ? {} : { props: { area } }),
+    meta: { area, requiresSession: true },
+  };
 });
 
 /**
@@ -190,6 +186,12 @@ export const routes: RouteRecordRaw[] = [
     children: [
       ...areaRoutes,
       dishRoute,
+      {
+        path: MEAL_SLOTS_PATH.slice(1),
+        name: 'mealSlots',
+        component: MealSlotsView,
+        meta: { area: 'plan', page: 'mealSlots', requiresSession: true },
+      },
       {
         path: TRASH_PATH.slice(1),
         name: 'trash',
@@ -311,6 +313,7 @@ export function pageTitle(
       welcome: t('welcome.page'),
       register: t('register.page'),
       trash: t('trash.title'),
+      mealSlots: t('mealSlots.title'),
     }[meta.page];
     return t('app.pageTitle', { page });
   }

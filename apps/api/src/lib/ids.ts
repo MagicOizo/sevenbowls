@@ -27,6 +27,8 @@ export const ENTITY_PREFIX = {
   ingredient: 'z',
   /** A dish ("Gericht"). */
   dish: 'd',
+  /** A meal the family plans ("Mahlzeit"). */
+  mealSlot: 'm',
   /** A tag of dishes. */
   tag: 't',
   /** A stored file ("Bild", a picture or a PDF). */

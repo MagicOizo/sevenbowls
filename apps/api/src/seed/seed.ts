@@ -6,6 +6,7 @@ import { runMigrations } from '../db/migrate.js';
 import { createPool, ownerCredentials, waitForDatabase, type Pool } from '../db/pool.js';
 import { MIGRATIONS_TABLE } from '../db/storage.js';
 import { withTransaction } from '../db/transaction.js';
+import { seedMealSlots } from '../meal-slots/defaults.js';
 
 /**
  * Demo data for development: made-up families only, never real ones. Each row
@@ -116,6 +117,10 @@ export async function seed(
         family.id,
       ]);
       if (catalog.rowCount === 0) await seedFamilyCatalog(client, family.id);
+      const meals = await client.query('SELECT 1 FROM meal_slots WHERE family_id = $1', [
+        family.id,
+      ]);
+      if (meals.rowCount === 0) await seedMealSlots(client, family.id);
     }
     for (const user of SEED_USERS) {
       await client.query(

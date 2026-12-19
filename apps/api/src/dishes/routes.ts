@@ -135,6 +135,10 @@ const fields = {
   frequency: z.enum(DISH_FREQUENCIES),
   months: daySet(12),
   weekdays: daySet(7),
+  mealSlotIds: z
+    .array(z.string().refine((value) => isEntityId('mealSlot', value)))
+    .max(500)
+    .transform((values) => [...new Set(values)]),
   servings: int(1, DISH_LIMITS.maxServings).nullable(),
   prepMinutes: int(1, DISH_LIMITS.maxPrepMinutes).nullable(),
   tags,
@@ -164,6 +168,7 @@ const EMPTY_DISH: Omit<ParsedDish, 'name'> = {
   frequency: DEFAULT_DISH_FREQUENCY,
   months: [],
   weekdays: [],
+  mealSlotIds: [],
   servings: null,
   prepMinutes: null,
   tags: [],

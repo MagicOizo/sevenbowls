@@ -21,6 +21,7 @@ import { seedFamilyCatalog } from '../catalog/defaults.js';
 import type { Queryable } from '../db/pool.js';
 import { ApiError, notFound } from '../lib/api-error.js';
 import { generateId } from '../lib/ids.js';
+import { seedMealSlots } from '../meal-slots/defaults.js';
 
 /**
  * Families and their people as the server admin manages them
@@ -171,8 +172,8 @@ export async function getFamily(
 }
 
 /**
- * Creates an active family with its default categories (Slice 11); 409 when
- * the slug is taken. Inside the caller's transaction.
+ * Creates an active family with its default categories (Slice 11) and
+ * meals (Slice 16); 409 when the slug is taken. Inside the caller's transaction.
  */
 export async function insertFamily(
   db: Queryable,
@@ -189,6 +190,7 @@ export async function insertFamily(
     throw error;
   }
   await seedFamilyCatalog(db, id);
+  await seedMealSlots(db, id);
   return getFamily(db, id);
 }
 

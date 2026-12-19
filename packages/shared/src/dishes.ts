@@ -82,6 +82,8 @@ export interface DishSummary {
   months: number[];
   /** Preferred weekdays (ISO), ascending; empty for any. */
   weekdays: number[];
+  /** Preferred meals of the family (Slice 16), in the order of the day; empty for any. */
+  mealSlotIds: string[];
   prepMinutes: number | null;
   /** Tag names, sorted. */
   tags: string[];
@@ -145,6 +147,8 @@ export interface DishInput {
   frequency: DishFrequency;
   months: number[];
   weekdays: number[];
+  /** One deleted meanwhile is left out, not refused. */
+  mealSlotIds: string[];
   servings: number | null;
   prepMinutes: number | null;
   /** Tag names; one the family has not used yet is created, case ignored. */

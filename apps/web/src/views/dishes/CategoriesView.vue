@@ -32,6 +32,7 @@ import {
   reorderCategories,
 } from '../../lib/catalog';
 import { errorText } from '../../lib/error-text';
+import { useReorder } from '../../lib/reorder';
 import { ApiError, permissions } from '../../lib/session';
 
 /**
@@ -49,7 +50,6 @@ const categories = ref<Category[] | null>(null);
 const loadFailed = ref(false);
 const notice = ref<string | null>(null);
 const listError = ref<string | null>(null);
-const moving = ref(false);
 
 const mayWrite = computed(() => permissions.value?.has(PERMISSIONS.DISHES_WRITE) ?? false);
 const mayDelete = computed(() => permissions.value?.has(PERMISSIONS.DISHES_DELETE) ?? false);
@@ -68,39 +68,19 @@ onMounted(load);
 const isOther = (category: Category): boolean => category.key === OTHER_CATEGORY;
 const label = (category: Pick<Category, 'key' | 'name'>): string => categoryLabel(t, category);
 
-/**
- * Moves a category one place; the button keeps the focus, so pressing it
- * again moves on. At the edge of the list the focus goes to its twin. The
- * buttons stay enabled while a move is saved — a disabled button would drop
- * the focus — and a press meanwhile is ignored.
- */
-async function move(index: number, step: -1 | 1): Promise<void> {
-  const list = categories.value;
-  if (!list || moving.value) return;
-  const target = index + step;
-  if (target < 0 || target >= list.length) return;
-  const ids = list.map((category) => category.id);
-  const [moved] = ids.splice(index, 1);
-  if (moved === undefined) return;
-  ids.splice(target, 0, moved);
-  moving.value = true;
-  listError.value = null;
-  try {
-    categories.value = await reorderCategories(ids);
-    const category = categories.value.find((entry) => entry.id === moved);
-    if (category) {
-      notice.value = t('categories.moved', { name: label(category), position: target + 1 });
-    }
-    await nextTick();
-    const atEdge = target === 0 || target === ids.length - 1;
-    const direction = atEdge ? (step === -1 ? 'down' : 'up') : step === -1 ? 'up' : 'down';
-    document.querySelector<HTMLElement>(`[data-move="${moved}-${direction}"]`)?.focus();
-  } catch (error) {
+const move = useReorder<Category>({
+  list: categories,
+  save: (ids) => {
+    listError.value = null;
+    return reorderCategories(ids);
+  },
+  onMoved: ({ entry, position }) => {
+    notice.value = t('categories.moved', { name: label(entry), position });
+  },
+  onError: (error) => {
     listError.value = errorText(t, error);
-  } finally {
-    moving.value = false;
-  }
-}
+  },
+});
 
 // --- the dialog -------------------------------------------------------------
 

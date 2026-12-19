@@ -44,6 +44,7 @@ interface DishRow {
   recipe_file_kind: string | null;
   tags: string[];
   ingredient_ids: string[];
+  meal_slot_ids: string[];
 }
 
 const DISH_COLUMNS = `
@@ -54,7 +55,9 @@ const DISH_COLUMNS = `
   ARRAY(SELECT t.name FROM dish_tags dt JOIN tags t ON t.id = dt.tag_id
          WHERE dt.dish_id = d.id ORDER BY lower(t.name), t.id) AS tags,
   ARRAY(SELECT DISTINCT di.ingredient_id FROM dish_ingredients di
-         WHERE di.dish_id = d.id) AS ingredient_ids`;
+         WHERE di.dish_id = d.id) AS ingredient_ids,
+  ARRAY(SELECT dm.meal_slot_id FROM dish_meal_slots dm JOIN meal_slots m ON m.id = dm.meal_slot_id
+         WHERE dm.dish_id = d.id ORDER BY m.position, m.id) AS meal_slot_ids`;
 
 function toSummary(row: DishRow, links: FileLinks): DishSummary {
   // The CHECKs of migration 012 keep these in range; a stranger means code
@@ -68,6 +71,7 @@ function toSummary(row: DishRow, links: FileLinks): DishSummary {
     frequency: row.frequency,
     months: [...row.months].sort((a, b) => a - b),
     weekdays: [...row.weekdays].sort((a, b) => a - b),
+    mealSlotIds: row.meal_slot_ids,
     prepMinutes: row.prep_minutes,
     tags: row.tags,
     ingredientIds: [...row.ingredient_ids].sort(),
@@ -254,6 +258,31 @@ async function writeTags(
   await removeUnusedTags(client);
 }
 
+/**
+ * Gives the dish exactly these preferred meals. One the family does not have
+ * — deleted while the form was open — is left out: with the meal the
+ * preference is gone (decided 2026-12-19). The meals are locked before the
+ * dish's rows change: a deletion running right now finishes first, and the
+ * two never wait for each other.
+ */
+async function writeMealSlots(
+  client: PoolClient,
+  familyId: string,
+  dishId: string,
+  ids: readonly string[],
+): Promise<void> {
+  const known = await client.query<{ id: string }>(
+    'SELECT id FROM meal_slots WHERE id = ANY($1) FOR KEY SHARE',
+    [ids],
+  );
+  await client.query('DELETE FROM dish_meal_slots WHERE dish_id = $1', [dishId]);
+  await client.query(
+    `INSERT INTO dish_meal_slots (family_id, dish_id, meal_slot_id)
+     SELECT $1, $2, s.id FROM unnest($3::text[]) AS s(id)`,
+    [familyId, dishId, known.rows.map((row) => row.id)],
+  );
+}
+
 const DISH_VALUES = (input: DishInput) => [
   input.name,
   input.description,
@@ -285,6 +314,7 @@ export async function insertDish(
     ),
   );
   await writeLines(client, familyId, id, input);
+  await writeMealSlots(client, familyId, id, input.mealSlotIds);
   await writeTags(client, familyId, id, input.tags);
   return id;
 }
@@ -308,6 +338,7 @@ export async function replaceDish(
     ),
   );
   await writeLines(client, familyId, current.id, input);
+  await writeMealSlots(client, familyId, current.id, input.mealSlotIds);
   await writeTags(client, familyId, current.id, input.tags);
 }
 

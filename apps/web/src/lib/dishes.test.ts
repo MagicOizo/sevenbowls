@@ -22,6 +22,7 @@ const dish = (over: Partial<DishSummary>): DishSummary => ({
   frequency: 'normal',
   months: [],
   weekdays: [],
+  mealSlotIds: [],
   prepMinutes: null,
   tags: [],
   ingredientIds: [],
@@ -131,6 +132,16 @@ describe('the list’s filter', () => {
     expect(names({ sort: 'newest' })).toEqual(['Lauchsuppe', 'Erdbeer-Quark', 'Äpfelkuchen']);
   });
 
+  test('a meal keeps the dishes that prefer it or none', () => {
+    const dishes = [
+      { ...DISHES[0]!, name: 'A', mealSlotIds: ['mAAAAAAAAAAA'] },
+      { ...DISHES[0]!, name: 'B', mealSlotIds: ['mAAAAAAAAAAB'] },
+      { ...DISHES[0]!, name: 'C', mealSlotIds: [] },
+    ];
+    const shown = filterDishes(dishes, { ...EMPTY_FILTER, mealSlotId: 'mAAAAAAAAAAA' }, context);
+    expect(shown.map((dish) => dish.name)).toEqual(['A', 'C']);
+  });
+
   test('lives in the address, its defaults left out', () => {
     expect(filterToQuery(EMPTY_FILTER)).toEqual({});
     const filter = {
@@ -142,11 +153,12 @@ describe('the list’s filter', () => {
       minKids: 2,
       frequency: 'often' as const,
       thisMonth: true,
+      mealSlotId: 'mAAAAAAAAAAA',
       sort: 'rating' as const,
     };
     const query = filterToQuery(filter);
     expect(filterFromQuery(query as Parameters<typeof filterFromQuery>[0])).toEqual(filter);
-    expect(activeFilterCount(filter)).toBe(7);
+    expect(activeFilterCount(filter)).toBe(8);
   });
 
   test('leaves out what the address does not understand', () => {

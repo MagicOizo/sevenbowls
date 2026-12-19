@@ -42,6 +42,7 @@ const EMPTY: Dish = {
   frequency: 'normal',
   months: [],
   weekdays: [],
+  mealSlotIds: [],
   prepMinutes: null,
   tags: [],
   ingredientIds: [],
@@ -87,6 +88,8 @@ function stub({ recipe = RECIPE, dish = {}, imageFails = false, nameTaken }: Wor
           return imageFails
             ? error('import_unreachable')
             : Response.json({ ...current, image: IMAGE });
+        case 'GET /api/v1/meal-slots':
+          return Response.json({ mealSlots: [] });
         case 'GET /api/v1/tags':
           return Response.json({ tags: [] });
         case 'GET /api/v1/categories':
