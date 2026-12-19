@@ -20,6 +20,7 @@ const EXPECTED_TABLES = [
   'meal_slots',
   'passkeys',
   'permissions',
+  'plan_entries',
   'refresh_tokens',
   'registrations',
   'role_permissions',

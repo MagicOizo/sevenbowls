@@ -155,8 +155,11 @@ Vorgang um), Datumsfelder als `DATE`, Zeitstempel als `timestamptz`.
   einer); mindestens eine Mahlzeit bleibt
 - `dish_meal_slots` (seit Slice 16) — bevorzugte Mahlzeiten eines Gerichts (keine = jede); sie
   verschwinden mit der Mahlzeit
-- `plan_entries` — Datum, Mahlzeit, Gericht **oder** Freitext („Reste", „Essen gehen"), Herkunft
-  (von Hand / Vorschlag); die vergangenen Einträge sind zugleich die Koch-Historie
+- `plan_entries` (seit Slice 17) — Datum, Mahlzeit, Gericht **oder** Freitext („Reste", „Essen
+  gehen"), Reihenfolge im Platz (mehrere Einträge je Mahlzeit und Tag); die vergangenen Einträge sind
+  zugleich die Koch-Historie. Wird die Mahlzeit gelöscht, halten sie deren Namen fest (`meal_key`,
+  `meal_name`); ein endgültig gelöschtes Gericht wird zu Freitext. Die Herkunft (von Hand /
+  Vorschlag) kommt mit Slice 18
 - `shopping_lists`, `shopping_items` — Zutat oder Freitext, Menge, Einheit, Warengruppe, Herkunft
   (Plan / Ad-hoc / frei), `checkedAt`, `checkedBy`, Änderungszähler für den Offline-Abgleich
 - `files` (seit Slice 13) — Art (`image`/`pdf`), Bytes, bei Bildern Breite und Höhe; der Inhalt
@@ -861,6 +864,14 @@ Veröffentlichung durch den Autor.
   führt nur **in** die App hinein; ein Teilen nach außen müsste das neu bedenken.
 - **Slice 17 — Wochenplan:** Wochenansicht, Slots von Hand belegen, Freitext-Einträge, verschieben.
   Dabei festlegen, was beim Löschen einer Mahlzeit mit ihren Plan-Einträgen geschieht.
+  **Umgesetzt (0.4.0-slice.3, 2026-12-19).** Entscheidungen des Autors: beim Löschen einer Mahlzeit
+  verschwinden ihre Einträge **ab heute**, **vergangene bleiben** unter dem damaligen Namen (der Dialog
+  nennt die Zahl); **mehrere Einträge** je Mahlzeit und Tag; verschieben per **Dialog und Ziehen**;
+  **Ausnahmen** an nicht eingestellten Wochentagen über „Weitere Mahlzeit“. Weitere Festlegungen:
+  vergangene Wochen bleiben änderbar; die Woche beginnt am Montag und steht in der Adresse
+  (`/plan?week=<Montag>`); ein Gericht im Papierkorb bleibt markiert im Plan; Entfernen ohne
+  Rückfrage. „Heute“ schickt das Gerät mit (`?today=`, höchstens ein Tag neben dem Serverdatum),
+  weil der Server keine Zeitzone der Familie kennt. Portionen je Eintrag sind Sache von Slice 19.
 - **Slice 18 — Vorschlag:** Vorschlagsregeln (2.7), Entwurf mit Neu-Würfeln/Sperren, Übernahme.
 
 ## Paket Einkaufsliste (→ 0.5.0)

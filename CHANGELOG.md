@@ -6,6 +6,23 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.4.0-slice.3 — 2026-12-19
+
+The week plan.
+
+- **Plan your week:** the start page shows the seven days with your meals. Put in dishes, or a few
+  words such as "leftovers" or "eating out", as many for a meal as you like. Dishes that suit the
+  month, weekday and meal are offered first.
+- **Move what is planned** by changing its day or meal, into another week too, or by dragging it with
+  the mouse.
+- **Exceptions:** "Another meal" plans a meal on a day it is not set to, say lunch on a public holiday.
+- **Past weeks stay** as a record of what you ate, and can be corrected. Deleting a meal says how many
+  planned entries go with it; what lies in the past keeps the meal's name.
+- A dish in the trash stays in the plan, marked as deleted. Deleted for good, it leaves its name.
+- Members and family admins plan, children look only.
+
+**Upgrading:** migration 015 runs on start.
+
 ## 0.4.0-slice.2 — 2026-12-19
 
 - **Whose recipe it is:** after taking over a recipe from the web, the form says that text and

@@ -55,8 +55,9 @@ export function changeMealSlot(id: string, change: MealSlotChange): Promise<Meal
   return api<MealSlot>(`/meal-slots/${id}`, { method: 'PATCH', body: change });
 }
 
-export function deleteMealSlot(id: string): Promise<void> {
-  return api<void>(`/meal-slots/${id}`, { method: 'DELETE' });
+/** Deletes a meal; `today` is the device's date, from which on its plan entries go with it. */
+export function deleteMealSlot(id: string, today: string): Promise<void> {
+  return api<void>(`/meal-slots/${id}?today=${today}`, { method: 'DELETE' });
 }
 
 export async function reorderMealSlots(ids: readonly string[]): Promise<MealSlot[]> {

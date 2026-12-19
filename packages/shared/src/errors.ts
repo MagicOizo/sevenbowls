@@ -102,6 +102,8 @@ export const ERROR_CODES = {
   MEAL_SLOT_LAST: 'meal_slot_last',
   /** The family has an active dish of this name (case ignored). */
   DISH_NAME_TAKEN: 'dish_name_taken',
+  /** A dish in the trash cannot be planned; an entry that names it already keeps it. */
+  DISH_DELETED: 'dish_deleted',
   /**
    * A line names an ingredient that was deleted from the catalogue. A dish
    * may keep one it had; adding one is refused. `details.ingredientId` names it.

@@ -32,6 +32,7 @@ import {
   reorderMealSlots,
   weekdaysText,
 } from '../../lib/meal-slots';
+import { deviceToday, fetchPlannedCount } from '../../lib/plan';
 import { useReorder } from '../../lib/reorder';
 import { ApiError, permissions } from '../../lib/session';
 import { areaPath } from '../../router/paths';
@@ -92,6 +93,8 @@ const weekdays = ref<string[]>([]);
 const nameError = ref<string | undefined>(undefined);
 const dialogError = ref<string | null>(null);
 const working = ref(false);
+/** What the plan loses with the meal being deleted; null until known. */
+const planned = ref<number | null>(null);
 let opener: HTMLElement | null = null;
 
 const dayChips = computed(() => weekdayChips(locale.value));
@@ -105,6 +108,14 @@ function open(next: Dialog): void {
   // A new meal starts on every day: taking days away is quicker than adding them.
   weekdays.value = (next.kind === 'edit' ? next.slot.weekdays : WEEKDAYS).map(String);
   dialog.value = next;
+  planned.value = null;
+  if (next.kind === 'delete') void countPlanned(next.slot.id);
+}
+
+/** Without the number the dialog still says what happens to the plan. */
+async function countPlanned(id: string): Promise<void> {
+  const count = await fetchPlannedCount(id, deviceToday()).catch(() => null);
+  if (dialog.value?.kind === 'delete' && dialog.value.slot.id === id) planned.value = count;
 }
 
 function close(): void {
@@ -178,7 +189,7 @@ async function confirmDelete(): Promise<void> {
   working.value = true;
   dialogError.value = null;
   try {
-    await deleteMealSlot(current.slot.id);
+    await deleteMealSlot(current.slot.id, deviceToday());
     notice.value = t('mealSlots.deleted', { name: label(current.slot) });
     await load();
     opener = null;
@@ -286,6 +297,8 @@ const dialogTitle = computed(() => {
         <p v-if="dialog.slot.dishCount > 0">
           {{ t('mealSlots.deleteDishes', { n: dialog.slot.dishCount }, dialog.slot.dishCount) }}
         </p>
+        <p v-if="planned">{{ t('mealSlots.deletePlanned', { n: planned }, planned) }}</p>
+        <p>{{ t('mealSlots.deletePast') }}</p>
       </form>
       <form
         v-else-if="dialog"

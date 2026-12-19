@@ -1,37 +1,413 @@
 <script setup lang="ts">
-import { faSliders } from '@fortawesome/free-solid-svg-icons';
+import {
+  faChevronLeft,
+  faChevronRight,
+  faPen,
+  faPlus,
+  faSliders,
+} from '@fortawesome/free-solid-svg-icons';
+import {
+  addDays,
+  isoWeek,
+  isoWeekday,
+  isPlanDate,
+  type MealSlot,
+  mondayOf,
+  PERMISSIONS,
+  type PlanEntry,
+  type PlanEntryChange,
+} from '@sevenbowls/shared';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useRoute } from 'vue-router';
 
+import SbBadge from '../../design-system/components/SbBadge.vue';
 import SbButton from '../../design-system/components/SbButton.vue';
-import { MEAL_SLOTS_PATH } from '../../router/paths';
+import { weekdayName } from '../../lib/dishes';
+import { errorText } from '../../lib/error-text';
+import { fetchMealSlots, mealSlotLabel } from '../../lib/meal-slots';
+import {
+  buildWeek,
+  changePlanEntry,
+  dateText,
+  dayText,
+  deviceToday,
+  entryName,
+  fetchPlan,
+  type PlanDay,
+  type PlanPlace,
+  weekText,
+} from '../../lib/plan';
+import { permissions } from '../../lib/session';
+import { areaPath, dishPath, MEAL_SLOTS_PATH, planWeekPath } from '../../router/paths';
+import PlanEntryDialog, { type PlanDialogTarget } from './PlanEntryDialog.vue';
 
 /**
- * The week plan's page. The week itself comes with Slice 17; until then it
- * says so and leads to the family's meals (Slice 16), which the plan is made of.
+ * The week plan (Notes/sevenbowls-plan.md §2.3, Slice 17), the app's start
+ * page. The week is in the address (`?week=<Monday>`), the current one
+ * without, so "back" returns to it. Everyone sees the plan; members fill it.
+ *
+ * An entry moves in the dialog, which works with every device, and by
+ * dragging it where there is a mouse.
  */
-const { t } = useI18n();
+const { t, locale } = useI18n();
+const route = useRoute();
+
+const today = ref(deviceToday());
+const currentMonday = computed(() => mondayOf(today.value));
+const monday = computed(() => {
+  const asked = route.query.week;
+  return isPlanDate(asked) ? mondayOf(asked) : currentMonday.value;
+});
+
+/** The week on screen. It names its own Monday: while the next one loads, this one stays. */
+const shown = ref<{ monday: string; slots: MealSlot[]; entries: PlanEntry[] } | null>(null);
+const loadFailed = ref(false);
+const notice = ref<string | null>(null);
+const failure = ref<string | null>(null);
+const dialog = ref<PlanDialogTarget | null>(null);
+
+const mayWrite = computed(() => permissions.value?.has(PERMISSIONS.PLAN_WRITE) ?? false);
+const notAllowed = computed(() => (mayWrite.value ? undefined : t('plan.readOnly')));
+
+let loads = 0;
+async function load(): Promise<void> {
+  // Of several loads on their way, only the latest counts.
+  const turn = (loads += 1);
+  const week = monday.value;
+  try {
+    const [slots, entries] = await Promise.all([
+      fetchMealSlots(),
+      fetchPlan(week, addDays(week, 6)),
+    ]);
+    if (turn !== loads) return;
+    shown.value = { monday: week, slots, entries };
+    loadFailed.value = false;
+  } catch {
+    if (turn !== loads) return;
+    shown.value = null;
+    loadFailed.value = true;
+  }
+}
+
+watch(monday, () => {
+  notice.value = null;
+  failure.value = null;
+  void load();
+});
+
+/** Back in the app, perhaps the next day, perhaps after someone else planned. */
+function onVisible(): void {
+  if (document.visibilityState !== 'visible' || dialog.value !== null) return;
+  const before = monday.value;
+  today.value = deviceToday();
+  // A new current week loads through the watcher above.
+  if (monday.value === before) void load();
+}
+
+onMounted(() => {
+  void load();
+  document.addEventListener('visibilitychange', onVisible);
+});
+onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisible));
+
+const days = computed(() =>
+  shown.value === null ? [] : buildWeek(shown.value.monday, shown.value.slots, shown.value.entries),
+);
+
+const mealLabel = (meal: Pick<MealSlot, 'key' | 'name'>): string => mealSlotLabel(t, meal);
+
+// --- the dialog -------------------------------------------------------------
+
+const root = useTemplateRef<HTMLElement>('root');
+
+/** The focus goes to the entry, or where it was, or to the page's heading. */
+function focusAfter(entry: Pick<PlanEntry, 'id' | 'date' | 'mealSlotId'> | null): void {
+  void nextTick(() => {
+    const find = (selector: string) => root.value?.querySelector<HTMLElement>(selector);
+    const target =
+      entry === null
+        ? null
+        : (find(`[data-entry="${entry.id}"]`) ??
+          find(`[data-place="${entry.date}:${entry.mealSlotId ?? ''}"]`));
+    (target ?? find('h1'))?.focus();
+  });
+}
+
+let opener: HTMLElement | null = null;
+function open(target: PlanDialogTarget): void {
+  opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  failure.value = null;
+  dialog.value = target;
+}
+
+function close(): void {
+  dialog.value = null;
+  void nextTick(() => {
+    if (opener?.isConnected) opener.focus();
+  });
+}
+
+/** Where an entry stands now, e.g. "„Suppe“ steht am Montag, 14. Dezember: Abendessen." */
+function placeNotice(entry: PlanEntry): string {
+  const slot = shown.value?.slots.find(({ id }) => id === entry.mealSlotId) ?? entry.pastMeal;
+  return t('plan.saved', {
+    name: entryName(entry),
+    day: dayText(entry.date, locale.value),
+    meal: slot ? mealLabel(slot) : '',
+  });
+}
+
+async function onSaved(entry: PlanEntry): Promise<void> {
+  notice.value = placeNotice(entry);
+  dialog.value = null;
+  await load();
+  focusAfter(entry);
+}
+
+async function onRemoved(entry: PlanEntry): Promise<void> {
+  notice.value = t('plan.removed', { name: entryName(entry) });
+  dialog.value = null;
+  await load();
+  focusAfter(entry);
+}
+
+function openOther(day: PlanDay): void {
+  const meal = day.otherMeals[0];
+  if (meal) open({ kind: 'create', date: day.date, mealSlotId: meal.id });
+}
+
+// --- dragging ---------------------------------------------------------------
+
+/** Only with a mouse: on a phone a long press would fight with scrolling. */
+const finePointer = window.matchMedia?.('(pointer: fine)').matches ?? false;
+const dragged = ref<PlanEntry | null>(null);
+const over = ref<string | null>(null);
+
+function onDragStart(event: DragEvent, entry: PlanEntry): void {
+  dragged.value = entry;
+  // Firefox starts no drag without data.
+  event.dataTransfer?.setData('text/plain', entryName(entry));
+  if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+}
+
+function onDragEnd(): void {
+  dragged.value = null;
+  over.value = null;
+}
+
+/** Whether the dragged entry can go here: to a meal there is, and not where it is. */
+function accepts(day: PlanDay, place: PlanPlace): boolean {
+  const entry = dragged.value;
+  return (
+    entry !== null &&
+    place.meal.id !== null &&
+    !(entry.date === day.date && entry.mealSlotId === place.meal.id)
+  );
+}
+
+function onDragOver(event: DragEvent, day: PlanDay, place: PlanPlace): void {
+  if (!accepts(day, place)) return;
+  // Allows the drop.
+  event.preventDefault();
+  over.value = place.key;
+}
+
+function onDragLeave(event: DragEvent, place: PlanPlace): void {
+  // Moving over a child leaves the place too, without leaving it.
+  const to = event.relatedTarget;
+  const inside = to instanceof Node && (event.currentTarget as HTMLElement).contains(to);
+  if (!inside && over.value === place.key) over.value = null;
+}
+
+async function onDrop(event: DragEvent, day: PlanDay, place: PlanPlace): Promise<void> {
+  const entry = dragged.value;
+  if (entry === null || place.meal.id === null || !accepts(day, place)) return;
+  event.preventDefault();
+  onDragEnd();
+  failure.value = null;
+  const change: PlanEntryChange = {
+    ...(day.date !== entry.date ? { date: day.date } : {}),
+    ...(place.meal.id !== entry.mealSlotId ? { mealSlotId: place.meal.id } : {}),
+  };
+  try {
+    notice.value = placeNotice(await changePlanEntry(entry.id, change));
+  } catch (error) {
+    notice.value = null;
+    failure.value = errorText(t, error);
+  }
+  await load();
+}
 </script>
 
 <template>
-  <section class="sb-plan">
-    <h1 tabindex="-1">{{ t('nav.plan') }}</h1>
-    <p>{{ t('areas.plan.intro') }}</p>
-    <p class="sb-plan__empty">{{ t('plan.comingSoon') }}</p>
-    <div>
+  <section ref="root" class="sb-plan">
+    <header class="sb-plan__header">
+      <h1 tabindex="-1">{{ t('nav.plan') }}</h1>
       <SbButton variant="secondary" :icon="faSliders" :to="MEAL_SLOTS_PATH">
         {{ t('plan.openMealSlots') }}
       </SbButton>
+    </header>
+
+    <nav class="sb-plan__weeks" :aria-label="t('plan.weeks')">
+      <SbButton
+        variant="ghost"
+        icon-only
+        :icon="faChevronLeft"
+        :aria-label="t('plan.previous')"
+        :to="planWeekPath(addDays(monday, -7))"
+      />
+      <h2 class="sb-plan__week">
+        <span>{{ t('plan.week', { n: isoWeek(monday) }) }}</span>
+        <span class="sb-plan__range">{{ weekText(monday, locale) }}</span>
+      </h2>
+      <SbButton
+        variant="ghost"
+        icon-only
+        :icon="faChevronRight"
+        :aria-label="t('plan.next')"
+        :to="planWeekPath(addDays(monday, 7))"
+      />
+      <SbButton v-if="monday !== currentMonday" variant="secondary" :to="areaPath('plan')">
+        {{ t('plan.thisWeek') }}
+      </SbButton>
+    </nav>
+
+    <p v-if="!mayWrite" class="sb-plan__muted">{{ t('plan.readOnly') }}</p>
+    <p class="sb-plan__notice" role="status">{{ notice }}</p>
+    <p v-if="failure" class="sb-plan__error" role="alert">{{ failure }}</p>
+    <p v-if="loadFailed" class="sb-plan__error" role="alert">{{ t('plan.loadFailed') }}</p>
+    <p v-else-if="shown === null" role="status">{{ t('plan.loading') }}</p>
+
+    <div v-else class="sb-plan__frame" :aria-busy="shown.monday !== monday">
+      <ol class="sb-plan__days">
+        <li
+          v-for="day in days"
+          :key="day.date"
+          class="sb-plan__day"
+          :class="{ 'is-today': day.date === today }"
+        >
+          <div class="sb-plan__day-head">
+            <h3>
+              {{ weekdayName(isoWeekday(day.date), locale, 'long') }},
+              <span class="sb-plan__date">{{ dateText(day.date, locale) }}</span>
+            </h3>
+            <SbBadge v-if="day.date === today" tone="primary">{{ t('plan.today') }}</SbBadge>
+          </div>
+          <div class="sb-plan__places">
+            <div
+              v-for="place in day.places"
+              :key="place.key"
+              class="sb-plan__place"
+              :class="{ 'is-target': over === place.key }"
+              @dragover="onDragOver($event, day, place)"
+              @dragleave="onDragLeave($event, place)"
+              @drop="onDrop($event, day, place)"
+            >
+              <h4>{{ mealLabel(place.meal) }}</h4>
+              <ul v-if="place.entries.length > 0" class="sb-plan__entries">
+                <li
+                  v-for="entry in place.entries"
+                  :key="entry.id"
+                  class="sb-plan__entry"
+                  :class="{ 'is-dragged': dragged?.id === entry.id }"
+                  :draggable="finePointer && mayWrite"
+                  @dragstart="onDragStart($event, entry)"
+                  @dragend="onDragEnd"
+                >
+                  <img
+                    v-if="entry.dish?.image"
+                    :src="entry.dish.image.card"
+                    alt=""
+                    loading="lazy"
+                    draggable="false"
+                  />
+                  <span class="sb-plan__name">
+                    <RouterLink
+                      v-if="entry.dish && !entry.dish.deleted"
+                      :to="dishPath(entry.dish.id)"
+                      draggable="false"
+                      >{{ entry.dish.name }}</RouterLink
+                    >
+                    <template v-else>{{ entryName(entry) }}</template>
+                    <span v-if="entry.dish?.deleted" class="sb-plan__deleted">{{
+                      t('plan.dishDeleted')
+                    }}</span>
+                  </span>
+                  <SbButton
+                    variant="ghost"
+                    icon-only
+                    :icon="faPen"
+                    :data-entry="entry.id"
+                    :aria-label="t('plan.edit', { name: entryName(entry) })"
+                    :disabled="!mayWrite"
+                    :title="notAllowed"
+                    @click="open({ kind: 'edit', entry })"
+                  />
+                </li>
+              </ul>
+              <SbButton
+                v-if="place.meal.id !== null"
+                class="sb-plan__add"
+                variant="ghost"
+                :icon="faPlus"
+                :data-place="place.key"
+                :disabled="!mayWrite"
+                :title="notAllowed"
+                @click="open({ kind: 'create', date: day.date, mealSlotId: place.meal.id })"
+              >
+                {{ t('plan.add') }}
+                <span class="sb-visually-hidden">{{
+                  t('plan.addTo', {
+                    meal: mealLabel(place.meal),
+                    day: dayText(day.date, locale),
+                  })
+                }}</span>
+              </SbButton>
+            </div>
+            <div v-if="day.otherMeals.length > 0" class="sb-plan__other">
+              <SbButton
+                variant="ghost"
+                :icon="faPlus"
+                :disabled="!mayWrite"
+                :title="notAllowed"
+                @click="openOther(day)"
+              >
+                {{ t('plan.otherMeal') }}
+                <span class="sb-visually-hidden">{{ dayText(day.date, locale) }}</span>
+              </SbButton>
+            </div>
+          </div>
+        </li>
+      </ol>
     </div>
+
+    <PlanEntryDialog
+      :target="dialog"
+      :slots="shown?.slots ?? []"
+      @close="close"
+      @saved="onSaved"
+      @removed="onRemoved"
+    />
   </section>
 </template>
 
 <style scoped>
 .sb-plan {
-  max-width: 40rem;
+  overflow-wrap: anywhere;
+}
+
+.sb-plan__header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
 }
 
 h1 {
-  margin: 0 0 1rem;
+  margin: 0;
   font-size: 1.75rem;
 }
 
@@ -39,15 +415,227 @@ h1:focus {
   outline: none;
 }
 
-p {
-  margin: 0 0 0.75rem;
+.sb-plan__weeks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+  align-items: center;
 }
 
-.sb-plan__empty {
-  padding: 1rem;
+.sb-plan__week {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  font-size: 1.25rem;
+  text-align: center;
+}
+
+.sb-plan__range {
   color: var(--sb-color-text-muted);
-  background-color: var(--sb-color-surface);
-  border: 1px dashed var(--sb-color-border);
+  font-weight: 400;
+  font-size: 0.9rem;
+  font-family: var(--sb-font-body, inherit);
+}
+
+.sb-plan__muted {
+  margin: 0.75rem 0 0;
+  color: var(--sb-color-text-muted);
+}
+
+.sb-plan__notice {
+  min-height: 1.25rem;
+  margin: 0.5rem 0;
+  font-size: 0.9rem;
+}
+
+.sb-plan__error {
+  margin: 0 0 0.75rem;
+  padding: 0.75rem 1rem;
+  color: var(--sb-color-error-fg);
+  background-color: var(--sb-color-error-bg);
   border-radius: var(--sb-radius-m);
+}
+
+/* The week answers to its own width, not the window's: the side bar takes its share. */
+.sb-plan__frame {
+  container-type: inline-size;
+}
+
+.sb-plan__days {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sb-plan__day {
+  min-width: 0;
+  padding: 0.75rem;
+  background-color: var(--sb-color-surface);
+  border: 1px solid var(--sb-color-border);
+  border-radius: var(--sb-radius-m);
+}
+
+.sb-plan__day.is-today {
+  border-color: var(--sb-color-primary);
+  box-shadow: inset 0 0 0 1px var(--sb-color-primary);
+}
+
+.sb-plan__day-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+
+h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+/* Breaks between weekday and date, not inside the date. */
+.sb-plan__date {
+  white-space: nowrap;
+}
+
+h4 {
+  margin: 0;
+  color: var(--sb-color-text-muted);
+  font-weight: 700;
+  font-size: 0.875rem;
+  font-family: inherit;
+}
+
+.sb-plan__places {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.sb-plan__place {
+  min-width: 0;
+  padding: 0.5rem;
+  border: 1px dashed var(--sb-color-border);
+  border-radius: var(--sb-radius-s);
+}
+
+.sb-plan__place.is-target {
+  background-color: var(--sb-color-secondary-soft);
+  border: 1px solid var(--sb-color-secondary-text);
+  box-shadow: inset 0 0 0 1px var(--sb-color-secondary-text);
+}
+
+.sb-plan__entries {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sb-plan__entry {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.sb-plan__entry[draggable='true'] {
+  cursor: grab;
+}
+
+.sb-plan__entry.is-dragged {
+  opacity: 0.5;
+}
+
+.sb-plan__entry img {
+  flex: none;
+  width: 3.5rem;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: var(--sb-radius-s);
+}
+
+.sb-plan__name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 700;
+  hyphens: auto;
+}
+
+/* In line with the entries above it. */
+.sb-plan .sb-plan__add,
+.sb-plan__other > .sb-button {
+  padding-inline: 0.25rem;
+}
+
+.sb-plan__name a {
+  color: inherit;
+}
+
+.sb-plan__deleted {
+  display: block;
+  color: var(--sb-color-text-muted);
+  font-weight: 400;
+  font-size: 0.875rem;
+}
+
+/* Medium: the day at the left, its meals side by side. */
+@container (min-width: 40rem) and (max-width: 63.99rem) {
+  .sb-plan__day {
+    display: grid;
+    grid-template-columns: 10rem 1fr;
+    gap: 0.75rem;
+  }
+
+  .sb-plan__day-head {
+    flex-direction: column;
+    align-items: flex-start;
+    margin: 0;
+  }
+
+  .sb-plan__places {
+    flex-flow: row wrap;
+  }
+
+  .sb-plan__place {
+    flex: 1 1 14rem;
+  }
+}
+
+/* Wide: seven columns, the pictures large. */
+@container (min-width: 64rem) {
+  .sb-plan__days {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
+  .sb-plan__day {
+    padding: 0.5rem;
+  }
+
+  /* Level meals from day to day, though a date may take two lines. */
+  .sb-plan__day-head {
+    align-content: flex-start;
+    min-height: 4.75rem;
+  }
+
+  .sb-plan__entry {
+    flex-wrap: wrap;
+    gap: 0.25rem;
+  }
+
+  .sb-plan__entry img {
+    width: 100%;
+  }
+
+  /* The whole width for the name, or every longer one would break. */
+  .sb-plan__name {
+    flex-basis: 100%;
+  }
 }
 </style>

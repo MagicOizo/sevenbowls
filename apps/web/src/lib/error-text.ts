@@ -29,6 +29,7 @@ const KNOWN = [
   'meal_slot_order_mismatch',
   'meal_slot_last',
   'dish_name_taken',
+  'dish_deleted',
   'ingredient_deleted',
   'ingredient_in_use',
   'file_too_large',

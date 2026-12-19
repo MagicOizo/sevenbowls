@@ -163,17 +163,32 @@ export async function reorderMealSlots(
  * Deletes a meal for good; dishes lose it as a preference (ON DELETE CASCADE
  * of migration 014), and one that preferred nothing else suits any meal
  * again. The family's last meal is refused.
+ *
+ * Its plan entries from `today` on go with it; the past ones are the cooking
+ * history and stay, with the name the meal had (decided 2026-12-19). The meal
+ * is locked before its entries, so an entry being added right now is either
+ * seen here or finds no meal.
  */
 export async function deleteMealSlot(
   client: PoolClient,
   familyId: string,
   id: string,
+  today: string,
 ): Promise<void> {
   await lockMealSlots(client, familyId);
-  await getMealSlot(client, id);
+  await getMealSlot(client, id, { lock: true });
   const others = await client.query('SELECT 1 FROM meal_slots WHERE id <> $1 LIMIT 1', [id]);
   if (others.rowCount === 0) {
     throw new ApiError(409, ERROR_CODES.MEAL_SLOT_LAST, 'A family keeps at least one meal');
   }
+  await client.query('DELETE FROM plan_entries WHERE meal_slot_id = $1 AND date >= $2', [
+    id,
+    today,
+  ]);
+  await client.query(
+    `UPDATE plan_entries e SET meal_slot_id = NULL, meal_key = m.key, meal_name = m.name
+       FROM meal_slots m WHERE m.id = $1 AND e.meal_slot_id = m.id`,
+    [id],
+  );
   await client.query('DELETE FROM meal_slots WHERE id = $1', [id]);
 }

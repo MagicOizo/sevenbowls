@@ -1,6 +1,7 @@
 import {
   MEAL_SLOT_NAME_MAX_LENGTH,
   type MealSlotList,
+  type MealSlotPlanned,
   PERMISSIONS,
   WEEKDAYS,
 } from '@sevenbowls/shared';
@@ -14,6 +15,8 @@ import type { PoolClient } from '../db/pool.js';
 import { withFamily } from '../db/transaction.js';
 import { isEntityId } from '../lib/ids.js';
 import { parseBody } from '../passkeys/shared.js';
+import { countPlanned } from '../plan/repository.js';
+import { todayOf } from '../plan/today.js';
 import {
   deleteMealSlot,
   getMealSlot,
@@ -108,9 +111,24 @@ export function addMealSlotRoutes(router: Router, deps: ApiDeps): void {
     res.json(changed);
   });
 
+  // What deleting the meal would take out of the plan, for the question before it.
+  router.get('/meal-slots/:id/planned', ...read, async (req, res) => {
+    const id = idOf(req, 'mealSlot');
+    const today = todayOf(req);
+    const body: MealSlotPlanned = {
+      count: await inFamily(res, async (client) => {
+        await getMealSlot(client, id);
+        return countPlanned(client, id, today);
+      }),
+    };
+    res.set('Cache-Control', 'no-store');
+    res.json(body);
+  });
+
   router.delete('/meal-slots/:id', ...remove, async (req, res) => {
     const id = idOf(req, 'mealSlot');
-    await inFamily(res, (client, familyId) => deleteMealSlot(client, familyId, id));
+    const today = todayOf(req);
+    await inFamily(res, (client, familyId) => deleteMealSlot(client, familyId, id, today));
     res.status(204).end();
   });
 }

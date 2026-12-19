@@ -1,39 +1,68 @@
 import {
+  type DishSummary,
   type MealSlot,
+  type PlanEntry,
   ROLE_PERMISSIONS,
   ROLES,
   type SessionDescription,
 } from '@sevenbowls/shared';
-import { flushPromises, mount } from '@vue/test-utils';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { type DOMWrapper, flushPromises, mount, type VueWrapper } from '@vue/test-utils';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { createMemoryHistory, createRouter } from 'vue-router';
 
 import { i18n } from '../../lib/i18n';
 import { resetLegal } from '../../lib/legal';
-import { weekdaysText } from '../../lib/meal-slots';
 import { resetSession } from '../../lib/session';
-import { guardSession, pageTitle, routes } from '../../router';
+import { guardSession, routes } from '../../router';
 import { axeViolations } from '../../test/axe';
 import { type Call, stubFamilyApi, TEST_SESSION } from '../../test/family-api';
 
+const LUNCH = 'mAAAAAAAAAAA';
+const DINNER = 'mAAAAAAAAAAB';
 const SLOTS: MealSlot[] = [
+  { id: LUNCH, key: 'lunch', name: null, weekdays: [6, 7], position: 0, dishCount: 0 },
   {
-    id: 'mAAAAAAAAAAA',
-    key: 'lunch',
-    name: null,
-    weekdays: [6, 7],
-    position: 0,
-    dishCount: 1,
-  },
-  {
-    id: 'mAAAAAAAAAAB',
+    id: DINNER,
     key: 'dinner',
-    name: 'Abendbrot',
+    name: null,
     weekdays: [1, 2, 3, 4, 5, 6, 7],
     position: 1,
     dishCount: 0,
   },
 ];
+
+const dish = (id: string, name: string, over: Partial<DishSummary> = {}): DishSummary => ({
+  id,
+  name,
+  rating: null,
+  kids: null,
+  frequency: 'normal',
+  months: [],
+  weekdays: [],
+  mealSlotIds: [],
+  prepMinutes: null,
+  tags: [],
+  ingredientIds: [],
+  image: null,
+  createdAt: '2026-12-01T08:00:00Z',
+  ...over,
+});
+const DISHES = [dish('dAAAAAAAAAAA', 'Auflauf', { months: [6] }), dish('dAAAAAAAAAAB', 'Suppe')];
+
+const SOUP: PlanEntry = {
+  id: 'eAAAAAAAAAAA',
+  date: '2026-12-16',
+  mealSlotId: DINNER,
+  pastMeal: null,
+  dish: {
+    id: 'dAAAAAAAAAAB',
+    name: 'Suppe',
+    deleted: false,
+    image: { card: '/card.webp', full: '/full.webp' },
+  },
+  text: null,
+};
+const LEFTOVERS: PlanEntry = { ...SOUP, id: 'eAAAAAAAAAAB', dish: null, text: 'Reste' };
 
 const CHILD: SessionDescription = {
   ...TEST_SESSION,
@@ -41,30 +70,43 @@ const CHILD: SessionDescription = {
   permissions: [...ROLE_PERMISSIONS[ROLES.CHILD]],
 };
 
-const PATH = '/api/v1/meal-slots';
-
-function stub(
-  slots: MealSlot[] = SLOTS,
-  session: SessionDescription = TEST_SESSION,
-  taken?: string,
-): Call[] {
+/** A small plan that answers like the API: writes change what the next read shows. */
+function stub(start: PlanEntry[] = [SOUP], session = TEST_SESSION): Call[] {
+  let entries = start;
+  const withBody = (entry: PlanEntry, body: Record<string, string>): PlanEntry => {
+    const found = DISHES.find(({ id }) => id === body.dishId);
+    return {
+      ...entry,
+      date: body.date ?? entry.date,
+      mealSlotId: body.mealSlotId ?? entry.mealSlotId,
+      pastMeal: body.mealSlotId ? null : entry.pastMeal,
+      ...(found ? { dish: { ...found, deleted: false }, text: null } : {}),
+      ...(body.text ? { dish: null, text: body.text } : {}),
+    };
+  };
   return stubFamilyApi({
     session,
     handler: ({ method, path, body }) => {
-      if (!path.startsWith(PATH)) return undefined;
-      if (path === `${PATH}/order`) {
-        const { ids } = body as { ids: string[] };
-        return Response.json({ mealSlots: ids.map((id) => slots.find((slot) => slot.id === id)) });
+      if (path === '/api/v1/meal-slots') return Response.json({ mealSlots: SLOTS });
+      if (path === '/api/v1/dishes') return Response.json({ dishes: DISHES });
+      if (!path.startsWith('/api/v1/plan')) return undefined;
+      if (method === 'GET') return Response.json({ entries });
+      if (method === 'POST') {
+        const made = withBody({ ...SOUP, id: 'eAAAAAAAAAAC' }, body as Record<string, string>);
+        entries = [...entries, made];
+        return Response.json(made, { status: 201 });
       }
-      if (method === 'GET') return Response.json({ mealSlots: slots });
-      if (method === 'DELETE') return new Response(null, { status: 204 });
-      if ((body as { name?: string }).name === taken && taken !== undefined) {
-        return Response.json(
-          { error: { code: 'meal_slot_name_taken', message: 'x' } },
-          { status: 409 },
-        );
+      const id = path.split('/').at(-1);
+      if (method === 'DELETE') {
+        entries = entries.filter((entry) => entry.id !== id);
+        return new Response(null, { status: 204 });
       }
-      return Response.json(slots[0], { status: method === 'POST' ? 201 : 200 });
+      const changed = withBody(
+        entries.find((entry) => entry.id === id)!,
+        body as Record<string, string>,
+      );
+      entries = entries.map((entry) => (entry.id === id ? changed : entry));
+      return Response.json(changed);
     },
   });
 }
@@ -78,152 +120,229 @@ async function mountAt(path: string) {
     { attachTo: document.body, global: { plugins: [router] } },
   );
   await flushPromises();
-  return wrapper;
+  return { wrapper, router };
 }
+
+const planCalls = (calls: Call[], method: string) =>
+  calls.filter((call) => call.method === method && call.path.startsWith('/api/v1/plan'));
+
+const dayOf = (wrapper: VueWrapper, index: number): DOMWrapper<Element> =>
+  wrapper.findAll('.sb-plan__day')[index]!;
+
+/** The button whose whole text, hidden parts included, is this. */
+const button = (wrapper: VueWrapper, text: string): DOMWrapper<Element> =>
+  wrapper.findAll('button').find((found) => found.text().replace(/\s+/g, ' ') === text)!;
+
+beforeEach(() => {
+  // A Saturday. Only the date is fixed; timers run as they are.
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 19, 12) });
+});
 
 afterEach(() => {
   resetLegal();
   resetSession();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   i18n.global.locale.value = 'de';
   document.body.innerHTML = '';
 });
 
-test('weekdays read as a span where three or more follow each other', () => {
-  const text = (days: number[], locale = 'de') => weekdaysText(days, locale, 'täglich');
-  expect(text([1, 2, 3, 4, 5, 6, 7])).toBe('täglich');
-  expect(text([1, 2, 3, 4, 5])).toBe('Mo–Fr');
-  expect(text([6, 7])).toBe('Sa, So');
-  expect(text([1, 2, 3, 5, 7])).toBe('Mo–Mi, Fr, So');
-  expect(text([2], 'en')).toBe('Tue');
-});
-
-test('the week plan leads to the meals', async () => {
-  stub();
-  const wrapper = await mountAt('/plan');
-  expect(wrapper.get('.sb-plan a').attributes('href')).toBe('/plan/meals');
+test('shows the current week, its meals and what is planned', async () => {
+  const calls = stub([SOUP, LEFTOVERS]);
+  const { wrapper } = await mountAt('/plan');
+  expect(planCalls(calls, 'GET')[0]?.path).toBe('/api/v1/plan?from=2026-12-14&to=2026-12-20');
+  expect(wrapper.get('h2').text()).toContain('KW 51');
+  expect(wrapper.get('h2').text()).toContain('14.–20. Dezember 2026');
+  expect(wrapper.findAll('.sb-plan__day')).toHaveLength(7);
+  expect(wrapper.get('.is-today').text()).toContain('Samstag, 19. Dezember');
+  expect(wrapper.get('.is-today').text()).toContain('Heute');
+  const wednesday = dayOf(wrapper, 2);
+  expect(wednesday.findAll('h4').map((h) => h.text())).toEqual(['Abendessen']);
+  expect(wednesday.get('a').attributes('href')).toBe('/dishes/dAAAAAAAAAAB');
+  expect(wednesday.text()).toContain('Reste');
+  expect(dayOf(wrapper, 5).findAll('h4')).toHaveLength(2);
+  expect(wrapper.get('.sb-plan__header a').attributes('href')).toBe('/plan/meals');
   expect(await axeViolations(wrapper.element)).toEqual([]);
   wrapper.unmount();
 });
 
-describe('the meals page', () => {
-  test('lists the meals with their weekdays, below the week plan', async () => {
-    stub();
-    const wrapper = await mountAt('/plan/meals');
-    expect(wrapper.findAll('.sb-meals__text').map((item) => item.text())).toEqual([
-      'MittagessenSa, So',
-      'Abendbrottäglich',
-    ]);
-    expect(wrapper.get('[data-testid="nav-plan"]').attributes('aria-current')).toBe('true');
-    expect(pageTitle({ area: 'plan', page: 'mealSlots' })).toContain('Mahlzeiten');
-    expect(await axeViolations(wrapper.element)).toEqual([]);
-    wrapper.unmount();
-  });
+test('goes to other weeks by address; nonsense means this week', async () => {
+  const calls = stub([]);
+  const { wrapper, router } = await mountAt('/plan');
+  expect(wrapper.text()).not.toContain('Diese Woche');
+  await wrapper.get('[aria-label="Nächste Woche"]').trigger('click');
+  await flushPromises();
+  expect(router.currentRoute.value.query.week).toBe('2026-12-21');
+  expect(planCalls(calls, 'GET').at(-1)?.path).toContain('from=2026-12-21');
+  expect(wrapper.text()).toContain('Diese Woche');
+  await router.push('/plan?week=2027-01-01');
+  await flushPromises();
+  expect(wrapper.get('h2').text()).toContain('KW 53');
+  await router.push('/plan?week=2026-02-30');
+  await flushPromises();
+  expect(wrapper.get('h2').text()).toContain('KW 51');
+  wrapper.unmount();
+});
 
-  test('adds a meal, on every day unless told otherwise', async () => {
-    const calls = stub();
-    const wrapper = await mountAt('/plan/meals');
-    await wrapper.get('.sb-meals button.sb-button--primary').trigger('click');
-    const dialog = wrapper.get('dialog');
-    expect(await axeViolations(dialog.element)).toEqual([]);
-    await dialog.get('form').trigger('submit');
-    expect(dialog.text()).toContain('Bitte einen Namen eingeben.');
-    await dialog.get('input[type="text"]').setValue(' Frühstück ');
-    await dialog.get('input[aria-label="Sonntag"]').setValue(false);
-    await dialog.get('form').trigger('submit');
-    await flushPromises();
-    expect(calls.find((call) => call.method === 'POST' && call.path === PATH)?.body).toEqual({
-      name: 'Frühstück',
-      weekdays: [1, 2, 3, 4, 5, 6],
-    });
-    expect(wrapper.text()).toContain('„Frühstück“ ist gespeichert.');
-    wrapper.unmount();
+test('plans a dish: the suitable ones first, the focus on the new entry', async () => {
+  const calls = stub([]);
+  const { wrapper } = await mountAt('/plan');
+  await button(wrapper, 'Eintragen Abendessen, Montag, 14. Dezember').trigger('click');
+  await flushPromises();
+  const dialog = wrapper.get('dialog');
+  expect(await axeViolations(dialog.element)).toEqual([]);
+  await dialog.get('form').trigger('submit');
+  expect(dialog.get('[role="alert"]').text()).toBe('Bitte ein Gericht wählen.');
+  await dialog.get('[role="combobox"]').trigger('click');
+  const options = dialog.findAll('[role="option"]');
+  expect(options.map((option) => option.text())).toEqual([
+    'Suppe',
+    'Auflaufeher zu anderen Zeiten',
+  ]);
+  await options[0]!.trigger('click');
+  await dialog.get('form').trigger('submit');
+  await flushPromises();
+  expect(planCalls(calls, 'POST')[0]?.body).toEqual({
+    date: '2026-12-14',
+    mealSlotId: DINNER,
+    dishId: 'dAAAAAAAAAAB',
   });
+  expect(wrapper.get('.sb-plan__notice').text()).toBe(
+    '„Suppe“ ist eingetragen: Montag, 14. Dezember, Abendessen.',
+  );
+  expect(document.activeElement?.getAttribute('data-entry')).toBe('eAAAAAAAAAAC');
+  wrapper.unmount();
+});
 
-  test('asks for at least one weekday', async () => {
-    const calls = stub();
-    const wrapper = await mountAt('/plan/meals');
-    await wrapper.get('button[aria-label="Mittagessen bearbeiten"]').trigger('click');
-    const dialog = wrapper.get('dialog');
-    for (const day of ['Samstag', 'Sonntag']) {
-      await dialog.get(`input[aria-label="${day}"]`).setValue(false);
-    }
-    await dialog.get('form').trigger('submit');
-    await flushPromises();
-    expect(dialog.get('[role="alert"]').text()).toBe('Bitte mindestens einen Wochentag wählen.');
-    expect(calls.some((call) => call.method === 'PATCH')).toBe(false);
-    wrapper.unmount();
+test('plans a few words for another meal of the day', async () => {
+  const calls = stub([]);
+  const { wrapper } = await mountAt('/plan');
+  await button(wrapper, 'Weitere Mahlzeit Montag, 14. Dezember').trigger('click');
+  const dialog = wrapper.get('dialog');
+  expect(dialog.get('select').element.value).toBe(LUNCH);
+  await dialog.get('input[value="text"]').setValue(true);
+  await dialog.get('form').trigger('submit');
+  expect(dialog.text()).toContain('Bitte etwas eingeben.');
+  await dialog.get('input[type="text"]').setValue(' Picknick ');
+  await dialog.get('form').trigger('submit');
+  await flushPromises();
+  expect(planCalls(calls, 'POST')[0]?.body).toEqual({
+    date: '2026-12-14',
+    mealSlotId: LUNCH,
+    text: 'Picknick',
   });
+  expect(
+    dayOf(wrapper, 0)
+      .findAll('h4')
+      .map((h) => h.text()),
+  ).toEqual(['Mittagessen', 'Abendessen']);
+  wrapper.unmount();
+});
 
-  test('a default left alone keeps its key, a renamed one takes its name back', async () => {
-    const calls = stub();
-    const wrapper = await mountAt('/plan/meals');
-    await wrapper.get('button[aria-label="Mittagessen bearbeiten"]').trigger('click');
-    await wrapper.get('dialog form').trigger('submit');
-    await flushPromises();
-    expect(calls.find((call) => call.method === 'PATCH')?.body).toEqual({ weekdays: [6, 7] });
+test('moves in the dialog and sends only what changed', async () => {
+  const calls = stub();
+  const { wrapper } = await mountAt('/plan');
+  const edit = () => wrapper.get('button[aria-label="„Suppe“ ändern"]');
+  await edit().trigger('click');
+  await wrapper.get('dialog form').trigger('submit');
+  await flushPromises();
+  expect(planCalls(calls, 'PATCH')).toEqual([]);
 
-    await wrapper.get('button[aria-label="Abendbrot bearbeiten"]').trigger('click');
-    await wrapper
-      .findAll('dialog button')
-      .find((button) => button.text().includes('„Abendessen“'))!
-      .trigger('click');
-    await wrapper.get('dialog form').trigger('submit');
-    await flushPromises();
-    expect(calls.filter((call) => call.method === 'PATCH')[1]?.body).toMatchObject({ name: null });
-    wrapper.unmount();
+  await edit().trigger('click');
+  await wrapper.get('dialog input[type="date"]').setValue('');
+  await wrapper.get('dialog form').trigger('submit');
+  expect(wrapper.get('dialog').text()).toContain('Bitte einen Tag wählen.');
+  await wrapper.get('dialog input[type="date"]').setValue('2026-12-17');
+  await wrapper.get('dialog form').trigger('submit');
+  await flushPromises();
+  expect(planCalls(calls, 'PATCH')[0]?.body).toEqual({ date: '2026-12-17' });
+  expect(dayOf(wrapper, 3).text()).toContain('Suppe');
+  wrapper.unmount();
+});
+
+test('removes an entry; the focus stays at its place', async () => {
+  const calls = stub();
+  const { wrapper } = await mountAt('/plan');
+  await wrapper.get('button[aria-label="„Suppe“ ändern"]').trigger('click');
+  await button(wrapper, 'Entfernen').trigger('click');
+  await flushPromises();
+  expect(planCalls(calls, 'DELETE')[0]?.path).toBe('/api/v1/plan/eAAAAAAAAAAA');
+  expect(wrapper.text()).toContain('„Suppe“ ist aus dem Plan entfernt.');
+  expect(document.activeElement?.getAttribute('data-place')).toBe(`2026-12-16:${DINNER}`);
+  wrapper.unmount();
+});
+
+test('an entry moves by dragging, but not onto its own place', async () => {
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(pointer: fine)' }));
+  const calls = stub();
+  const { wrapper } = await mountAt('/plan');
+  const entry = wrapper.get('.sb-plan__entry');
+  expect(entry.attributes('draggable')).toBe('true');
+  await entry.trigger('dragstart');
+  const own = dayOf(wrapper, 2).get('.sb-plan__place');
+  await own.trigger('dragover');
+  expect(own.classes()).not.toContain('is-target');
+  await own.trigger('drop');
+  const friday = dayOf(wrapper, 4).get('.sb-plan__place');
+  await friday.trigger('dragover');
+  expect(friday.classes()).toContain('is-target');
+  await friday.trigger('drop');
+  await flushPromises();
+  expect(planCalls(calls, 'PATCH').map((call) => call.body)).toEqual([{ date: '2026-12-18' }]);
+  expect(dayOf(wrapper, 4).text()).toContain('Suppe');
+  expect(wrapper.get('.sb-plan__notice').text()).toContain('Freitag, 18. Dezember');
+  wrapper.unmount();
+});
+
+test('keeps what a deleted meal and a deleted dish leave behind', async () => {
+  const calls = stub([
+    {
+      ...SOUP,
+      mealSlotId: null,
+      pastMeal: { key: null, name: 'Brunch' },
+      dish: { ...SOUP.dish!, deleted: true },
+    },
+  ]);
+  const { wrapper } = await mountAt('/plan');
+  const place = dayOf(wrapper, 2).findAll('.sb-plan__place').at(-1)!;
+  expect(place.get('h4').text()).toBe('Brunch');
+  expect(place.text()).toContain('gelöschtes Gericht');
+  expect(place.find('a').exists()).toBe(false);
+  expect(place.find('[data-place]').exists()).toBe(false);
+
+  await place.get('button').trigger('click');
+  expect(wrapper.get('dialog select').text()).toContain('Brunch (gelöscht)');
+  await wrapper.get('dialog input[type="date"]').setValue('2026-12-17');
+  await wrapper.get('dialog form').trigger('submit');
+  expect(wrapper.get('dialog').text()).toContain('Bitte eine Mahlzeit wählen.');
+  await wrapper.get('dialog select').setValue(DINNER);
+  await wrapper.get('dialog form').trigger('submit');
+  await flushPromises();
+  expect(planCalls(calls, 'PATCH')[0]?.body).toEqual({ date: '2026-12-17', mealSlotId: DINNER });
+  wrapper.unmount();
+});
+
+test('a child sees the plan and can change nothing', async () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: true }));
+  stub([SOUP], CHILD);
+  const { wrapper } = await mountAt('/plan');
+  const buttons = wrapper.findAll<HTMLButtonElement>('.sb-plan__days button');
+  expect(buttons.length).toBeGreaterThan(0);
+  expect(buttons.every((button) => button.element.disabled)).toBe(true);
+  expect(wrapper.get('.sb-plan__entry').attributes('draggable')).toBe('false');
+  expect(wrapper.text()).toContain('planen nur Mitglieder');
+  wrapper.unmount();
+});
+
+test('says when the plan cannot be loaded', async () => {
+  stubFamilyApi({
+    session: TEST_SESSION,
+    handler: ({ path }) =>
+      path.startsWith('/api/v1/plan') ? new Response('x', { status: 502 }) : undefined,
   });
-
-  test('says at the field that a name is taken', async () => {
-    stub(SLOTS, TEST_SESSION, 'Brunch');
-    const wrapper = await mountAt('/plan/meals');
-    await wrapper.get('button[aria-label="Mittagessen bearbeiten"]').trigger('click');
-    await wrapper.get('dialog input[type="text"]').setValue('Brunch');
-    await wrapper.get('dialog form').trigger('submit');
-    await flushPromises();
-    expect(wrapper.get('dialog input[type="text"]').attributes('aria-invalid')).toBe('true');
-    expect(wrapper.get('dialog').text()).toContain('Eine Mahlzeit mit diesem Namen gibt es schon.');
-    wrapper.unmount();
-  });
-
-  test('moving keeps the focus; at the edge it goes to the other button', async () => {
-    const calls = stub();
-    const wrapper = await mountAt('/plan/meals');
-    await wrapper.get('button[aria-label="Mittagessen nach unten"]').trigger('click');
-    await flushPromises();
-    expect(calls.at(-1)?.body).toEqual({ ids: ['mAAAAAAAAAAB', 'mAAAAAAAAAAA'] });
-    expect(document.activeElement?.getAttribute('aria-label')).toBe('Mittagessen nach oben');
-    expect(wrapper.text()).toContain('Mittagessen steht jetzt an Platz 2.');
-    wrapper.unmount();
-  });
-
-  test('deleting names the dishes that prefer the meal', async () => {
-    const calls = stub();
-    const wrapper = await mountAt('/plan/meals');
-    await wrapper.get('button[aria-label="Mittagessen löschen"]').trigger('click');
-    expect(wrapper.get('dialog').text()).toContain('Ein Gericht bevorzugt sie.');
-    await wrapper.get('dialog form').trigger('submit');
-    await flushPromises();
-    expect(calls.find((call) => call.method === 'DELETE')?.path).toBe(`${PATH}/mAAAAAAAAAAA`);
-    wrapper.unmount();
-  });
-
-  test('the last meal cannot be deleted', async () => {
-    stub(SLOTS.slice(0, 1));
-    const wrapper = await mountAt('/plan/meals');
-    const button = wrapper.get<HTMLButtonElement>('button[aria-label="Mittagessen löschen"]');
-    expect(button.element.disabled).toBe(true);
-    expect(button.attributes('title')).toBe('Eine Mahlzeit muss bleiben.');
-    wrapper.unmount();
-  });
-
-  test('a child sees everything and can change nothing', async () => {
-    stub(SLOTS, CHILD);
-    const wrapper = await mountAt('/plan/meals');
-    const buttons = wrapper.findAll<HTMLButtonElement>('.sb-meals__list button');
-    expect(buttons.length).toBeGreaterThan(0);
-    expect(buttons.every((button) => button.element.disabled)).toBe(true);
-    expect(wrapper.text()).toContain('ändern nur Mitglieder');
-    wrapper.unmount();
-  });
+  const { wrapper } = await mountAt('/plan');
+  expect(wrapper.get('.sb-plan [role="alert"]').text()).toBe(
+    'Der Wochenplan konnte nicht geladen werden.',
+  );
+  wrapper.unmount();
 });

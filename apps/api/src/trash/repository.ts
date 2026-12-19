@@ -126,20 +126,32 @@ export async function restoreIngredient(
 
 /**
  * Removes those of these dishes that are deleted, with their lines, the tags
- * no other dish carries and the rows of their files. Returns how many went,
- * and the files for their content to go after the commit.
+ * no other dish carries and the rows of their files. Where the week plan names
+ * one, its name stays as text. Returns how many went, and the files for their
+ * content to go after the commit.
  */
 export async function purgeDishes(
   client: PoolClient,
   familyId: string,
   ids: readonly string[],
 ): Promise<{ count: number; files: PurgedFile[] }> {
+  // Locked first: an entry being added right now is seen below or finds no dish.
+  const locked = await client.query<{ id: string }>(
+    `SELECT id FROM dishes WHERE id = ANY ($1) AND status = 'deleted' ORDER BY id FOR UPDATE`,
+    [ids],
+  );
+  if (locked.rows.length === 0) return { count: 0, files: [] };
+  const found = locked.rows.map((row) => row.id);
+  await client.query(
+    `UPDATE plan_entries e SET dish_id = NULL, text = d.name
+       FROM dishes d WHERE d.id = ANY ($1) AND e.dish_id = d.id`,
+    [found],
+  );
   const gone = await client.query<{ image_file_id: string | null; recipe_file_id: string | null }>(
     `DELETE FROM dishes WHERE id = ANY ($1) AND status = 'deleted'
      RETURNING image_file_id, recipe_file_id`,
-    [ids],
+    [found],
   );
-  if (gone.rows.length === 0) return { count: 0, files: [] };
   await lockTags(client, familyId);
   await removeUnusedTags(client);
   const fileIds = gone.rows

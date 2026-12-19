@@ -51,6 +51,11 @@ export const TRASH_PATH = `${areaPath('family')}/trash`;
  */
 export const MEAL_SLOTS_PATH = `${areaPath('plan')}/meals`;
 
+/** The week plan opened at a week, named by its Monday (Slice 17). */
+export function planWeekPath(monday: string): string {
+  return `${areaPath('plan')}?week=${monday}`;
+}
+
 /** The first page after `/` — the week plan is the start (§2.9). */
 export const START_PATH = areaPath('plan');
 
