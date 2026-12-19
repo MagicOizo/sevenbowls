@@ -99,6 +99,8 @@ export const ERROR_CODES = {
    * may keep one it had; adding one is refused. `details.ingredientId` names it.
    */
   INGREDIENT_DELETED: 'ingredient_deleted',
+  /** A deleted ingredient that a dish still has, deleted or not, cannot go for good. */
+  INGREDIENT_IN_USE: 'ingredient_in_use',
   /** An upload over the limit of its kind (FILE_LIMITS); `details.maxBytes` names it. */
   FILE_TOO_LARGE: 'file_too_large',
   /**

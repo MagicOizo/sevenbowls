@@ -60,7 +60,7 @@ const CATEGORY_COLUMNS = `
 const categoryNameTaken = (): ApiError =>
   new ApiError(409, ERROR_CODES.CATEGORY_NAME_TAKEN, 'The family has a category of this name');
 
-const ingredientNameTaken = (): ApiError =>
+export const ingredientNameTaken = (): ApiError =>
   new ApiError(409, ERROR_CODES.INGREDIENT_NAME_TAKEN, 'The family has an ingredient of this name');
 
 export const categoryProtected = (): ApiError =>
@@ -303,7 +303,7 @@ export async function updateIngredient(
   );
 }
 
-/** Deletes softly: no longer offered, still shown where dishes use it (Slice 15 restores). */
+/** Deletes softly: no longer offered, still shown where dishes use it; the trash brings it back. */
 export async function softDeleteIngredient(client: PoolClient, id: string): Promise<void> {
   await client.query(
     `UPDATE ingredients SET status = 'deleted', deleted_at = now() WHERE id = $1`,

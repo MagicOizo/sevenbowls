@@ -24,6 +24,7 @@ import DishesLayout from '../views/dishes/DishesLayout.vue';
 import DishesView from '../views/dishes/DishesView.vue';
 import DishView from '../views/dishes/DishView.vue';
 import IngredientsView from '../views/dishes/IngredientsView.vue';
+import TrashView from '../views/family/TrashView.vue';
 import FamilyInviteView from '../views/FamilyInviteView.vue';
 import FamilyLoginView from '../views/FamilyLoginView.vue';
 import FamilyView from '../views/FamilyView.vue';
@@ -39,11 +40,15 @@ import {
   PROFILE_PATH,
   REGISTER_PATH,
   START_PATH,
+  TRASH_PATH,
   WELCOME_PATH,
   type Area,
   type DishesTab,
   type FamilyPage,
 } from './paths';
+
+/** The pages with a title of their own that are neither an area nor a family's sign-in page. */
+type NamedPage = 'profile' | 'welcome' | 'register' | 'trash';
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -55,8 +60,8 @@ declare module 'vue-router' {
     legal?: LegalPage;
     /** A family's page before sign-in; names it in the window title. */
     familyPage?: FamilyPage;
-    /** The profile, the welcome or the registration page; names it in the window title. */
-    page?: 'profile' | 'welcome' | 'register';
+    /** A page outside or below the areas; names it in the window title. */
+    page?: NamedPage;
     /** Only with a session; without one the guard leads to a sign-in. */
     requiresSession?: boolean;
   }
@@ -186,6 +191,12 @@ export const routes: RouteRecordRaw[] = [
       ...areaRoutes,
       dishRoute,
       {
+        path: TRASH_PATH.slice(1),
+        name: 'trash',
+        component: TrashView,
+        meta: { area: 'family', page: 'trash', requiresSession: true },
+      },
+      {
         path: PROFILE_PATH.slice(1),
         name: 'profile',
         component: ProfileView,
@@ -288,7 +299,7 @@ export function pageTitle(
     dishesTab?: Exclude<DishesTab, 'dishes'>;
     legal?: LegalPage;
     familyPage?: FamilyPage;
-    page?: 'profile' | 'welcome' | 'register';
+    page?: NamedPage;
   },
   subject: string | null = pageSubject.value,
 ): string {
@@ -299,6 +310,7 @@ export function pageTitle(
       profile: t('profile.title'),
       welcome: t('welcome.page'),
       register: t('register.page'),
+      trash: t('trash.title'),
     }[meta.page];
     return t('app.pageTitle', { page });
   }

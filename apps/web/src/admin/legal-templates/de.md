@@ -52,7 +52,8 @@ Protokolle werden nach [Anzahl] Tagen gelöscht.
 ## Wie lange die Daten bleiben
 
 Konto und Inhalte bleiben, bis sie gelöscht werden: von euch selbst oder auf Anfrage an die oben
-genannte Stelle. [Datensicherungen werden nach [Anzahl] Tagen überschrieben.]
+genannte Stelle. Gelöschte Gerichte und Zutaten liegen im Papierkorb der Familie, bis ein
+Familien-Admin sie dort endgültig löscht. [Datensicherungen werden nach [Anzahl] Tagen überschrieben.]
 
 ## Deine Rechte
 

@@ -2,6 +2,7 @@
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useRoute } from 'vue-router';
 
 import { permissions } from '../lib/session';
 import { NAV_ITEMS, visibleNavItems } from './navigation';
@@ -16,6 +17,7 @@ import { NAV_ITEMS, visibleNavItems } from './navigation';
  * colour (weight and a marker), WCAG 1.4.1.
  */
 const { t } = useI18n();
+const route = useRoute();
 // Areas without the permission disappear (CR-26, §2.4).
 const items = computed(() => visibleNavItems(NAV_ITEMS, permissions.value));
 </script>
@@ -25,13 +27,16 @@ const items = computed(() => visibleNavItems(NAV_ITEMS, permissions.value));
     <ul>
       <li v-for="item in items" :key="item.area">
         <!-- Custom, so a page below an area (/dishes/ingredients) marks its
-             area too: `true` there, `page` on the area's own page. -->
-        <RouterLink v-slot="{ href, navigate, isActive, isExactActive }" :to="item.path" custom>
+             area too: `true` there, `page` on the area's own page. The route
+             names its area, as not every such page is a child route. -->
+        <RouterLink v-slot="{ href, navigate, isExactActive }" :to="item.path" custom>
           <a
             :href="href"
             class="sb-nav__link"
             :data-testid="`nav-${item.area}`"
-            :aria-current="isExactActive ? 'page' : isActive ? 'true' : undefined"
+            :aria-current="
+              isExactActive ? 'page' : route.meta.area === item.area ? 'true' : undefined
+            "
             @click="navigate"
           >
             <FontAwesomeIcon :icon="item.icon" class="sb-nav__icon" aria-hidden="true" />

@@ -76,7 +76,7 @@ function toSummary(row: DishRow, links: FileLinks): DishSummary {
   };
 }
 
-const dishNameTaken = (): ApiError =>
+export const dishNameTaken = (): ApiError =>
   new ApiError(409, ERROR_CODES.DISH_NAME_TAKEN, 'The family has a dish of this name');
 
 const ingredientDeleted = (ingredientId: string): ApiError =>
@@ -211,6 +211,18 @@ async function writeLines(
   );
 }
 
+/** Serialises what changes a family's tags until the transaction ends. */
+export async function lockTags(client: PoolClient, familyId: string): Promise<void> {
+  await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`tags:${familyId}`]);
+}
+
+/** Removes every tag no dish carries, deleted dishes included. Needs {@link lockTags} first. */
+export async function removeUnusedTags(client: PoolClient): Promise<void> {
+  await client.query(
+    'DELETE FROM tags t WHERE NOT EXISTS (SELECT 1 FROM dish_tags dt WHERE dt.tag_id = t.id)',
+  );
+}
+
 /**
  * Gives the dish exactly these tags, creating the names the family has not
  * used yet (case ignored: "Schnell" finds "schnell"), and removes every tag
@@ -223,7 +235,7 @@ async function writeTags(
   dishId: string,
   names: readonly string[],
 ): Promise<void> {
-  await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`tags:${familyId}`]);
+  await lockTags(client, familyId);
   await client.query('DELETE FROM dish_tags WHERE dish_id = $1', [dishId]);
   if (names.length > 0) {
     await client.query(
@@ -239,9 +251,7 @@ async function writeTags(
       [familyId, dishId, names],
     );
   }
-  await client.query(
-    'DELETE FROM tags t WHERE NOT EXISTS (SELECT 1 FROM dish_tags dt WHERE dt.tag_id = t.id)',
-  );
+  await removeUnusedTags(client);
 }
 
 const DISH_VALUES = (input: DishInput) => [
@@ -301,7 +311,7 @@ export async function replaceDish(
   await writeTags(client, familyId, current.id, input.tags);
 }
 
-/** Deletes softly: gone from the list, its lines and tags kept for the trash (Slice 15). */
+/** Deletes softly: gone from the list, its lines and tags kept for the trash (trash/repository.ts). */
 export async function softDeleteDish(client: PoolClient, id: string): Promise<void> {
   await client.query(`UPDATE dishes SET status = 'deleted', deleted_at = now() WHERE id = $1`, [
     id,

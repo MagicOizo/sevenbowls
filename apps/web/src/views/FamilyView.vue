@@ -35,12 +35,13 @@ import SbTextField from '../design-system/components/SbTextField.vue';
 import { THEME_SWATCHES } from '../design-system/theme-swatches';
 import { errorText } from '../lib/error-text';
 import { api, permissions, session } from '../lib/session';
+import { TRASH_PATH } from '../router/paths';
 import RoleOptions from './family/RoleOptions.vue';
 
 /**
  * The family's own page (Notes/sevenbowls-plan.md §2.4, Slice 9), for its
  * family admins: the members — invite, change a role, disable, enable,
- * remove —, the open invitations, and the family's look. Nobody acts on
+ * remove —, the open invitations, the family's look, and the way to its trash. Nobody acts on
  * themselves (decided 2026-12-18), so an active family admin always stays.
  * A list rather than a table: it is used on a phone.
  */
@@ -54,6 +55,7 @@ const pageError = ref<string | null>(null);
 
 const mayManage = computed(() => permissions.value?.has(PERMISSIONS.FAMILY_MEMBERS) ?? false);
 const mayChooseTheme = computed(() => permissions.value?.has(PERMISSIONS.FAMILY_SETTINGS) ?? false);
+const mayOpenTrash = computed(() => permissions.value?.has(PERMISSIONS.FAMILY_TRASH) ?? false);
 const theme = computed<FamilyTheme | null>(() => session.value?.family?.theme ?? null);
 const themeSaving = ref(false);
 const themeMessage = ref<string | null>(null);
@@ -503,6 +505,16 @@ function confirmLabel(current: Dialog): string {
       >
         {{ localeMessage }}
       </p>
+    </section>
+
+    <section v-if="mayOpenTrash" class="sb-family__section" aria-labelledby="trash-title">
+      <h2 id="trash-title">{{ t('trash.title') }}</h2>
+      <p class="sb-family__muted">{{ t('trash.sectionIntro') }}</p>
+      <div>
+        <SbButton variant="secondary" :icon="faTrashCan" :to="TRASH_PATH">
+          {{ t('trash.open') }}
+        </SbButton>
+      </div>
     </section>
 
     <SbDialog :open="dialog !== null" :title="dialog ? dialogTitle(dialog) : ''" @close="close">

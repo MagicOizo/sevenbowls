@@ -50,7 +50,8 @@ and fend off abuse (Art. 6(1)(f) GDPR). The logs are deleted after [number] days
 ## How long data is kept
 
 Accounts and content stay until they are deleted: by you, or on request to the controller named
-above. [Backups are overwritten after [number] days.]
+above. Deleted dishes and ingredients stay in the family's trash until a family admin deletes them
+there for good. [Backups are overwritten after [number] days.]
 
 ## Your rights
 

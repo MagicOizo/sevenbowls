@@ -784,7 +784,7 @@ Veröffentlichung durch den Autor.
   Rezepttext (Zubereitung) und **Tags** (beim Gericht per Typeahead angelegt, ohne eigenen Reiter).
   **Filter:** Tags (alle), Zeit bis, Bewertung ab, Kinder ab, Frequenz, „passt in diesen Monat“;
   die Suche findet auch Zutaten. **Sortierung:** Name (Standard), Bewertung, Neueste. **Löschen
-  weich**, wiederherstellen mit Slice 15. Weitere Festlegungen: die ganze Liste kommt auf einmal und
+  weich**, wiederherstellen im Papierkorb (Slice 15). Weitere Festlegungen: die ganze Liste kommt auf einmal und
   wird im Browser gefiltert; Suche, Filter und Sortierung stehen in der Adresse. Gespeichert wird das
   Gericht als Ganzes (`PUT` mit Zeilen und Tags in einer Transaktion). Eine Zeile behält eine
   inzwischen gelöschte Zutat (markiert), neu wählen lässt sie sich nicht (`ingredient_deleted`).
@@ -821,6 +821,16 @@ Veröffentlichung durch den Autor.
 - **Slice 15 — Papierkorb:** weich löschen, wiederherstellen, endgültig löschen (Familien-Admin).
   Für gelöschte Zutaten (2026-12-18): je Zutat die Gerichte, die sie verwenden, mit Link zum
   Gericht, um sie dort zu ersetzen; endgültig löschen nur ohne Verwendung.
+  **Umgesetzt (0.3.0-slice.6, 2026-12-19).** Entscheidungen des Autors: **eigene Seite**
+  `/family/trash`, verlinkt von der Familienseite; ist der Name beim Wiederherstellen inzwischen
+  vergeben, **fragt ein Dialog nach einem neuen** (Vorschlag „Pizza (2)“); ersetzt wird eine Zutat
+  **nur von Hand** in den verlinkten Gerichten; **„Papierkorb leeren“** mit Rückfrage. Weitere
+  Festlegungen: alles unter `/trash` braucht `family.trash`; als Verwendung zählen auch Gerichte im
+  Papierkorb; ein wiederhergestelltes Gericht behält gelöschte Zutaten als markierte Zeilen. Leeren
+  schickt die angezeigten IDs mit, damit nichts ungesehen verschwindet, und lässt verwendete Zutaten
+  stehen. Endgültiges Löschen entfernt auch Dateien und verwaiste Tags und schreibt als einzige
+  Aktion auf Familieninhalten eine Audit-Zeile (`TRASH_PURGED`, nur Anzahlen). Warengruppen werden
+  weiter hart gelöscht. Die Aufbewahrungsfrist kommt mit der Betriebsreife.
 
 ## Paket Wochenplan (→ 0.4.0)
 

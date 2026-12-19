@@ -232,6 +232,7 @@ machine, and the Dockerfile deletes it from the image.
 | `FAMILY_MEMBER_REMOVED`            | warn      | a family admin deleted a member's account                                  |
 | `FAMILY_SETTINGS_CHANGED`          | info      | a family admin changed the family's settings (keys only)                   |
 | `FAMILY_PROFILE_CHANGED`           | info      | a member changed their own name or language (field names only)             |
+| `TRASH_PURGED`                     | warn      | a family admin deleted dishes or ingredients for good (numbers only)       |
 | `REGISTRATION_REQUESTED`           | info/warn | a family registration was asked for: code made, or why not (no address)    |
 | `REGISTRATION_FAILED`              | warn      | a registration code or link did not work, or the slug went meanwhile       |
 | `FAMILY_REGISTERED`                | warn      | a family registered itself; its first family admin is signed in            |

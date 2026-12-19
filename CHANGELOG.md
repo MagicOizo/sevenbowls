@@ -6,6 +6,25 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.3.0-slice.6 — 2026-12-19
+
+The trash.
+
+- **What was deleted can come back.** Family admins find the trash on the family's page: deleted
+  dishes and ingredients, each with the day it was deleted. A dish returns with its picture, recipe
+  file, tags and ingredients. If its name was given away meanwhile, the app asks for another.
+- **Delete for good**, one by one or all at once with "Empty the trash". A dish takes its picture,
+  its recipe file and the tags no other dish uses along. This cannot be undone, so the app asks
+  first.
+- **A deleted ingredient names the dishes that still have it**, each a link, so you can replace it
+  there. It can go for good once no dish has it any more; dishes in the trash count too. Emptying
+  the trash leaves such ingredients and says how many stayed.
+- **Fixed:** a dish's page now marks "Dishes" in the navigation.
+- **Operators:** deleting for good writes `TRASH_PURGED` to the audit trail, with numbers, never
+  names. The privacy policy template has a sentence on the trash; nothing in it expires on its own.
+
+**Upgrading from 0.3.0-slice.5:** nothing to do; there is no migration.
+
 ## 0.3.0-slice.5 — 2026-12-19
 
 Recipes from the web.

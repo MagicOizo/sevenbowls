@@ -69,6 +69,7 @@ export const AUDIT_EVENTS = [
   'FAMILY_MEMBER_REMOVED',
   'FAMILY_SETTINGS_CHANGED',
   'FAMILY_PROFILE_CHANGED',
+  'TRASH_PURGED',
   'REGISTRATION_REQUESTED',
   'REGISTRATION_FAILED',
   'FAMILY_REGISTERED',
@@ -846,5 +847,24 @@ export function auditImportFailed(fields: { user: string; host: string; reason: 
     user: fields.user,
     host: fields.host,
     reason: fields.reason,
+  });
+}
+
+/**
+ * A family admin deleted dishes or ingredients for good (Slice 15): how many,
+ * never which (rule 1). The one thing a family does with its contents that
+ * leaves a line, because nothing but a backup brings them back.
+ */
+export function auditTrashPurged(fields: {
+  user: string;
+  family: string;
+  dishes: number;
+  ingredients: number;
+}): void {
+  logEvent('warn', 'TRASH_PURGED', {
+    user: fields.user,
+    family: fields.family,
+    dishes: fields.dishes,
+    ingredients: fields.ingredients,
   });
 }
