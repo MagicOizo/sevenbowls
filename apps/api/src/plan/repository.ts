@@ -10,6 +10,7 @@ import type { PoolClient } from '../db/pool.js';
 import type { FileLinks } from '../files/service.js';
 import { ApiError, notFound } from '../lib/api-error.js';
 import { generateId } from '../lib/ids.js';
+import type { DishDate } from './suggest.js';
 
 /**
  * The week plan of one family (Notes/sevenbowls-plan.md §2.3, Slice 17). As
@@ -194,4 +195,59 @@ export async function countPlanned(
     [mealSlotId, today],
   );
   return result.rows[0]?.count ?? 0;
+}
+
+/** Every dish with the days it is or was planned on. */
+export async function listDishDates(client: PoolClient): Promise<DishDate[]> {
+  const result = await client.query<{ dish_id: string; date: string }>(
+    `SELECT DISTINCT dish_id, date::text AS date FROM plan_entries WHERE dish_id IS NOT NULL`,
+  );
+  return result.rows.map((row) => ({ dishId: row.dish_id, date: row.date }));
+}
+
+/** 404 unless every one of these meals is the family's. */
+export async function requireMeals(client: PoolClient, ids: readonly string[]): Promise<void> {
+  const wanted = new Set(ids);
+  const result = await client.query('SELECT 1 FROM meal_slots WHERE id = ANY ($1)', [[...wanted]]);
+  if (result.rowCount !== wanted.size) throw notFound();
+}
+
+/**
+ * Plans a draft as a whole; returns the IDs of the entries made, in order.
+ * What no longer fits is left out instead of refusing the rest: the place was
+ * filled meanwhile, the meal deleted, the dish put in the trash. Two drafts of
+ * one family wait for each other, so the second finds the places filled.
+ */
+export async function insertDraft(
+  client: PoolClient,
+  familyId: string,
+  inputs: readonly PlanEntryInput[],
+): Promise<string[]> {
+  await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`plan_draft:${familyId}`]);
+  const meals = await client.query<{ id: string }>(
+    'SELECT id FROM meal_slots WHERE id = ANY ($1) ORDER BY id FOR KEY SHARE',
+    [inputs.map((input) => input.mealSlotId)],
+  );
+  const dishes = await client.query<{ id: string; status: string }>(
+    'SELECT id, status FROM dishes WHERE id = ANY ($1) ORDER BY id FOR KEY SHARE',
+    [inputs.flatMap((input) => ('dishId' in input ? [input.dishId] : []))],
+  );
+  const filled = await client.query<{ date: string; meal_slot_id: string }>(
+    `SELECT DISTINCT date::text AS date, meal_slot_id FROM plan_entries
+      WHERE date = ANY ($1::date[]) AND meal_slot_id IS NOT NULL`,
+    [inputs.map((input) => input.date)],
+  );
+  const mealIds = new Set(meals.rows.map((row) => row.id));
+  const dishIds = new Set(
+    dishes.rows.filter((row) => row.status === 'active').map((row) => row.id),
+  );
+  const taken = new Set(filled.rows.map((row) => `${row.date}:${row.meal_slot_id}`));
+  const made: string[] = [];
+  for (const input of inputs) {
+    if (!mealIds.has(input.mealSlotId)) continue;
+    if ('dishId' in input && !dishIds.has(input.dishId)) continue;
+    if (taken.has(`${input.date}:${input.mealSlotId}`)) continue;
+    made.push(await insertPlanEntry(client, familyId, input));
+  }
+  return made;
 }

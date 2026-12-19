@@ -1,7 +1,9 @@
 import {
   type DishSummary,
   type MealSlot,
+  type PlanBatchInput,
   type PlanEntry,
+  type PlanSuggestionInput,
   ROLE_PERMISSIONS,
   ROLES,
   type SessionDescription,
@@ -71,7 +73,11 @@ const CHILD: SessionDescription = {
 };
 
 /** A small plan that answers like the API: writes change what the next read shows. */
-function stub(start: PlanEntry[] = [SOUP], session = TEST_SESSION): Call[] {
+function stub(
+  start: PlanEntry[] = [SOUP],
+  session = TEST_SESSION,
+  suggest: (asked: PlanSuggestionInput) => (DishSummary | undefined)[] = () => [],
+): Call[] {
   let entries = start;
   const withBody = (entry: PlanEntry, body: Record<string, string>): PlanEntry => {
     const found = DISHES.find(({ id }) => id === body.dishId);
@@ -91,6 +97,26 @@ function stub(start: PlanEntry[] = [SOUP], session = TEST_SESSION): Call[] {
       if (path === '/api/v1/dishes') return Response.json({ dishes: DISHES });
       if (!path.startsWith('/api/v1/plan')) return undefined;
       if (method === 'GET') return Response.json({ entries });
+      if (path === '/api/v1/plan/suggestions') {
+        const asked = body as PlanSuggestionInput;
+        const found = suggest(asked);
+        return Response.json({
+          suggestions: asked.places.map((place, index) => ({
+            ...place,
+            dish: found[index] ? { ...found[index], deleted: false } : null,
+          })),
+        });
+      }
+      if (path === '/api/v1/plan/batch') {
+        // As if someone had filled the last place meanwhile.
+        const made = (body as PlanBatchInput).entries
+          .slice(0, 2)
+          .map((input, index) =>
+            withBody({ ...SOUP, id: `eAAAAAAAAAB${String(index)}` }, { ...input }),
+          );
+        entries = [...entries, ...made];
+        return Response.json({ entries: made }, { status: 201 });
+      }
       if (method === 'POST') {
         const made = withBody({ ...SOUP, id: 'eAAAAAAAAAAC' }, body as Record<string, string>);
         entries = [...entries, made];
@@ -343,6 +369,183 @@ test('keeps what a deleted meal and a deleted dish leave behind', async () => {
   wrapper.unmount();
 });
 
+const CASSEROLE = DISHES[0]!;
+const STEW = DISHES[1]!;
+const suggestionCalls = (calls: Call[]) =>
+  planCalls(calls, 'POST')
+    .filter((call) => call.path.endsWith('/suggestions'))
+    .map((call) => call.body as PlanSuggestionInput);
+const labelled = (wrapper: VueWrapper, label: string) => wrapper.get(`[aria-label="${label}"]`);
+
+test('suggests from today on, as a draft that is planned as a whole', async () => {
+  const calls = stub([], TEST_SESSION, () => [CASSEROLE, STEW, undefined, undefined]);
+  const { wrapper } = await mountAt('/plan');
+  await button(wrapper, 'Vorschlag').trigger('click');
+  await flushPromises();
+  // Saturday and Sunday, lunch and dinner each.
+  expect(suggestionCalls(calls)).toEqual([
+    {
+      places: ['2026-12-19', '2026-12-20'].flatMap((date) =>
+        [LUNCH, DINNER].map((mealSlotId) => ({ date, mealSlotId })),
+      ),
+      taken: [],
+      avoid: [],
+    },
+  ]);
+  expect(wrapper.get('.sb-plan__notice').text()).toBe('2 Gerichte vorgeschlagen.');
+  expect(document.activeElement?.textContent).toContain('Übernehmen');
+  const [saturday, sunday] = [dayOf(wrapper, 5), dayOf(wrapper, 6)];
+  expect(saturday.text()).toContain('Auflauf');
+  expect(saturday.find('[data-place]').exists()).toBe(false);
+  expect(sunday.findAll('.sb-plan__no-dish')).toHaveLength(2);
+  expect(sunday.findAll('[data-place]')).toHaveLength(2);
+  expect(await axeViolations(wrapper.element)).toEqual([]);
+  expect(planCalls(calls, 'POST')).toHaveLength(1);
+
+  await button(wrapper, 'Übernehmen').trigger('click');
+  await flushPromises();
+  expect(planCalls(calls, 'POST').at(-1)).toMatchObject({
+    path: '/api/v1/plan/batch',
+    body: {
+      entries: [
+        { date: '2026-12-19', mealSlotId: LUNCH, dishId: CASSEROLE.id },
+        { date: '2026-12-19', mealSlotId: DINNER, dishId: STEW.id },
+      ],
+    },
+  });
+  expect(wrapper.get('.sb-plan__notice').text()).toBe('2 Mahlzeiten eingetragen.');
+  expect(wrapper.find('.sb-plan__draft-bar').exists()).toBe(false);
+  expect(wrapper.findAll('.sb-plan__entry')).toHaveLength(2);
+  expect(document.activeElement?.tagName).toBe('H1');
+  wrapper.unmount();
+});
+
+test('says how many places a draft could not fill', async () => {
+  stub([], TEST_SESSION, () => [CASSEROLE, STEW, CASSEROLE]);
+  const { wrapper } = await mountAt('/plan');
+  await button(wrapper, 'Vorschlag').trigger('click');
+  await flushPromises();
+  await button(wrapper, 'Übernehmen').trigger('click');
+  await flushPromises();
+  expect(wrapper.get('.sb-plan__notice').text()).toContain('2 Mahlzeiten eingetragen. 1 ausge');
+  wrapper.unmount();
+});
+
+test('a locked suggestion stays while the others are drawn again', async () => {
+  const calls = stub([], TEST_SESSION, ({ places }) =>
+    places.length === 4 ? [STEW] : [CASSEROLE],
+  );
+  const { wrapper } = await mountAt('/plan');
+  await button(wrapper, 'Vorschlag').trigger('click');
+  await flushPromises();
+  expect(labelled(wrapper, '„Suppe“ sperren').attributes('aria-pressed')).toBe('false');
+  await labelled(wrapper, '„Suppe“ sperren').trigger('click');
+  expect(labelled(wrapper, '„Suppe“ sperren').attributes('aria-pressed')).toBe('true');
+  await button(wrapper, 'Neu würfeln').trigger('click');
+  await flushPromises();
+  const again = suggestionCalls(calls)[1]!;
+  expect(again.places).toHaveLength(3);
+  expect(again.taken).toEqual([{ date: '2026-12-19', dishId: STEW.id }]);
+  expect(
+    dayOf(wrapper, 5)
+      .findAll('.sb-plan-draft')
+      .map((found) => found.text()),
+  ).toEqual([expect.stringContaining('Suppe'), expect.stringContaining('Auflauf')]);
+  wrapper.unmount();
+});
+
+test('draws one place again; all shown, the round begins anew', async () => {
+  const calls = stub([], TEST_SESSION, ({ places, avoid }) =>
+    places.length > 1 ? [STEW] : [DISHES.find(({ id }) => !avoid.includes(id))],
+  );
+  const { wrapper } = await mountAt('/plan');
+  await button(wrapper, 'Vorschlag').trigger('click');
+  await flushPromises();
+  await labelled(wrapper, 'Anderes Gericht statt „Suppe“').trigger('click');
+  await flushPromises();
+  expect(wrapper.get('.sb-plan__notice').text()).toBe('Neuer Vorschlag: „Auflauf“.');
+  await labelled(wrapper, 'Anderes Gericht statt „Auflauf“').trigger('click');
+  await flushPromises();
+  expect(wrapper.get('.sb-plan-draft').text()).toContain('Suppe');
+  expect(suggestionCalls(calls).map((asked) => asked.avoid)).toEqual([
+    [],
+    [STEW.id],
+    [STEW.id, CASSEROLE.id],
+    [CASSEROLE.id],
+  ]);
+  wrapper.unmount();
+});
+
+test('keeps a suggestion when no other dish suits', async () => {
+  stub([], TEST_SESSION, ({ avoid }) => (avoid.length === 0 ? [STEW] : []));
+  const { wrapper } = await mountAt('/plan');
+  await button(wrapper, 'Vorschlag').trigger('click');
+  await flushPromises();
+  await labelled(wrapper, 'Anderes Gericht statt „Suppe“').trigger('click');
+  await flushPromises();
+  expect(wrapper.get('.sb-plan__notice').text()).toContain('kein anderes Gericht');
+  expect(wrapper.get('.sb-plan-draft').text()).toContain('Suppe');
+  wrapper.unmount();
+});
+
+test('a suggestion changes by hand without being planned, or is cleared', async () => {
+  const calls = stub([], TEST_SESSION, () => [CASSEROLE, STEW]);
+  const { wrapper } = await mountAt('/plan');
+  await button(wrapper, 'Vorschlag').trigger('click');
+  await flushPromises();
+  await labelled(wrapper, 'Vorschlag „Auflauf“ ändern').trigger('click');
+  await flushPromises();
+  const dialog = wrapper.get('dialog');
+  expect(dialog.get('h2').text()).toBe('Vorschlag ändern');
+  expect(dialog.find('input[type="date"]').exists()).toBe(false);
+  expect(await axeViolations(dialog.element)).toEqual([]);
+  await dialog.get('input[value="text"]').setValue(true);
+  await dialog.get('input[type="text"]').setValue('Reste');
+  await dialog.get('form').trigger('submit');
+  await flushPromises();
+  expect(labelled(wrapper, '„Reste“ sperren').attributes('aria-pressed')).toBe('true');
+
+  await labelled(wrapper, 'Vorschlag „Suppe“ ändern').trigger('click');
+  await button(wrapper, 'Platz leer lassen').trigger('click');
+  await flushPromises();
+  expect(wrapper.findAll('.sb-plan-draft')).toHaveLength(1);
+  expect(document.activeElement?.getAttribute('data-place')).toBe(`2026-12-19:${DINNER}`);
+  expect(planCalls(calls, 'POST')).toHaveLength(1);
+  wrapper.unmount();
+});
+
+test('a draft outlives a look at another week, until it is discarded', async () => {
+  stub([], TEST_SESSION, () => [STEW]);
+  const { wrapper, router } = await mountAt('/plan');
+  await button(wrapper, 'Vorschlag').trigger('click');
+  await flushPromises();
+  await router.push('/plan?week=2026-12-21');
+  await flushPromises();
+  expect(wrapper.find('.sb-plan-draft').exists()).toBe(false);
+  await router.push('/plan');
+  await flushPromises();
+  expect(wrapper.find('.sb-plan-draft').exists()).toBe(true);
+  await button(wrapper, 'Verwerfen').trigger('click');
+  await flushPromises();
+  expect(wrapper.find('.sb-plan-draft').exists()).toBe(false);
+  expect(document.activeElement?.textContent).toContain('Vorschlag');
+  wrapper.unmount();
+});
+
+test('suggests nothing for the past, and says when no dish suits', async () => {
+  stub([]);
+  const { wrapper, router } = await mountAt('/plan');
+  await button(wrapper, 'Vorschlag').trigger('click');
+  await flushPromises();
+  expect(wrapper.get('.sb-plan__notice').text()).toContain('passt gerade kein Gericht');
+  expect(wrapper.find('.sb-plan__draft-bar').exists()).toBe(false);
+  await router.push('/plan?week=2026-12-07');
+  await flushPromises();
+  expect(button(wrapper, 'Vorschlag').attributes('disabled')).toBeDefined();
+  expect(button(wrapper, 'Vorschlag').attributes('title')).toContain('nichts mehr frei');
+  wrapper.unmount();
+});
+
 test('a child sees the plan and can change nothing', async () => {
   vi.stubGlobal('matchMedia', () => ({ matches: true }));
   stub([SOUP], CHILD);
@@ -350,6 +553,7 @@ test('a child sees the plan and can change nothing', async () => {
   const buttons = wrapper.findAll<HTMLButtonElement>('.sb-plan__days button');
   expect(buttons.length).toBeGreaterThan(0);
   expect(buttons.every((button) => button.element.disabled)).toBe(true);
+  expect(button(wrapper, 'Vorschlag').attributes('disabled')).toBeDefined();
   expect(wrapper.get('.sb-plan__entry').attributes('draggable')).toBe('false');
   expect(wrapper.text()).toContain('planen nur Mitglieder');
   wrapper.unmount();

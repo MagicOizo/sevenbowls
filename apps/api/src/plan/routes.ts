@@ -3,8 +3,10 @@ import {
   isPlanDate,
   PERMISSIONS,
   PLAN_LIMITS,
+  type PlanEntry,
   type PlanEntryInput,
   type PlanEntryList,
+  type PlanSuggestionList,
 } from '@sevenbowls/shared';
 import type { Response, Router } from 'express';
 import { z } from 'zod';
@@ -14,16 +16,21 @@ import { createRequireAuth, createRequirePermission, getAuthUser } from '../auth
 import { idOf } from '../catalog/routes.js';
 import type { PoolClient } from '../db/pool.js';
 import { withFamily } from '../db/transaction.js';
+import { listDishes } from '../dishes/repository.js';
 import { type FileLinks, fileLinks, filesOf } from '../files/service.js';
 import { isEntityId } from '../lib/ids.js';
 import { parseBody } from '../passkeys/shared.js';
 import {
   deletePlanEntry,
   getPlanEntry,
+  insertDraft,
   insertPlanEntry,
+  listDishDates,
   listPlanEntries,
+  requireMeals,
   updatePlanEntry,
 } from './repository.js';
+import { suggestDishes } from './suggest.js';
 
 /**
  * The week plan under /api/v1 (Notes/sevenbowls-plan.md §2.3, Slice 17):
@@ -31,6 +38,9 @@ import {
  * Every request runs in withFamily, so another family's entry, dish or meal is
  * a 404 like one that never existed. Any weekday is taken, also one the meal
  * is not set to (a lunch on a public holiday). Contents are not audited.
+ *
+ * Suggestions (§2.7, Slice 18) are a draft the web app holds: asking for them
+ * stores nothing, `/plan/batch` plans what came of them.
  */
 
 const date = z.string().refine(isPlanDate, { message: 'must be a date (YYYY-MM-DD)' });
@@ -51,6 +61,16 @@ const newEntrySchema = z.union([
   z.strictObject({ date, mealSlotId, dishId }),
   z.strictObject({ date, mealSlotId, text }),
 ]);
+
+const batchSchema = z.strictObject({
+  entries: z.array(newEntrySchema).min(1).max(PLAN_LIMITS.maxPlaces),
+});
+
+const suggestionSchema = z.strictObject({
+  places: z.array(z.strictObject({ date, mealSlotId })).min(1).max(PLAN_LIMITS.maxPlaces),
+  taken: z.array(z.strictObject({ date, dishId })).max(PLAN_LIMITS.maxPlaces),
+  avoid: z.array(dishId).max(1000),
+});
 
 const changeSchema = z
   .strictObject({
@@ -99,6 +119,44 @@ export function addPlanRoutes(router: Router, deps: ApiDeps): void {
     );
     res.set('Cache-Control', 'no-store');
     res.status(201).json(created);
+  });
+
+  router.post('/plan/suggestions', ...write, async (req, res) => {
+    const { places, taken, avoid } = parseBody(suggestionSchema, req.body);
+    const body = await inFamily(res, async (client, _familyId, links) => {
+      await requireMeals(
+        client,
+        places.map((place) => place.mealSlotId),
+      );
+      const dishes = await listDishes(client, links);
+      const history = [...(await listDishDates(client)), ...taken];
+      const chosen = suggestDishes({ places, dishes, history, avoid });
+      const list: PlanSuggestionList = {
+        suggestions: places.map((place, index) => {
+          const dish = chosen[index] ?? null;
+          return {
+            ...place,
+            dish: dish && { id: dish.id, name: dish.name, deleted: false, image: dish.image },
+          };
+        }),
+      };
+      return list;
+    });
+    res.set('Cache-Control', 'no-store');
+    res.json(body);
+  });
+
+  router.post('/plan/batch', ...write, async (req, res) => {
+    const { entries } = parseBody(batchSchema, req.body);
+    const body: PlanEntryList = await inFamily(res, async (client, familyId, links) => {
+      const made: PlanEntry[] = [];
+      for (const id of await insertDraft(client, familyId, entries)) {
+        made.push(await getPlanEntry(client, id, links));
+      }
+      return { entries: made };
+    });
+    res.set('Cache-Control', 'no-store');
+    res.status(201).json(body);
   });
 
   router.patch('/plan/:id', ...write, async (req, res) => {

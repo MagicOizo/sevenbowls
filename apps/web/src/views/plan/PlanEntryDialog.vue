@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { faTrashCan } from '@fortawesome/free-solid-svg-icons';
 import {
+  dishFits,
   type DishSummary,
   isPlanDate,
   type MealSlot,
@@ -20,24 +21,32 @@ import SbTypeahead, { type TypeaheadOption } from '../../design-system/component
 import { fetchDishes } from '../../lib/dishes';
 import { errorText } from '../../lib/error-text';
 import { mealSlotLabel } from '../../lib/meal-slots';
-import { changePlanEntry, createPlanEntry, deletePlanEntry, dishFits } from '../../lib/plan';
+import { changePlanEntry, createPlanEntry, deletePlanEntry } from '../../lib/plan';
+import type { DraftContent, DraftPlace } from '../../lib/plan-draft';
 import { permissions } from '../../lib/session';
 
-/** What the dialog is open for: a new entry at a place, or one there is. */
+/** What the dialog is open for: a new entry at a place, one there is, or a suggestion. */
 export type PlanDialogTarget =
-  { kind: 'create'; date: string; mealSlotId: string } | { kind: 'edit'; entry: PlanEntry };
+  | { kind: 'create'; date: string; mealSlotId: string }
+  | { kind: 'edit'; entry: PlanEntry }
+  | { kind: 'draft'; place: DraftPlace };
 
 /**
  * Plans an entry or changes one (Slice 17). Day and meal are fields like the
  * rest, so this is also how an entry moves, into another week too, without a
  * mouse. The dishes that suit the place come first; the others are offered
  * all the same, because planning by hand is free.
+ *
+ * A suggestion (Slice 18) stays at its place and changes its content only;
+ * nothing is sent, the draft is the caller's.
  */
 const props = defineProps<{ target: PlanDialogTarget | null; slots: MealSlot[] }>();
 const emit = defineEmits<{
   close: [];
   saved: [entry: PlanEntry];
   removed: [entry: PlanEntry];
+  drafted: [content: DraftContent];
+  cleared: [];
 }>();
 
 const { t, locale } = useI18n();
@@ -59,6 +68,7 @@ const failure = ref<string | null>(null);
 const working = ref(false);
 
 const editing = computed(() => (props.target?.kind === 'edit' ? props.target.entry : null));
+const draft = computed(() => (props.target?.kind === 'draft' ? props.target.place : null));
 const mayDelete = computed(() => permissions.value?.has(PERMISSIONS.PLAN_DELETE) ?? false);
 
 async function loadDishes(): Promise<void> {
@@ -74,12 +84,15 @@ watch(
   () => props.target,
   (target) => {
     if (target === null) return;
-    const entry = target.kind === 'edit' ? target.entry : null;
+    const entry =
+      target.kind === 'edit' ? target.entry : target.kind === 'draft' ? target.place.content : null;
+    const place =
+      target.kind === 'edit' ? target.entry : target.kind === 'draft' ? target.place : target;
     content.value = entry !== null && entry.dish === null ? 'text' : 'dish';
     dishId.value = entry?.dish?.id ?? null;
     text.value = entry?.text ?? '';
-    date.value = target.kind === 'edit' ? target.entry.date : target.date;
-    mealSlotId.value = target.kind === 'edit' ? (target.entry.mealSlotId ?? '') : target.mealSlotId;
+    date.value = place.date;
+    mealSlotId.value = place.mealSlotId ?? '';
     contentError.value = null;
     dateError.value = undefined;
     mealError.value = null;
@@ -113,7 +126,7 @@ const dishOptions = computed((): TypeaheadOption[] => {
       ...(fits ? {} : { hint: t('plan.entry.unusual') }),
     }));
   // The entry's own dish when it is not in the list: in the trash, or the list is still loading.
-  const own = editing.value?.dish;
+  const own = editing.value?.dish ?? draft.value?.content?.dish;
   if (own && !options.some((option) => option.value === own.id)) {
     options.unshift({
       value: own.id,
@@ -158,8 +171,25 @@ function changeOf(entry: PlanEntry): PlanEntryChange {
   return change;
 }
 
+/** The content for a suggestion; null while the chosen dish is not known. */
+function draftContent(): DraftContent | null {
+  if (content.value === 'text') return { dish: null, text: text.value.trim() };
+  const own = draft.value?.content?.dish;
+  const dish = dishes.value?.find(({ id }) => id === dishId.value);
+  if (dish) {
+    const { id, name, image } = dish;
+    return { dish: { id, name, image, deleted: false }, text: null };
+  }
+  return own?.id === dishId.value && own ? { dish: own, text: null } : null;
+}
+
 async function submit(): Promise<void> {
   if (working.value || !checked()) return;
+  if (draft.value !== null) {
+    const chosen = draftContent();
+    if (chosen !== null) emit('drafted', chosen);
+    return;
+  }
   working.value = true;
   failure.value = null;
   try {
@@ -185,6 +215,10 @@ async function submit(): Promise<void> {
 }
 
 async function remove(): Promise<void> {
+  if (draft.value !== null) {
+    emit('cleared');
+    return;
+  }
   const entry = editing.value;
   if (entry === null || working.value) return;
   working.value = true;
@@ -203,7 +237,13 @@ async function remove(): Promise<void> {
 <template>
   <SbDialog
     :open="target !== null"
-    :title="editing ? t('plan.entry.editTitle') : t('plan.entry.createTitle')"
+    :title="
+      draft
+        ? t('plan.draft.editTitle')
+        : editing
+          ? t('plan.entry.editTitle')
+          : t('plan.entry.createTitle')
+    "
     @close="emit('close')"
   >
     <form v-if="target" id="plan-entry" class="sb-plan-entry" novalidate @submit.prevent="submit">
@@ -230,8 +270,14 @@ async function remove(): Promise<void> {
         :hint="t('plan.entry.textHint')"
         :error="contentError ?? undefined"
       />
-      <SbTextField v-model="date" type="date" :label="t('plan.entry.date')" :error="dateError" />
-      <div class="sb-plan-entry__meal">
+      <SbTextField
+        v-if="!draft"
+        v-model="date"
+        type="date"
+        :label="t('plan.entry.date')"
+        :error="dateError"
+      />
+      <div v-if="!draft" class="sb-plan-entry__meal">
         <label :for="mealId">{{ t('plan.entry.meal') }}</label>
         <select
           :id="mealId"
@@ -253,18 +299,18 @@ async function remove(): Promise<void> {
 
     <template #footer>
       <SbButton
-        v-if="editing"
+        v-if="editing || draft"
         class="sb-plan-entry__remove"
         variant="ghost"
         :icon="faTrashCan"
-        :disabled="working || !mayDelete"
+        :disabled="working || (!draft && !mayDelete)"
         @click="remove"
       >
-        {{ t('plan.entry.remove') }}
+        {{ draft ? t('plan.draft.clear') : t('plan.entry.remove') }}
       </SbButton>
       <SbButton variant="ghost" @click="emit('close')">{{ t('plan.entry.cancel') }}</SbButton>
       <SbButton type="submit" form="plan-entry" :disabled="working">
-        {{ editing ? t('plan.entry.save') : t('plan.entry.create') }}
+        {{ editing || draft ? t('plan.entry.save') : t('plan.entry.create') }}
       </SbButton>
     </template>
   </SbDialog>

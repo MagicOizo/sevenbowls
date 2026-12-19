@@ -1,11 +1,15 @@
 <script setup lang="ts">
 import {
   faCalendarDays,
+  faCheck,
   faChevronLeft,
   faChevronRight,
+  faDice,
   faPen,
   faPlus,
   faSliders,
+  faWandMagicSparkles,
+  faXmark,
 } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome';
 import {
@@ -31,17 +35,30 @@ import { fetchMealSlots, mealSlotLabel } from '../../lib/meal-slots';
 import {
   buildWeek,
   changePlanEntry,
+  createPlanEntries,
   dateText,
   dayText,
   deviceToday,
   entryName,
   fetchPlan,
+  fetchSuggestions,
   type PlanDay,
   type PlanPlace,
   weekText,
 } from '../../lib/plan';
+import {
+  type DraftContent,
+  draftEntries,
+  type DraftPlace,
+  drafts,
+  drawnPlace,
+  dropDraft,
+  samePlace,
+  takenDishes,
+} from '../../lib/plan-draft';
 import { permissions } from '../../lib/session';
 import { areaPath, dishPath, MEAL_SLOTS_PATH, planWeekPath } from '../../router/paths';
+import PlanDraftPlace from './PlanDraftPlace.vue';
 import PlanEntryDialog, { type PlanDialogTarget } from './PlanEntryDialog.vue';
 import WeekPickerDialog from './WeekPickerDialog.vue';
 
@@ -52,6 +69,9 @@ import WeekPickerDialog from './WeekPickerDialog.vue';
  *
  * An entry moves in the dialog, which works with every device, and by
  * dragging it where there is a mouse.
+ *
+ * Suggestions (§2.7, Slice 18) stand in the empty places as a draft of this
+ * device until someone plans them.
  */
 const { t, locale } = useI18n();
 const route = useRoute();
@@ -196,6 +216,174 @@ function openOther(day: PlanDay): void {
   if (meal) open({ kind: 'create', date: day.date, mealSlotId: meal.id });
 }
 
+// --- suggestions ------------------------------------------------------------
+
+/** The empty places a suggestion may fill: never the past. */
+const emptyPlaces = computed(() =>
+  days.value
+    .filter((day) => day.date >= today.value)
+    .flatMap((day) =>
+      day.places.flatMap((place) =>
+        place.meal.id !== null && place.entries.length === 0
+          ? [{ date: day.date, mealSlotId: place.meal.id }]
+          : [],
+      ),
+    ),
+);
+
+/** The week's draft, without the places someone filled meanwhile. */
+const draft = computed(() =>
+  (drafts.value[shown.value?.monday ?? ''] ?? []).filter((place) =>
+    emptyPlaces.value.some((empty) => samePlace(empty, place)),
+  ),
+);
+const hasDraft = computed(() => draft.value.some((place) => place.content !== null));
+
+function draftAt(day: PlanDay, place: PlanPlace): DraftPlace | undefined {
+  if (!hasDraft.value || place.meal.id === null) return undefined;
+  const here = { date: day.date, mealSlotId: place.meal.id };
+  return draft.value.find((drafted) => samePlace(drafted, here));
+}
+
+const suggestHint = computed(
+  () => notAllowed.value ?? (emptyPlaces.value.length === 0 ? t('plan.draft.noPlaces') : undefined),
+);
+
+/** One request at a time. Clicks are ignored, not disabled: that would lose the focus. */
+const drawing = ref(false);
+
+async function whileDrawing(work: (week: string) => Promise<void>): Promise<void> {
+  const week = shown.value?.monday;
+  if (drawing.value || week === undefined) return;
+  drawing.value = true;
+  notice.value = null;
+  failure.value = null;
+  try {
+    await work(week);
+  } catch (error) {
+    if (shown.value?.monday === week) failure.value = errorText(t, error);
+    // Perhaps a meal is gone.
+    void load();
+  } finally {
+    drawing.value = false;
+  }
+}
+
+/** Puts a note under the week's head, unless another week is on screen by now. */
+function note(week: string, text: string): void {
+  if (shown.value?.monday === week) notice.value = text;
+}
+
+/** Fills the empty places, or with a draft there is, its places that are not locked. */
+function suggest(): Promise<void> {
+  return whileDrawing(async (week) => {
+    const again = hasDraft.value;
+    const kept = again ? draft.value.filter((place) => place.locked) : [];
+    const places = again ? draft.value.filter((place) => !place.locked) : emptyPlaces.value;
+    if (places.length === 0) return note(week, t('plan.draft.allLocked'));
+    const found = await fetchSuggestions({
+      places: places.map(({ date, mealSlotId }) => ({ date, mealSlotId })),
+      taken: takenDishes(kept),
+      avoid: [],
+    });
+    // Locked, changed or cleared while the answer was on its way: that counts.
+    const now = drafts.value[week] ?? [];
+    const made = found.map(drawnPlace).flatMap((place) => {
+      if (!again) return [place];
+      const present = now.find((other) => samePlace(other, place));
+      return present === undefined ? [] : [present.locked ? present : place];
+    });
+    const count = made.filter((place) => place.content !== null).length;
+    if (count === 0 && kept.length === 0) {
+      dropDraft(week);
+      note(week, t('plan.draft.none'));
+    } else {
+      drafts.value = { ...drafts.value, [week]: [...kept, ...made] };
+      note(week, t('plan.draft.made', { n: count }, count));
+    }
+    // The button pressed gives way to the bar, or the bar to the button.
+    if (hasDraft.value !== again) void nextTick(focusDraftBar);
+  });
+}
+
+function focusDraftBar(): void {
+  root.value?.querySelector<HTMLElement>('[data-draft-accept], [data-draft-suggest]')?.focus();
+}
+
+function drawAgain(place: DraftPlace): Promise<void> {
+  return whileDrawing(async (week) => {
+    const before = place.content;
+    const taken = takenDishes(draft.value.filter((other) => !samePlace(other, place)));
+    const { date, mealSlotId } = place;
+    const ask = async (avoid: string[]) =>
+      (await fetchSuggestions({ places: [{ date, mealSlotId }], taken, avoid }))[0]?.dish ?? null;
+
+    const current = before?.dish ? [before.dish.id] : [];
+    let seen = place.seen;
+    let dish = await ask([...new Set([...seen, ...current])]);
+    if (dish === null && seen.some((id) => !current.includes(id))) {
+      // All were shown: the round begins anew.
+      seen = current;
+      dish = await ask(current);
+    }
+    // Meanwhile changed by hand or dropped: that counts.
+    if (place.content !== before || !drafts.value[week]?.includes(place)) return;
+    if (dish === null) return note(week, t('plan.draft.noOther'));
+    place.content = { dish, text: null };
+    place.locked = false;
+    place.seen = [...seen, dish.id];
+    note(week, t('plan.draft.drawn', { name: dish.name }));
+  });
+}
+
+function onDrafted(content: DraftContent): void {
+  const target = dialog.value;
+  if (target?.kind === 'draft') {
+    target.place.content = content;
+    // Chosen by hand: drawing the others again leaves it.
+    target.place.locked = true;
+  }
+  close();
+}
+
+function onCleared(): void {
+  const target = dialog.value;
+  const week = shown.value?.monday;
+  dialog.value = null;
+  // The focus goes to the place below, not back.
+  opener = null;
+  if (target?.kind !== 'draft' || week === undefined) return;
+  const { place } = target;
+  drafts.value = {
+    ...drafts.value,
+    [week]: (drafts.value[week] ?? []).filter((other) => !samePlace(other, place)),
+  };
+  focusAfter({ id: '', date: place.date, mealSlotId: place.mealSlotId });
+}
+
+function discard(): void {
+  if (shown.value === null) return;
+  dropDraft(shown.value.monday);
+  notice.value = t('plan.draft.discarded');
+  void nextTick(focusDraftBar);
+}
+
+function acceptDraft(): Promise<void> {
+  return whileDrawing(async (week) => {
+    const wanted = draftEntries(draft.value);
+    const made = (await createPlanEntries(wanted)).length;
+    dropDraft(week);
+    const left = wanted.length - made;
+    note(
+      week,
+      t('plan.draft.accepted', { n: made }, made) +
+        (left > 0 ? ` ${t('plan.draft.leftOut', { n: left }, left)}` : ''),
+    );
+    await load();
+    focusAfter(null);
+  });
+}
+
 // --- dragging ---------------------------------------------------------------
 
 /** Only with a mouse: on a phone a long press would fight with scrolling. */
@@ -263,9 +451,21 @@ async function onDrop(event: DragEvent, day: PlanDay, place: PlanPlace): Promise
   <section ref="root" class="sb-plan">
     <header class="sb-plan__header">
       <h1 tabindex="-1">{{ t('nav.plan') }}</h1>
-      <SbButton variant="secondary" :icon="faSliders" :to="MEAL_SLOTS_PATH">
-        {{ t('plan.openMealSlots') }}
-      </SbButton>
+      <div class="sb-plan__actions">
+        <SbButton
+          v-if="shown !== null && !hasDraft"
+          data-draft-suggest
+          :icon="faWandMagicSparkles"
+          :disabled="suggestHint !== undefined"
+          :title="suggestHint"
+          @click="suggest"
+        >
+          {{ t('plan.draft.suggest') }}
+        </SbButton>
+        <SbButton variant="secondary" :icon="faSliders" :to="MEAL_SLOTS_PATH">
+          {{ t('plan.openMealSlots') }}
+        </SbButton>
+      </div>
     </header>
 
     <nav class="sb-plan__weeks" :aria-label="t('plan.weeks')">
@@ -299,6 +499,20 @@ async function onDrop(event: DragEvent, day: PlanDay, place: PlanPlace): Promise
     </nav>
 
     <p v-if="!mayWrite" class="sb-plan__muted">{{ t('plan.readOnly') }}</p>
+    <section v-if="hasDraft" class="sb-plan__draft-bar" :aria-label="t('plan.draft.title')">
+      <p>{{ t('plan.draft.hint') }}</p>
+      <div class="sb-plan__actions">
+        <SbButton data-draft-accept :icon="faCheck" @click="acceptDraft">
+          {{ t('plan.draft.accept') }}
+        </SbButton>
+        <SbButton variant="secondary" :icon="faDice" @click="suggest">
+          {{ t('plan.draft.again') }}
+        </SbButton>
+        <SbButton variant="ghost" :icon="faXmark" @click="discard">
+          {{ t('plan.draft.discard') }}
+        </SbButton>
+      </div>
+    </section>
     <p class="sb-plan__notice" role="status">{{ notice }}</p>
     <p v-if="failure" class="sb-plan__error" role="alert">{{ failure }}</p>
     <p v-if="loadFailed" class="sb-plan__error" role="alert">{{ t('plan.loadFailed') }}</p>
@@ -371,8 +585,18 @@ async function onDrop(event: DragEvent, day: PlanDay, place: PlanPlace): Promise
                   />
                 </li>
               </ul>
+              <PlanDraftPlace
+                v-if="draftAt(day, place)?.content"
+                :place="draftAt(day, place)!"
+                @draw="drawAgain(draftAt(day, place)!)"
+                @lock="draftAt(day, place)!.locked = $event"
+                @edit="open({ kind: 'draft', place: draftAt(day, place)! })"
+              />
+              <p v-else-if="draftAt(day, place)" class="sb-plan__no-dish">
+                {{ t('plan.draft.noDish') }}
+              </p>
               <SbButton
-                v-if="place.meal.id !== null"
+                v-if="place.meal.id !== null && !draftAt(day, place)?.content"
                 class="sb-plan__add"
                 variant="ghost"
                 :icon="faPlus"
@@ -413,6 +637,8 @@ async function onDrop(event: DragEvent, day: PlanDay, place: PlanPlace): Promise
       @close="close"
       @saved="onSaved"
       @removed="onRemoved"
+      @drafted="onDrafted"
+      @cleared="onCleared"
     />
     <WeekPickerDialog
       :open="picking"
@@ -436,6 +662,30 @@ async function onDrop(event: DragEvent, day: PlanDay, place: PlanPlace): Promise
   align-items: center;
   justify-content: space-between;
   margin-bottom: 0.75rem;
+}
+
+.sb-plan__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.sb-plan__draft-bar {
+  margin-top: 0.75rem;
+  padding: 0.75rem;
+  background-color: var(--sb-color-surface);
+  border: 2px dashed var(--sb-color-secondary-text);
+  border-radius: var(--sb-radius-m);
+}
+
+.sb-plan__draft-bar p {
+  margin: 0 0 0.75rem;
+}
+
+.sb-plan__no-dish {
+  margin: 0.25rem 0 0;
+  color: var(--sb-color-text-muted);
+  font-size: 0.875rem;
 }
 
 h1 {

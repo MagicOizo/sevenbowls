@@ -9,6 +9,7 @@ import {
   type MealSlotList,
   type PlanEntry,
   type PlanEntryList,
+  type PlanSuggestionList,
   ROLES,
 } from '@sevenbowls/shared';
 import type { Express } from 'express';
@@ -349,6 +350,129 @@ describe('week plan', () => {
       assert.ok([201, 404].includes(answer.status), JSON.stringify(answer.body));
     }
     assert.deepEqual(await entries(member, body.date, body.date), []);
+  });
+
+  test('suggests dishes for empty places and stores nothing', async (t) => {
+    if (!pool) return t.skip('no test database');
+    const member = await as(MEMBER);
+    const { dinner } = await meals(member);
+    const [soup, curry, stew] = [
+      await dish(member, 'Suppe'),
+      await dish(member, 'Curry'),
+      await dish(member, 'Eintopf'),
+    ];
+    // Planned the Sunday before: not again this week.
+    await plan(member, { date: addDays(MONDAY, -1), mealSlotId: dinner, dishId: soup.id });
+    await member.delete(`/dishes/${stew.id}`);
+    const places = [0, 1].map((offset) => ({ date: addDays(MONDAY, offset), mealSlotId: dinner }));
+    const ask = async (body: object) => {
+      const response = await member.post('/plan/suggestions', {
+        places,
+        taken: [],
+        avoid: [],
+        ...body,
+      });
+      assert.equal(response.status, 200, JSON.stringify(response.body));
+      return (response.body as PlanSuggestionList).suggestions;
+    };
+    const suggestions = await ask({});
+    assert.deepEqual(
+      suggestions.map(({ date, mealSlotId }) => ({ date, mealSlotId })),
+      places,
+    );
+    assert.deepEqual(
+      suggestions.flatMap((suggestion) => suggestion.dish ?? []),
+      [{ id: curry.id, name: 'Curry', deleted: false, image: null }],
+    );
+    for (const body of [
+      { avoid: [curry.id] },
+      { taken: [{ date: addDays(MONDAY, 5), dishId: curry.id }] },
+    ]) {
+      assert.deepEqual(
+        (await ask(body)).map((suggestion) => suggestion.dish),
+        [null, null],
+      );
+    }
+    assert.deepEqual(await entries(member), []);
+  });
+
+  test('plans a draft as a whole and leaves out what no longer fits', async (t) => {
+    if (!pool) return t.skip('no test database');
+    const member = await as(MEMBER);
+    const { lunch, dinner } = await meals(member);
+    const soup = await dish(member, 'Suppe');
+    const gone = await dish(member, 'Eintopf');
+    await member.delete(`/dishes/${gone.id}`);
+    const on = (offset: number, mealSlotId = dinner) => ({
+      date: addDays(MONDAY, offset),
+      mealSlotId,
+    });
+    await plan(member, { ...on(1), text: 'Reste' });
+    await member.delete(`/meal-slots/${lunch}`);
+    const response = await member.post('/plan/batch', {
+      entries: [
+        { ...on(0), dishId: soup.id },
+        { ...on(1), dishId: soup.id },
+        { ...on(2), dishId: gone.id },
+        { ...on(3, lunch), text: 'Picknick' },
+        { ...on(4), text: 'Essen gehen' },
+      ],
+    });
+    assert.equal(response.status, 201, JSON.stringify(response.body));
+    const names = (list: PlanEntry[]) => list.map((e) => [e.date, e.dish?.name ?? e.text]);
+    assert.deepEqual(names((response.body as PlanEntryList).entries), [
+      [on(0).date, 'Suppe'],
+      [on(4).date, 'Essen gehen'],
+    ]);
+    assert.deepEqual(names(await entries(member)), [
+      [on(0).date, 'Suppe'],
+      [on(1).date, 'Reste'],
+      [on(4).date, 'Essen gehen'],
+    ]);
+  });
+
+  test('two drafts at once fill each place once', async (t) => {
+    if (!pool) return t.skip('no test database');
+    const member = await as(MEMBER);
+    const { dinner } = await meals(member);
+    const body = {
+      entries: [0, 1, 2].map((offset) => ({
+        date: addDays(MONDAY, offset),
+        mealSlotId: dinner,
+        text: 'x',
+      })),
+    };
+    const answers = await Promise.all(
+      Array.from({ length: 4 }, () => member.post('/plan/batch', body)),
+    );
+    assert.deepEqual(
+      answers.map((answer) => answer.status),
+      [201, 201, 201, 201],
+    );
+    assert.equal((await entries(member)).length, 3);
+  });
+
+  test('drafts are for those who plan, in their own family', async (t) => {
+    if (!pool) return t.skip('no test database');
+    const member = await as(MEMBER);
+    const stranger = await as(STRANGER.id);
+    const child = await as(USERS.child.id);
+    const { dinner } = await meals(member);
+    const soup = await dish(member, 'Suppe');
+    const place = { date: MONDAY, mealSlotId: dinner };
+    const question = { places: [place], taken: [], avoid: [] };
+    const draft = { entries: [{ ...place, dishId: soup.id }] };
+    assert.equal((await child.post('/plan/suggestions', question)).status, 403);
+    assert.equal((await child.post('/plan/batch', draft)).status, 403);
+    assert.equal((await stranger.post('/plan/suggestions', question)).status, 404);
+    assert.deepEqual((await stranger.post('/plan/batch', draft)).body, { entries: [] });
+    for (const wrong of [{}, { ...question, places: [] }, { ...question, avoid: ['x'] }]) {
+      assert.equal((await member.post('/plan/suggestions', wrong)).status, 400);
+    }
+    for (const wrong of [{}, { entries: [] }, { entries: [place] }]) {
+      assert.equal((await member.post('/plan/batch', wrong)).status, 400);
+    }
+    assert.deepEqual(await entries(member), []);
   });
 
   test('removing a family for good takes its plan along', async (t) => {

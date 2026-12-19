@@ -103,6 +103,30 @@
       "cancel": "Abbrechen",
       "save": "Speichern",
       "create": "Eintragen"
+    },
+    "draft": {
+      "suggest": "Vorschlag",
+      "title": "Vorschlag für diese Woche",
+      "hint": "Noch ist nichts eingetragen. Würfelt einzelne Gerichte neu, sperrt, was bleiben soll, und übernehmt den Vorschlag, wenn er passt.",
+      "accept": "Übernehmen",
+      "again": "Neu würfeln",
+      "discard": "Verwerfen",
+      "badge": "Vorschlag",
+      "draw": "Anderes Gericht statt „{name}“",
+      "lock": "„{name}“ sperren",
+      "edit": "Vorschlag „{name}“ ändern",
+      "editTitle": "Vorschlag ändern",
+      "clear": "Platz leer lassen",
+      "noPlaces": "Ab heute ist in dieser Woche nichts mehr frei.",
+      "none": "Für die freien Plätze passt gerade kein Gericht.",
+      "noDish": "Kein passendes Gericht.",
+      "noOther": "Für diesen Platz passt gerade kein anderes Gericht.",
+      "allLocked": "Alle Vorschläge sind gesperrt.",
+      "made": "{n} Gericht vorgeschlagen. | {n} Gerichte vorgeschlagen.",
+      "drawn": "Neuer Vorschlag: „{name}“.",
+      "discarded": "Der Vorschlag ist verworfen.",
+      "accepted": "Nichts eingetragen. | {n} Mahlzeit eingetragen. | {n} Mahlzeiten eingetragen.",
+      "leftOut": "{n} ausgelassen: Platz inzwischen belegt oder Gericht gelöscht. | {n} ausgelassen: Plätze inzwischen belegt oder Gerichte gelöscht."
     }
   },
   "mealSlots": {

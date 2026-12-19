@@ -1,6 +1,5 @@
 import {
   addDays,
-  type DishSummary,
   isoWeekday,
   mondayOf,
   type MealSlot,
@@ -9,6 +8,9 @@ import {
   type PlanEntryChange,
   type PlanEntryInput,
   type PlanEntryList,
+  type PlanSuggestion,
+  type PlanSuggestionInput,
+  type PlanSuggestionList,
 } from '@sevenbowls/shared';
 
 import { api } from './session';
@@ -36,6 +38,22 @@ export function changePlanEntry(id: string, change: PlanEntryChange): Promise<Pl
 
 export function deletePlanEntry(id: string): Promise<void> {
   return api<void>(`/plan/${id}`, { method: 'DELETE' });
+}
+
+/** A dish for each of these places, or none; nothing is stored. */
+export async function fetchSuggestions(input: PlanSuggestionInput): Promise<PlanSuggestion[]> {
+  const { suggestions } = await api<PlanSuggestionList>('/plan/suggestions', {
+    method: 'POST',
+    body: input,
+  });
+  if (!Array.isArray(suggestions)) throw new Error('Not a list');
+  return suggestions;
+}
+
+/** Plans a draft as a whole; returns the entries made, without those that no longer fit. */
+export async function createPlanEntries(inputs: PlanEntryInput[]): Promise<PlanEntry[]> {
+  const body = { entries: inputs };
+  return (await api<PlanEntryList>('/plan/batch', { method: 'POST', body })).entries;
 }
 
 /** How many entries from `today` on a meal would take along when deleted. */
@@ -109,22 +127,6 @@ export function buildWeek(
 /** What an entry says: the dish's name or its words. */
 export function entryName(entry: Pick<PlanEntry, 'dish' | 'text'>): string {
   return entry.dish?.name ?? entry.text ?? '';
-}
-
-// --- choosing a dish ------------------------------------------------------------
-
-/** Whether the dish's preferred months, weekdays and meals take this place; none set takes any. */
-export function dishFits(
-  dish: Pick<DishSummary, 'months' | 'weekdays' | 'mealSlotIds'>,
-  place: { date: string; mealSlotId: string | null },
-): boolean {
-  const takes = <T>(preferred: readonly T[], value: T): boolean =>
-    preferred.length === 0 || preferred.includes(value);
-  return (
-    takes(dish.months, Number(place.date.slice(5, 7))) &&
-    takes(dish.weekdays, isoWeekday(place.date)) &&
-    (place.mealSlotId === null || takes(dish.mealSlotIds, place.mealSlotId))
-  );
 }
 
 // --- months, for jumping to a week ----------------------------------------------

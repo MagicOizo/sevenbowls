@@ -158,8 +158,8 @@ Vorgang um), Datumsfelder als `DATE`, Zeitstempel als `timestamptz`.
 - `plan_entries` (seit Slice 17) — Datum, Mahlzeit, Gericht **oder** Freitext („Reste", „Essen
   gehen"), Reihenfolge im Platz (mehrere Einträge je Mahlzeit und Tag); die vergangenen Einträge sind
   zugleich die Koch-Historie. Wird die Mahlzeit gelöscht, halten sie deren Namen fest (`meal_key`,
-  `meal_name`); ein endgültig gelöschtes Gericht wird zu Freitext. Die Herkunft (von Hand /
-  Vorschlag) kommt mit Slice 18
+  `meal_name`); ein endgültig gelöschtes Gericht wird zu Freitext. Ob ein Eintrag von Hand oder
+  aus einem Vorschlag stammt, wird nicht gespeichert (Slice 18: nichts würde es auswerten)
 - `shopping_lists`, `shopping_items` — Zutat oder Freitext, Menge, Einheit, Warengruppe, Herkunft
   (Plan / Ad-hoc / frei), `checkedAt`, `checkedBy`, Änderungszähler für den Offline-Abgleich
 - `files` (seit Slice 13) — Art (`image`/`pdf`), Bytes, bei Bildern Breite und Höhe; der Inhalt
@@ -365,19 +365,24 @@ Eine öffentlich gehostete Instanz braucht ein Impressum (§ 5 DDG) und eine Dat
 
 ## 2.7 Vorschläge
 
-**Wochenplan-Vorschlag** füllt die leeren Slots eines Zeitraums. Für jedes Gericht ein Wert aus:
+**Wochenplan-Vorschlag** füllt die leeren Plätze einer Woche, in der laufenden ab heute (Slice 18,
+`apps/api/src/plan/suggest.ts`). Für jedes Gericht ein Gewicht aus:
 
-- **Fälligkeit:** Tage seit dem letzten Plan-Eintrag im Verhältnis zum Zielabstand der Frequenz
-  (Startwerte: häufig ≈ 10 Tage, normal ≈ 30, selten ≈ 90). `special` wird **nie** automatisch
-  vorgeschlagen, nur von Hand eingeplant.
-- **Passung:** Monat, Wochentag und Mahlzeit des Slots gegen die Vorlieben des Gerichts (leer =
-  passt immer; nicht passend = ausgeschlossen).
-- **Bewertung und Kindertauglichkeit** als Gewicht.
-- Kein Gericht zweimal im selben Vorschlagszeitraum; etwas Zufall unter den besten Kandidaten.
+- **Fälligkeit** (im Quadrat): Abstand zum nächstgelegenen Plan-Eintrag, davor **oder danach**, im
+  Verhältnis zum Zielabstand der Frequenz (häufig 10 Tage, normal 30, selten 90), höchstens 1,5. Nie
+  geplante Gerichte zählen 1,5 / 1 / 0,5. `special` wird **nie** automatisch vorgeschlagen.
+- **Passung:** Monat, Wochentag und Mahlzeit des Platzes gegen die Vorlieben des Gerichts (leer =
+  passt immer; nicht passend = ausgeschlossen); jede ausdrücklich passende Vorliebe zählt × 1,2.
+- **Bewertung** (0,4–1,6) und **Kindertauglichkeit** (0,6–1,3) als Faktor, ohne Angabe 1.
 
-Der Vorschlag ist ein Entwurf: einzelne Slots lassen sich neu würfeln, sperren oder von Hand
-belegen, bevor er übernommen wird. Die Zielabstände werden zuerst fest gewählt und erst bei Bedarf je
-Familie einstellbar.
+Unter **7 Tagen** Abstand kommt ein Gericht nie, also auch nicht zweimal in einer Woche. Eines, das
+noch nicht wieder fällig ist, füllt nur einen Platz, für den es kein anderes gibt; gibt es gar keines,
+bleibt der Platz leer. Unter den besten fünf entscheidet der Zufall nach Gewicht, und der Platz mit
+der kleinsten Auswahl ist zuerst dran.
+
+Der Vorschlag ist ein Entwurf in der Wochenansicht: einzelne Plätze lassen sich neu würfeln, sperren
+oder von Hand belegen, bevor er übernommen wird. Er liegt nur im Speicher des Geräts. Die
+Zielabstände sind fest und werden erst bei Bedarf je Familie einstellbar.
 
 **Ad-hoc-Vorschlag:** Zutaten aus dem Katalog eingeben (Typeahead). Gerichte werden nach dem Anteil
 der vorhandenen Zutaten gereiht (Grundzutaten wie Salz und Öl lassen sich als „immer da"
@@ -875,6 +880,13 @@ Veröffentlichung durch den Autor.
   **Nachtrag (0.4.0-slice.4, 2026-12-19),** Wunsch des Autors: ein Klick auf die KW öffnet einen
   Monatskalender; jede Zeile ist ein Knopf und führt zu ihrer Woche.
 - **Slice 18 — Vorschlag:** Vorschlagsregeln (2.7), Entwurf mit Neu-Würfeln/Sperren, Übernahme.
+  **Umgesetzt (0.4.0-slice.5, 2026-12-19).** Entscheidungen des Autors: der Entwurf entsteht **direkt
+  in der Wochenansicht**; er gilt für **die gezeigte Woche**, ab heute; zu frühe Gerichte füllen nur,
+  wenn nichts anderes passt, und **unter 7 Tagen nie**; die **Herkunft** eines Eintrags wird nicht
+  gespeichert. Weitere Festlegungen: der Server merkt sich keinen Entwurf (`POST /plan/suggestions`
+  speichert nichts, `POST /plan/batch` trägt ihn als Ganzes ein); er übersteht das Blättern, nicht das
+  Neuladen; von Hand Gewähltes ist gesperrt; beim Übernehmen fällt weg, was inzwischen nicht mehr
+  geht (Platz belegt, Mahlzeit oder Gericht gelöscht), und die Meldung nennt die Zahl.
 
 ## Paket Einkaufsliste (→ 0.5.0)
 

@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { addDays, daysBetween, isoWeek, isoWeekday, isPlanDate, mondayOf } from './plan.js';
+import {
+  addDays,
+  daysBetween,
+  dishFits,
+  isoWeek,
+  isoWeekday,
+  isPlanDate,
+  mondayOf,
+} from './plan.js';
 
 test('takes only dates there are, inside the range', () => {
   for (const date of ['2026-12-19', '2028-02-29', '2000-01-01', '2100-12-31']) {
@@ -48,4 +56,15 @@ test('numbers the weeks as ISO 8601 does', () => {
   assert.equal(isoWeek('2027-01-04'), 1);
   assert.equal(isoWeek('2025-12-29'), 1);
   assert.equal(isoWeek('2026-01-01'), 1);
+});
+
+test('a dish fits by month, weekday and meal; without a preference it fits any', () => {
+  const place = { date: '2026-12-19', mealSlotId: 'dinner' };
+  const any = { months: [], weekdays: [], mealSlotIds: [] };
+  assert.equal(dishFits(any, place), true);
+  assert.equal(dishFits({ months: [12], weekdays: [6], mealSlotIds: ['dinner'] }, place), true);
+  assert.equal(dishFits({ ...any, months: [6] }, place), false);
+  assert.equal(dishFits({ ...any, weekdays: [1] }, place), false);
+  assert.equal(dishFits({ ...any, mealSlotIds: ['lunch'] }, place), false);
+  assert.equal(dishFits({ ...any, mealSlotIds: ['lunch'] }, { ...place, mealSlotId: null }), true);
 });

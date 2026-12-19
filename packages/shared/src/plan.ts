@@ -1,3 +1,4 @@
+import type { DishFrequency, DishSummary } from './dishes.js';
 import type { DishImage } from './files.js';
 import type { DefaultMealSlotKey } from './meal-slots.js';
 
@@ -16,6 +17,8 @@ export const PLAN_LIMITS = {
   textMaxLength: 100,
   /** The most days one `GET /api/v1/plan` answers. */
   maxRangeDays: 42,
+  /** The most places one suggestion fills, and the most entries one draft plans. */
+  maxPlaces: 200,
   minDate: '2000-01-01',
   maxDate: '2100-12-31',
 } as const;
@@ -60,6 +63,63 @@ export function isoWeek(date: string): number {
   return Math.floor(daysBetween(`${thursday.slice(0, 4)}-01-01`, thursday) / 7) + 1;
 }
 
+// --- suggestions ----------------------------------------------------------------
+
+/**
+ * After how many days a dish is due again (§2.7). `special` has no distance:
+ * it is never suggested.
+ */
+export const FREQUENCY_DAYS: Record<Exclude<DishFrequency, 'special'>, number> = {
+  often: 10,
+  normal: 30,
+  rare: 90,
+};
+
+/** Fewer days than this between two meals of one dish are never suggested. */
+export const MIN_DAYS_BETWEEN = 7;
+
+/** Whether the dish's preferred months, weekdays and meals take this place; none set takes any. */
+export function dishFits(
+  dish: Pick<DishSummary, 'months' | 'weekdays' | 'mealSlotIds'>,
+  place: { date: string; mealSlotId: string | null },
+): boolean {
+  const takes = <T>(preferred: readonly T[], value: T): boolean =>
+    preferred.length === 0 || preferred.includes(value);
+  return (
+    takes(dish.months, Number(place.date.slice(5, 7))) &&
+    takes(dish.weekdays, isoWeekday(place.date)) &&
+    (place.mealSlotId === null || takes(dish.mealSlotIds, place.mealSlotId))
+  );
+}
+
+/** A meal on a day. */
+export interface PlanPlaceRef {
+  date: string;
+  mealSlotId: string;
+}
+
+/** What `POST /api/v1/plan/suggestions` takes. Nothing is stored. */
+export interface PlanSuggestionInput {
+  /** The places to fill. */
+  places: PlanPlaceRef[];
+  /** Dishes the draft holds elsewhere; they keep their distance like planned ones. */
+  taken: { date: string; dishId: string }[];
+  /** Dishes not to suggest, because they were just turned down. */
+  avoid: string[];
+}
+
+/** A suggestion for one place; `dish` is null when none suits. */
+export interface PlanSuggestion extends PlanPlaceRef {
+  dish: PlanDish | null;
+}
+
+/** The answer of `POST /api/v1/plan/suggestions`, in the order of the places asked for. */
+export interface PlanSuggestionList {
+  suggestions: PlanSuggestion[];
+}
+
+// --- entries --------------------------------------------------------------------
+
 /** The dish of an entry. One in the trash is still named, but leads nowhere. */
 export interface PlanDish {
   id: string;
@@ -90,6 +150,15 @@ export type PlanContent = { dishId: string } | { text: string };
 
 /** What `POST /api/v1/plan` takes; the entry goes to the end of its place. */
 export type PlanEntryInput = { date: string; mealSlotId: string } & PlanContent;
+
+/**
+ * What `POST /api/v1/plan/batch` takes: a draft to plan as a whole. An entry
+ * whose place is filled by now, or whose meal or dish is gone, is left out;
+ * the answer is the {@link PlanEntryList} of those planned.
+ */
+export interface PlanBatchInput {
+  entries: PlanEntryInput[];
+}
 
 /**
  * What `PATCH /api/v1/plan/:id` takes: another place, another content, or

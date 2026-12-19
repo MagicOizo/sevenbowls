@@ -5,7 +5,6 @@ import {
   buildWeek,
   dayText,
   deviceToday,
-  dishFits,
   entryName,
   shiftMonth,
   weeksOfMonth,
@@ -69,17 +68,6 @@ test('a week has the meals on their weekdays, and others where something is plan
   ]);
   expect(week[0]!.otherMeals.map((slot) => slot.id)).toEqual([LUNCH.id]);
   expect(week[4]!.otherMeals).toEqual([]);
-});
-
-test('a dish fits by month, weekday and meal; without a preference it fits any', () => {
-  const place = { date: '2026-12-19', mealSlotId: DINNER.id };
-  const any = { months: [], weekdays: [], mealSlotIds: [] };
-  expect(dishFits(any, place)).toBe(true);
-  expect(dishFits({ months: [12], weekdays: [6], mealSlotIds: [DINNER.id] }, place)).toBe(true);
-  expect(dishFits({ ...any, months: [6] }, place)).toBe(false);
-  expect(dishFits({ ...any, weekdays: [1] }, place)).toBe(false);
-  expect(dishFits({ ...any, mealSlotIds: [LUNCH.id] }, place)).toBe(false);
-  expect(dishFits({ ...any, mealSlotIds: [LUNCH.id] }, { ...place, mealSlotId: null })).toBe(true);
 });
 
 test('names days and weeks in the reader’s language', () => {

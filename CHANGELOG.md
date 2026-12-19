@@ -6,6 +6,17 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.4.0-slice.5 — 2026-12-19
+
+Suggestions for the week.
+
+- **Let the app suggest dishes** for the empty meals of a week, from today on. It looks at how often a
+  dish should come round and when you last had it, at its months, weekdays and meals, its rating and
+  how well the children like it. The same dish never comes twice within seven days, and dishes kept
+  for special occasions are never suggested.
+- **Nothing is planned until you accept it.** Draw a single dish or all of them again, lock what should
+  stay, choose one yourself or leave a place empty. Where no dish suits, the place stays free.
+
 ## 0.4.0-slice.4 — 2026-12-19
 
 - **Jump to any week:** a click on the week number in the week plan opens a month calendar; choosing a

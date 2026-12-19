@@ -103,6 +103,30 @@
       "cancel": "Cancel",
       "save": "Save",
       "create": "Add"
+    },
+    "draft": {
+      "suggest": "Suggest",
+      "title": "Suggestion for this week",
+      "hint": "Nothing is planned yet. Draw single dishes again, lock what should stay, and accept the suggestion when it suits you.",
+      "accept": "Accept",
+      "again": "Draw again",
+      "discard": "Discard",
+      "badge": "Suggestion",
+      "draw": "Another dish instead of “{name}”",
+      "lock": "Lock “{name}”",
+      "edit": "Change suggestion “{name}”",
+      "editTitle": "Change suggestion",
+      "clear": "Leave empty",
+      "noPlaces": "Nothing is free this week from today on.",
+      "none": "No dish suits the free places right now.",
+      "noDish": "No dish suits.",
+      "noOther": "No other dish suits this place right now.",
+      "allLocked": "Every suggestion is locked.",
+      "made": "{n} dish suggested. | {n} dishes suggested.",
+      "drawn": "New suggestion: “{name}”.",
+      "discarded": "The suggestion is discarded.",
+      "accepted": "Nothing planned. | {n} meal planned. | {n} meals planned.",
+      "leftOut": "{n} left out: its place was filled or its dish deleted meanwhile. | {n} left out: their places were filled or their dishes deleted meanwhile."
     }
   },
   "mealSlots": {
