@@ -5,6 +5,7 @@ import {
   lineFor,
   OTHER_CATEGORY,
   type Quantity,
+  type RecipeLine,
   type ShoppingFinished,
   type ShoppingItem,
   type ShoppingItemChange,
@@ -392,6 +393,43 @@ export async function deleteShoppingItem(client: PoolClient, id: string): Promis
   if (result.rowCount === 0) throw notFound();
 }
 
+// --- what dishes need -----------------------------------------------------------
+
+/** What each of these dishes needs, by its ID; a dish without ingredients is not in it. */
+export async function recipeLines(
+  client: PoolClient,
+  dishIds: readonly string[],
+): Promise<Map<string, RecipeLine[]>> {
+  const lines = await client.query<{
+    dish_id: string;
+    ingredient_id: string;
+    name: string;
+    category_id: string;
+    staple: boolean;
+    amount: string | null;
+    unit: string | null;
+  }>(
+    `SELECT di.dish_id, di.ingredient_id, i.name, i.category_id, i.staple, di.amount, di.unit
+       FROM dish_ingredients di JOIN ingredients i ON i.id = di.ingredient_id
+      WHERE di.dish_id = ANY ($1) ORDER BY di.dish_id, di.position`,
+    [dishIds],
+  );
+  const linesOf = new Map<string, RecipeLine[]>();
+  for (const row of lines.rows) {
+    const own = linesOf.get(row.dish_id) ?? [];
+    own.push({
+      ingredientId: row.ingredient_id,
+      name: row.name,
+      categoryId: row.category_id,
+      staple: row.staple,
+      amount: toAmount(row.amount),
+      unit: toUnit(row.unit),
+    });
+    linesOf.set(row.dish_id, own);
+  }
+  return linesOf;
+}
+
 // --- from the plan --------------------------------------------------------------
 
 /**
@@ -424,31 +462,10 @@ export async function listPlanDishes(
       ORDER BY e.date, m.position NULLS LAST, e.position, e.created_at, e.id`,
     [range.from, range.to],
   );
-  const lines = await client.query<{
-    dish_id: string;
-    ingredient_id: string;
-    name: string;
-    category_id: string;
-    amount: string | null;
-    unit: string | null;
-  }>(
-    `SELECT di.dish_id, di.ingredient_id, i.name, i.category_id, di.amount, di.unit
-       FROM dish_ingredients di JOIN ingredients i ON i.id = di.ingredient_id
-      WHERE di.dish_id = ANY ($1) ORDER BY di.dish_id, di.position`,
-    [entries.rows.map((row) => row.dish_id)],
+  const linesOf = await recipeLines(
+    client,
+    entries.rows.map((row) => row.dish_id),
   );
-  const linesOf = new Map<string, ShoppingPlanDish['lines']>();
-  for (const row of lines.rows) {
-    const own = linesOf.get(row.dish_id) ?? [];
-    own.push({
-      ingredientId: row.ingredient_id,
-      name: row.name,
-      categoryId: row.category_id,
-      amount: toAmount(row.amount),
-      unit: toUnit(row.unit),
-    });
-    linesOf.set(row.dish_id, own);
-  }
   return entries.rows.map((row) => ({
     id: row.id,
     date: row.date,

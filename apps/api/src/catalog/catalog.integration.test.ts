@@ -10,6 +10,7 @@ import {
   type Ingredient,
   type IngredientList,
   OTHER_CATEGORY,
+  STAPLE_CATEGORY,
   ROLES,
   UNIT_KEYS,
 } from '@sevenbowls/shared';
@@ -315,11 +316,41 @@ describe('catalogue', () => {
       name: 'Rote Zwiebeln',
       categoryId: dairy.id,
       defaultUnit: null,
+      staple: false,
     });
     const unitOnly = await member.patch(`/ingredients/${onion.id}`, { defaultUnit: 'kg' });
     assert.equal((unitOnly.body as Ingredient).name, 'Rote Zwiebeln');
     assert.equal((unitOnly.body as Ingredient).defaultUnit, 'kg');
     assert.equal((await category(USERS.member.id, 'dairy')).ingredientCount, 1);
+  });
+
+  test('staples: the category decides for a new one unless it is said, and it changes', async (t) => {
+    if (!pool) return t.skip('no test database');
+    const member = await as(USERS.member.id);
+    const spices = await category(USERS.member.id, STAPLE_CATEGORY);
+    const produce = await category(USERS.member.id, 'produce');
+    const make = async (name: string, categoryId: string, staple?: boolean) => {
+      const body = {
+        name,
+        categoryId,
+        defaultUnit: null,
+        ...(staple === undefined ? {} : { staple }),
+      };
+      return (await member.post('/ingredients', body)).body as Ingredient;
+    };
+    const salt = await make('Salz', spices.id);
+    assert.equal(salt.staple, true);
+    assert.equal((await make('Safran', spices.id, false)).staple, false);
+    assert.equal((await make('Lauch', produce.id)).staple, false);
+    assert.equal((await make('Zwiebeln', produce.id, true)).staple, true);
+
+    const off = await member.patch(`/ingredients/${salt.id}`, { staple: false });
+    assert.deepEqual([off.status, (off.body as Ingredient).staple], [200, false]);
+    // Another change leaves it alone.
+    const renamed = await member.patch(`/ingredients/${salt.id}`, { name: 'Meersalz' });
+    assert.equal((renamed.body as Ingredient).staple, false);
+    const child = await as(USERS.child.id);
+    assert.equal((await child.patch(`/ingredients/${salt.id}`, { staple: true })).status, 403);
   });
 
   test('a deleted ingredient is no longer listed, and its name is free again', async (t) => {

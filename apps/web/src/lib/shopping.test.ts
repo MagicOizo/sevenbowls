@@ -11,6 +11,7 @@ const FLOUR: Ingredient = {
   name: 'Mehl',
   categoryId: 'wAAAAAAAAAAA',
   defaultUnit: 'g',
+  staple: false,
 };
 
 const category = (id: string): Category => ({

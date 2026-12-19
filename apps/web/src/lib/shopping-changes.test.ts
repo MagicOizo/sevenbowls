@@ -29,7 +29,7 @@ const add = (input: AddChange['input'], listId = 'l1') =>
   additionChange(
     listId,
     input,
-    [{ id: 'z1', name: 'Mehl', categoryId: 'w1', defaultUnit: null }],
+    [{ id: 'z1', name: 'Mehl', categoryId: 'w1', defaultUnit: null, staple: false }],
     [],
   );
 const sentAll = (changes: readonly ShoppingChange[]) =>

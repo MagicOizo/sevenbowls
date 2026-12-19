@@ -32,29 +32,6 @@
     "de": "Deutsch",
     "en": "English"
   },
-  "areas": {
-    "comingWith": "Still empty – arrives with the “{package}” package.",
-    "plan": {
-      "intro": "This is where your week plan takes shape: fill meals by hand or let Sevenbowls suggest them.",
-      "package": "Week plan"
-    },
-    "dishes": {
-      "intro": "This is where you collect your dishes with recipe, ingredients and picture.",
-      "package": "Dishes"
-    },
-    "shopping": {
-      "intro": "This is where you tick off the shopping list together, even without a signal in the shop.",
-      "package": "Shopping list"
-    },
-    "fridge": {
-      "intro": "This is where Sevenbowls suggests what you can cook from what you have.",
-      "package": "Fridge"
-    },
-    "family": {
-      "intro": "This is where you manage members, settings and the trash.",
-      "package": "Families & sign-in"
-    }
-  },
   "plan": {
     "openMealSlots": "Set up meals",
     "toShopping": "To the shopping list",
@@ -263,9 +240,47 @@
       "done": "One item from the week plan is on “{name}”. | {n} items from the week plan are on “{name}”."
     }
   },
+  "fridge": {
+    "intro": "Say what you have, and Sevenbowls shows what you can cook with it.",
+    "loading": "Loading dishes …",
+    "loadFailed": "The dishes and ingredients could not be loaded.",
+    "have": "What do you have?",
+    "chosen": "What you have",
+    "remove": "Remove {name}",
+    "clear": "Remove all",
+    "staples": "Always there ({n})",
+    "staplesHint": "What you always have at home never counts as missing and is not preselected for shopping.",
+    "staplesReadOnly": "What is always at home never counts as missing. Members and family admins can change it.",
+    "addStaple": "Always there: add an ingredient",
+    "count": "{n} dish matches. | {n} dishes match.",
+    "begin": "Choose the first ingredient above.",
+    "noDishes": "No dish has ingredients yet. Enter them here:",
+    "noMatch": "No dish needs any of these ingredients.",
+    "present": "{present} of {total} there",
+    "allThere": "Everything is there.",
+    "missing": "Missing: {names}",
+    "cookIt": "Let's cook this",
+    "more": "Show more",
+    "readOnly": "Only members and family admins can plan and shop.",
+    "planned": "“{name}” is planned: {day}.",
+    "bought": "One item is on “{name}”. | {n} items are on “{name}”.",
+    "toPlan": "To the week plan",
+    "toList": "To the shopping list",
+    "cook": {
+      "plan": "Into the week plan",
+      "buy": "Onto the shopping list",
+      "taken": "Already there: {names}",
+      "present": "is there",
+      "nothingTicked": "Please choose what goes on the list.",
+      "loadFailed": "The meals and lists could not be loaded.",
+      "submit": "Apply"
+    }
+  },
   "common": {
     "close": "Close",
-    "entry": "entry"
+    "entry": "entry",
+    "yes": "Yes",
+    "no": "No"
   },
   "components": {
     "typeahead": {
@@ -746,6 +761,8 @@
     "fieldUnit": "Default unit",
     "unitHint": "A dish's line starts with this unit when you add the ingredient. Leave empty for none.",
     "noUnit": "none",
+    "staple": "Always there",
+    "stapleHint": "You always have it at home, like salt or oil. No dish then lacks it, and it is not preselected for shopping.",
     "required": "Please enter a name.",
     "tooLong": "At most {max} characters.",
     "categoryRequired": "Please choose a category.",

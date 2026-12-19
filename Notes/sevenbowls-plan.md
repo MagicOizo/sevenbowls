@@ -139,7 +139,8 @@ Vorgang um), Datumsfelder als `DATE`, Zeitstempel als `timestamptz`.
   aber verschiebbar; wird eine Warengruppe gelöscht (hart), wandern ihre Zutaten dorthin.
 - `ingredients` (seit Slice 11) — Zutaten-Katalog: Name (je Familie eindeutig unter den aktiven),
   Warengruppe (Pflicht), Standardeinheit (optional), **weich gelöscht** (`status`, `deleted_at`):
-  danach nicht mehr auswählbar, in Gerichten weiter angezeigt, der Name ist wieder frei
+  danach nicht mehr auswählbar, in Gerichten weiter angezeigt, der Name ist wieder frei. `staple`
+  (seit Slice 22) heißt „immer da“ (2.7); ohne Angabe beginnt eine Zutat der Warengruppe `spices` so
 - `dishes` (seit Slice 12) — Name (je Familie eindeutig unter den aktiven), Beschreibung,
   Zubereitung (Rezepttext), Rezept-Link (nur http/https) oder Rezept-Datei und Bild (Slice 13),
   Bewertung (1–5), Kindertauglichkeit (1–3), Frequenz (`often`, `normal`, `rare`, `special`),
@@ -216,7 +217,8 @@ dasselbe in die Tabellen, ein Test hält beide zusammen:
 
 Der Server-Admin hat nur `admin.families`, `admin.users`, `admin.settings`, **kein** Familienrecht.
 Zutaten und Warengruppen zählen zu `dishes.*`, die Mahlzeiten der Familie zu `plan.*`, Vorschläge zu
-`plan.write`. Rechte und Rollen haben
+`plan.write`; Ideen aus dem Kühlschrank sieht, wer `dishes.read` hat, „Das kochen wir“ braucht
+`plan.write` und `shopping.write`. Rechte und Rollen haben
 einen Scope (`instance`/`family`); zusammengesetzte Fremdschlüssel verhindern, dass eine Rolle ein
 Recht des anderen Scopes trägt und dass ein Nutzer ohne Familie etwas anderes als Server-Admin ist.
 `users` hat zwar `family_id`, steht aber mit Begründung in `INSTANCE_TABLES` (Anmeldung findet den
@@ -395,10 +397,14 @@ Der Vorschlag ist ein Entwurf in der Wochenansicht: einzelne Plätze lassen sich
 oder von Hand belegen, bevor er übernommen wird. Er liegt nur im Speicher des Geräts. Die
 Zielabstände sind fest und werden erst bei Bedarf je Familie einstellbar.
 
-**Ad-hoc-Vorschlag:** Zutaten aus dem Katalog eingeben (Typeahead). Gerichte werden nach dem Anteil
-der vorhandenen Zutaten gereiht (Grundzutaten wie Salz und Öl lassen sich als „immer da"
-markieren), mit den fehlenden Zutaten daneben. Aus dem Ergebnis lässt sich das Gericht einplanen und
-das Fehlende auf die Einkaufsliste setzen.
+**Ad-hoc-Vorschlag** (Slice 22, `rankByFridge` in `packages/shared/src/fridge.ts`): Zutaten aus dem
+Katalog eingeben (Typeahead); es erscheinen die Gerichte, die mindestens eine davon brauchen, mit den
+fehlenden Zutaten daneben. Gereiht wird nach dem Anteil der vorhandenen Zutaten, bei Gleichstand nach
+mehr verwendeten, dann Bewertung, dann Name. Zutaten, die **„immer da“** sind (Salz, Öl), zählen weder
+als vorhanden noch als fehlend, es sei denn, sie wurden ausdrücklich gewählt. Mengen werden nicht
+verglichen, und Monat, Wochentag und Häufigkeit schließen nichts aus, auch `special` nicht: hier
+wurde gefragt. „Das kochen wir“ plant das Gericht ein und setzt das Fehlende auf eine Liste, beides in
+einer Transaktion und einzeln abwählbar.
 
 ## 2.8 Einkaufsliste
 
@@ -410,6 +416,7 @@ das Fehlende auf die Einkaufsliste setzen.
   keine hat. Gespeichert wird genau, gerundet nur gezeigt: Stück, Bund, Dose … auf ganze auf, g und
   ml auf ganze, Löffel auf eine Stelle. Neues wächst in den offenen Eintrag; Abgehaktes bleibt, wie
   es ist.
+- **Immer da** (Slice 22): solche Zutaten stehen beim Erzeugen zur Wahl, sind aber nicht vorausgewählt.
 - Gruppiert nach Warengruppe, in der Reihenfolge der Familie; abgehakte Einträge rutschen ans Ende.
 - **Live** (Slice 20): `GET /api/v1/events` ist ein SSE-Strom je Gerät. Ein Ereignis sagt nur, *dass*
   sich etwas geändert hat (`shopping`, `catalog`); das Gerät liest über die gewöhnlichen Routen nach.
@@ -978,6 +985,14 @@ Verbindung wieder da war; behoben vor dem Release. Veröffentlichung durch den A
 
 - **Slice 22 — Ad-hoc-Vorschlag:** Zutaten eingeben, „immer da"-Zutaten, Reihung, fehlende Zutaten;
   einplanen und Fehlendes auf die Einkaufsliste.
+  **Umgesetzt (0.6.0-slice.1, 2026-12-19).** Entscheidungen des Autors: Einplanen und Einkaufen sind
+  **ein gemeinsamer Schritt**; „immer da“ ist für „Gewürze, Öl & Essig“ **vorbelegt** (vorhandene
+  Zutaten in der Migration, neue beim Anlegen) und wirkt **auch bei der Liste aus dem Wochenplan**.
+  Weitere Festlegungen: gereiht wird im Browser, jede Zutat wirkt sofort; die Auswahl steht in der
+  Adresse (`/fridge?have=…`) und wird nicht gespeichert; gepflegt wird „immer da“ bei der Zutat und
+  auf der Kühlschrank-Seite; ein belegter Platz im Plan wird genannt, aber nicht gesperrt. Was der
+  Plan schon auf einer Liste hat, weiß er auch von hier. Kinder sehen nur die Ideen. Der Platzhalter
+  für leere Bereiche (`AreaView`) ist entfallen, jeder Bereich hat nun eine eigene Seite.
 
 ## Paket OIDC (→ 0.7.0)
 

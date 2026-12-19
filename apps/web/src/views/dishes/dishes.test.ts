@@ -32,8 +32,20 @@ const CATEGORIES: Category[] = [
 ];
 
 const INGREDIENTS: Ingredient[] = [
-  { id: 'zAAAAAAAAAAA', name: 'Lauch', categoryId: 'wAAAAAAAAAAC', defaultUnit: 'piece' },
-  { id: 'zAAAAAAAAAAB', name: 'Sahne', categoryId: 'wAAAAAAAAAAC', defaultUnit: 'ml' },
+  {
+    id: 'zAAAAAAAAAAA',
+    name: 'Lauch',
+    categoryId: 'wAAAAAAAAAAC',
+    defaultUnit: 'piece',
+    staple: false,
+  },
+  {
+    id: 'zAAAAAAAAAAB',
+    name: 'Sahne',
+    categoryId: 'wAAAAAAAAAAC',
+    defaultUnit: 'ml',
+    staple: false,
+  },
 ];
 
 const MEAL_SLOTS: MealSlot[] = [

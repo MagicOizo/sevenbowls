@@ -6,6 +6,7 @@ import {
   type Ingredient,
   OTHER_CATEGORY,
   PERMISSIONS,
+  STAPLE_CATEGORY,
   UNIT_KEYS,
   isUnit,
 } from '@sevenbowls/shared';
@@ -13,9 +14,11 @@ import { computed, nextTick, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import SbButton from '../../design-system/components/SbButton.vue';
+import SbBadge from '../../design-system/components/SbBadge.vue';
 import SbCategoryChip from '../../design-system/components/SbCategoryChip.vue';
 import SbDialog from '../../design-system/components/SbDialog.vue';
 import SbTextField from '../../design-system/components/SbTextField.vue';
+import SbToggle from '../../design-system/components/SbToggle.vue';
 import SbTypeahead, { type TypeaheadOption } from '../../design-system/components/SbTypeahead.vue';
 import {
   byName,
@@ -110,6 +113,7 @@ const dialog = ref<Dialog | null>(null);
 const name = ref('');
 const categoryId = ref<string | null>(null);
 const unit = ref<string | null>(null);
+const staple = ref(false);
 const errors = ref<{ name?: string; category?: string }>({});
 const dialogError = ref<string | null>(null);
 const working = ref(false);
@@ -128,12 +132,21 @@ function open(next: Dialog): void {
     name.value = query.value.trim();
     categoryId.value = otherId.value;
     unit.value = null;
+    staple.value = false;
   } else if (next.kind === 'edit') {
     name.value = next.ingredient.name;
     categoryId.value = next.ingredient.categoryId;
     unit.value = next.ingredient.defaultUnit;
+    staple.value = next.ingredient.staple;
   }
   dialog.value = next;
+}
+
+/** Spices, oil and vinegar are as a rule at home: choosing their category says so, visibly. */
+function chooseCategory(id: string | null): void {
+  categoryId.value = id;
+  const chosen = categories.value?.find((category) => category.id === id);
+  if (chosen?.key === STAPLE_CATEGORY) staple.value = true;
 }
 
 function close(): void {
@@ -164,6 +177,7 @@ async function submit(): Promise<void> {
     name: name.value.trim(),
     categoryId: categoryId.value,
     defaultUnit: isUnit(unit.value) ? unit.value : null,
+    staple: staple.value,
   };
   try {
     if (current.kind === 'create') {
@@ -278,6 +292,7 @@ const readOnly = computed(() => dialog.value?.kind === 'edit' && !mayWrite.value
               @click="open({ kind: 'edit', ingredient })"
             >
               <span>{{ ingredient.name }}</span>
+              <SbBadge v-if="ingredient.staple">{{ t('ingredients.staple') }}</SbBadge>
               <span v-if="ingredient.defaultUnit" class="sb-ingredients__unit">
                 {{ unitLabel(t, ingredient.defaultUnit) }}
               </span>
@@ -308,6 +323,8 @@ const readOnly = computed(() => dialog.value?.kind === 'edit' && !mayWrite.value
               : t('ingredients.noUnit')
           }}
         </dd>
+        <dt>{{ t('ingredients.staple') }}</dt>
+        <dd>{{ dialog.ingredient.staple ? t('common.yes') : t('common.no') }}</dd>
       </dl>
       <form
         v-else-if="dialog"
@@ -323,16 +340,19 @@ const readOnly = computed(() => dialog.value?.kind === 'edit' && !mayWrite.value
           :error="errors.name"
         />
         <SbTypeahead
-          v-model="categoryId"
+          :model-value="categoryId"
           required
           :label="t('ingredients.fieldCategory')"
           :options="categoryOptions"
+          @update:model-value="chooseCategory"
         />
         <p v-if="errors.category" class="sb-ingredients__error" role="alert">
           {{ errors.category }}
         </p>
         <SbTypeahead v-model="unit" :label="t('ingredients.fieldUnit')" :options="unitOptions" />
         <p class="sb-ingredients__hint">{{ t('ingredients.unitHint') }}</p>
+        <SbToggle v-model="staple" :label="t('ingredients.staple')" />
+        <p class="sb-ingredients__hint">{{ t('ingredients.stapleHint') }}</p>
       </form>
       <p v-if="dialogError" class="sb-ingredients__error" role="alert">{{ dialogError }}</p>
 
@@ -439,8 +459,8 @@ h1:focus {
 
 .sb-ingredients__item {
   display: flex;
-  justify-content: space-between;
-  gap: 1rem;
+  align-items: center;
+  gap: 0.75rem;
   width: 100%;
   min-height: var(--sb-touch-target);
   padding: 0.5rem 1rem;
@@ -458,6 +478,7 @@ h1:focus {
 }
 
 .sb-ingredients__unit {
+  margin-inline-start: auto;
   color: var(--sb-color-text-muted);
 }
 

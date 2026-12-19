@@ -284,6 +284,11 @@ the app shell; only the app's own paths are answered from the cache. The icons i
 generated from `public/favicon.svg` by `npm run icons --workspace apps/web` and committed; run it
 again only when the logo changes. In dev there is no service worker.
 
+**The fridge** (Slice 22): `GET /api/v1/fridge/dishes` sends every dish with what it needs, and the web app
+ranks them with `rankByFridge` from `@sevenbowls/shared`, so nothing is asked while choosing.
+`POST /api/v1/fridge/cook` plans and shops in one transaction. `BuyRow.vue` and `ListTarget.vue` in
+`views/shopping/` are shared with the way from the week plan.
+
 **Without a network** (Slice 21): `lib/shopping-store.ts` keeps the shopping lists and the changes not
 sent yet in IndexedDB (`lib/offline-db.ts`), and `lib/session.ts` who is signed in, never a token.
 The page shows the copy with the waiting changes applied (`lib/shopping-changes.ts`), online as well;

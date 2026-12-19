@@ -69,6 +69,7 @@ const newIngredientSchema = z.object({
   name: ingredientName,
   categoryId: id('category'),
   defaultUnit: unit.nullable(),
+  staple: z.boolean().optional(),
 });
 
 const ingredientChangeSchema = z
@@ -76,11 +77,9 @@ const ingredientChangeSchema = z
     name: ingredientName.optional(),
     categoryId: id('category').optional(),
     defaultUnit: unit.nullable().optional(),
+    staple: z.boolean().optional(),
   })
-  .refine(
-    (body) =>
-      body.name !== undefined || body.categoryId !== undefined || body.defaultUnit !== undefined,
-  );
+  .refine((body) => Object.values(body).some((value) => value !== undefined));
 
 /** The `:id` of the path when it is an ID of this entity; anything else is a 404, not a query. */
 export function idOf(req: Request, entity: EntityName): string {
@@ -180,7 +179,8 @@ export function addCatalogRoutes(router: Router, deps: ApiDeps): void {
   });
 
   router.post('/ingredients', ...write, async (req, res) => {
-    const body = parseBody(newIngredientSchema, req.body);
+    const { staple, ...input } = parseBody(newIngredientSchema, req.body);
+    const body = { ...input, ...(staple !== undefined ? { staple } : {}) };
     const created = await changing(res, async (client, familyId) =>
       getIngredient(client, await insertIngredient(client, familyId, body)),
     );
@@ -197,6 +197,7 @@ export function addCatalogRoutes(router: Router, deps: ApiDeps): void {
         ...(body.name !== undefined ? { name: body.name } : {}),
         ...(body.categoryId !== undefined ? { categoryId: body.categoryId } : {}),
         ...(body.defaultUnit !== undefined ? { defaultUnit: body.defaultUnit } : {}),
+        ...(body.staple !== undefined ? { staple: body.staple } : {}),
       });
       return getIngredient(client, ingredientId);
     });

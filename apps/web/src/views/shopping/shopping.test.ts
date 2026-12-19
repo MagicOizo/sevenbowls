@@ -35,8 +35,15 @@ const ONION: Ingredient = {
   name: 'Zwiebeln',
   categoryId: PRODUCE,
   defaultUnit: null,
+  staple: false,
 };
-const FLOUR: Ingredient = { id: 'zAAAAAAAAAAB', name: 'Mehl', categoryId: DRY, defaultUnit: 'g' };
+const FLOUR: Ingredient = {
+  id: 'zAAAAAAAAAAB',
+  name: 'Mehl',
+  categoryId: DRY,
+  defaultUnit: 'g',
+  staple: false,
+};
 
 const list = (id: string, name: string): ShoppingList => ({
   id,
@@ -81,8 +88,22 @@ const planDish = (id: string, over: Partial<ShoppingPlanDish>): ShoppingPlanDish
   date: '2026-12-16',
   dish: { id: 'dAAAAAAAAAAA', name: 'Pizza', image: null, servings: 4 },
   lines: [
-    { ingredientId: FLOUR.id, name: 'Mehl', categoryId: DRY, amount: 500, unit: 'g' },
-    { ingredientId: ONION.id, name: 'Zwiebeln', categoryId: PRODUCE, amount: 1, unit: null },
+    {
+      ingredientId: FLOUR.id,
+      name: 'Mehl',
+      categoryId: DRY,
+      amount: 500,
+      unit: 'g',
+      staple: false,
+    },
+    {
+      ingredientId: ONION.id,
+      name: 'Zwiebeln',
+      categoryId: PRODUCE,
+      amount: 1,
+      unit: null,
+      staple: false,
+    },
   ],
   list: null,
   ...over,
@@ -92,7 +113,14 @@ const PLAN: ShoppingPlanDish[] = [
   planDish('eAAAAAAAAAAB', {
     dish: { id: 'dAAAAAAAAAAB', name: 'Suppe', image: null, servings: null },
     lines: [
-      { ingredientId: ONION.id, name: 'Zwiebeln', categoryId: PRODUCE, amount: 3, unit: null },
+      {
+        ingredientId: ONION.id,
+        name: 'Zwiebeln',
+        categoryId: PRODUCE,
+        amount: 3,
+        unit: null,
+        staple: false,
+      },
     ],
   }),
   planDish('eAAAAAAAAAAC', { date: '2026-12-17', list: { id: WEEKLY.id, name: WEEKLY.name } }),
@@ -566,7 +594,7 @@ test('from the plan: offers what is new, for as many as wanted, without what is 
   await flushPromises();
 
   expect(wrapper.get('h1').text()).toBe('Was fehlt noch?');
-  expect(wrapper.findAll('.sb-from-plan__quantity').map((q) => q.text())).toEqual(['750 g', '8']);
+  expect(wrapper.findAll('.sb-buy-row__quantity').map((q) => q.text())).toEqual(['750 g', '8']);
   expect(await axeViolations(wrapper.element as HTMLElement)).toEqual([]);
   await boxes()[0]!.setValue(false);
   await wrapper.get('form').trigger('submit');
@@ -594,6 +622,40 @@ test('from the plan: offers what is new, for as many as wanted, without what is 
   ]);
   expect(router.currentRoute.value.fullPath).toBe(`/shopping?list=${WEEKLY.id}`);
   expect(status()).toBe('2 Einträge aus dem Wochenplan stehen auf „Wocheneinkauf“.');
+});
+
+test('from the plan: what is always at home starts unticked, and a choice is kept', async () => {
+  const salt = { ingredientId: 'zAAAAAAAAAAC', name: 'Salz', categoryId: DRY, staple: true };
+  const calls = stub({
+    answer: ({ path }) =>
+      path.startsWith('/api/v1/shopping/plan')
+        ? Response.json({
+            dishes: [
+              planDish('eAAAAAAAAAAA', {
+                lines: [...PLAN[0]!.lines, { ...salt, amount: null, unit: null }],
+              }),
+            ],
+          })
+        : undefined,
+  });
+  const router = await open(DAYS);
+  await wrapper.get('form').trigger('submit');
+  await flushPromises();
+  expect(boxes().map((box) => box.element.checked)).toEqual([true, false, true]);
+  expect(wrapper.text()).toContain('Immer da · für Pizza');
+  await boxes()[1]!.setValue(true);
+  await boxes()[0]!.setValue(false);
+  router.back();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  await flushPromises();
+  expect(wrapper.get('h1').text()).toBe('Einkauf aus dem Wochenplan');
+  await wrapper.get('form').trigger('submit');
+  await flushPromises();
+  expect(boxes().map((box) => box.element.checked)).toEqual([false, true, true]);
+  await wrapper.get('form').trigger('submit');
+  await flushPromises();
+  const { items } = writes(calls)[0]!.body as { items: { ingredientId: string }[] };
+  expect(items.map(({ ingredientId }) => ingredientId)).toEqual([ONION.id, 'zAAAAAAAAAAC']);
 });
 
 test('from the plan onto a new list, named after the week', async () => {

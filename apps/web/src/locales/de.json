@@ -32,29 +32,6 @@
     "de": "Deutsch",
     "en": "English"
   },
-  "areas": {
-    "comingWith": "Noch leer – kommt mit dem Paket „{package}“.",
-    "plan": {
-      "intro": "Hier entsteht euer Wochenplan: Mahlzeiten von Hand belegen oder vorschlagen lassen.",
-      "package": "Wochenplan"
-    },
-    "dishes": {
-      "intro": "Hier sammelt ihr eure Gerichte mit Rezept, Zutaten und Bild.",
-      "package": "Gerichte"
-    },
-    "shopping": {
-      "intro": "Hier hakt ihr die Einkaufsliste gemeinsam ab, auch ohne Netz im Laden.",
-      "package": "Einkaufsliste"
-    },
-    "fridge": {
-      "intro": "Hier schlägt Sevenbowls vor, was sich aus dem Vorhandenen kochen lässt.",
-      "package": "Kühlschrank"
-    },
-    "family": {
-      "intro": "Hier verwaltet ihr Mitglieder, Einstellungen und den Papierkorb.",
-      "package": "Familien & Anmeldung"
-    }
-  },
   "plan": {
     "openMealSlots": "Mahlzeiten einstellen",
     "toShopping": "Auf die Einkaufsliste",
@@ -263,9 +240,47 @@
       "done": "Ein Eintrag aus dem Wochenplan steht auf „{name}“. | {n} Einträge aus dem Wochenplan stehen auf „{name}“."
     }
   },
+  "fridge": {
+    "intro": "Sagt, was ihr dahabt, und Sevenbowls zeigt, was sich daraus kochen lässt.",
+    "loading": "Gerichte werden geladen …",
+    "loadFailed": "Die Gerichte und Zutaten konnten nicht geladen werden.",
+    "have": "Was habt ihr da?",
+    "chosen": "Das habt ihr da",
+    "remove": "{name} entfernen",
+    "clear": "Alles entfernen",
+    "staples": "Immer da ({n})",
+    "staplesHint": "Was ihr immer zu Hause habt, gilt nie als fehlend und wird beim Einkauf nicht vorausgewählt.",
+    "staplesReadOnly": "Was immer zu Hause ist, gilt nie als fehlend. Ändern können das Mitglieder und Familien-Admins.",
+    "addStaple": "Immer da: Zutat hinzufügen",
+    "count": "{n} Gericht passt. | {n} Gerichte passen.",
+    "begin": "Wählt oben die erste Zutat.",
+    "noDishes": "Noch hat kein Gericht Zutaten. Tragt sie hier ein:",
+    "noMatch": "Kein Gericht braucht eine dieser Zutaten.",
+    "present": "{present} von {total} da",
+    "allThere": "Alles da.",
+    "missing": "Es fehlt: {names}",
+    "cookIt": "Das kochen wir",
+    "more": "Mehr zeigen",
+    "readOnly": "Einplanen und einkaufen können nur Mitglieder und Familien-Admins.",
+    "planned": "„{name}“ ist eingeplant: {day}.",
+    "bought": "Ein Eintrag steht auf „{name}“. | {n} Einträge stehen auf „{name}“.",
+    "toPlan": "Zum Wochenplan",
+    "toList": "Zur Einkaufsliste",
+    "cook": {
+      "plan": "In den Wochenplan",
+      "buy": "Auf die Einkaufsliste",
+      "taken": "Dort steht schon: {names}",
+      "present": "ist da",
+      "nothingTicked": "Bitte wählen, was auf die Liste soll.",
+      "loadFailed": "Mahlzeiten und Listen konnten nicht geladen werden.",
+      "submit": "Übernehmen"
+    }
+  },
   "common": {
     "close": "Schließen",
-    "entry": "Eintrag"
+    "entry": "Eintrag",
+    "yes": "Ja",
+    "no": "Nein"
   },
   "components": {
     "typeahead": {
@@ -746,6 +761,8 @@
     "fieldUnit": "Standardeinheit",
     "unitHint": "Mit dieser Einheit beginnt die Zeile, wenn ihr die Zutat einem Gericht gebt. Leer lassen für keine.",
     "noUnit": "keine",
+    "staple": "Immer da",
+    "stapleHint": "Habt ihr immer zu Hause, zum Beispiel Salz oder Öl. Fehlt dann bei keinem Gericht und wird beim Einkauf nicht vorausgewählt.",
     "required": "Bitte einen Namen eingeben.",
     "tooLong": "Höchstens {max} Zeichen.",
     "categoryRequired": "Bitte eine Warengruppe wählen.",

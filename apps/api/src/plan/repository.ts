@@ -108,6 +108,11 @@ async function holdDish(client: PoolClient, id: string): Promise<{ deleted: bool
 const dishDeleted = (): ApiError =>
   new ApiError(409, ERROR_CODES.DISH_DELETED, 'This dish is in the trash');
 
+/** Keeps a dish that is to be cooked from being removed: 404 when gone, 409 in the trash. */
+export async function requireDish(client: PoolClient, id: string): Promise<void> {
+  if ((await holdDish(client, id)).deleted) throw dishDeleted();
+}
+
 /** The position after the last entry of a place ($date, $meal as parameters). */
 const END_OF_PLACE = (date: string, meal: string) => `(
   SELECT COALESCE(max(p.position) + 1, 0) FROM plan_entries p
@@ -121,7 +126,7 @@ export async function insertPlanEntry(
 ): Promise<string> {
   await holdMeal(client, input.mealSlotId);
   const dishId = 'dishId' in input ? input.dishId : null;
-  if (dishId !== null && (await holdDish(client, dishId)).deleted) throw dishDeleted();
+  if (dishId !== null) await requireDish(client, dishId);
   const id = generateId('planEntry');
   await client.query(
     `INSERT INTO plan_entries (id, family_id, date, meal_slot_id, dish_id, text, position)

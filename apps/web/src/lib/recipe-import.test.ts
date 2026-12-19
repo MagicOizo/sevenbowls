@@ -15,7 +15,13 @@ const RECIPE: RecipeImport = {
 };
 
 const known = (...names: string[]): Ingredient[] =>
-  names.map((name, i) => ({ id: `z${String(i)}`, name, categoryId: 'w', defaultUnit: null }));
+  names.map((name, i) => ({
+    id: `z${String(i)}`,
+    name,
+    categoryId: 'w',
+    defaultUnit: null,
+    staple: false,
+  }));
 
 describe('matching a name with the catalogue', () => {
   const match = (name: string, ...names: string[]) =>

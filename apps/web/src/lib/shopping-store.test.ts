@@ -67,7 +67,7 @@ function answer({ method, path, body }: Call): Response | undefined {
     return Response.json({ categories: [{ id: 'w1', key: 'other' }] });
   }
   if (path.endsWith('/ingredients')) {
-    const milk = { id: 'z1', name: 'Milch', categoryId: 'w1', defaultUnit: null };
+    const milk = { id: 'z1', name: 'Milch', categoryId: 'w1', defaultUnit: null, staple: false };
     return Response.json({ ingredients: [milk] });
   }
   if (path.endsWith('/shopping/lists')) return Response.json({ lists });

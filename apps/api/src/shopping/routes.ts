@@ -80,17 +80,21 @@ const checkedSchema = z.strictObject({
   seen: z.iso.datetime().optional(),
 });
 
+/** A list there is, or the name of a new one. */
+export const targetListSchema = z.union([z.strictObject({ id: id('shoppingList') }), listSchema]);
+
+/** What to buy of an ingredient. */
+export const buyLine = { ingredientId: id('ingredient'), amount, unit };
+
 const batchSchema = z.strictObject({
-  list: z.union([z.strictObject({ id: id('shoppingList') }), listSchema]),
+  list: targetListSchema,
   entries: z
     .array(z.strictObject({ id: id('planEntry'), dishId: id('dish') }))
     .max(SHOPPING_LIMITS.maxBatch),
   items: z
     .array(
       z.strictObject({
-        ingredientId: id('ingredient'),
-        amount,
-        unit,
+        ...buyLine,
         dishIds: z.array(id('dish')).max(SHOPPING_LIMITS.maxBatch),
       }),
     )

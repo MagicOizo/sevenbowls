@@ -215,13 +215,23 @@ export interface ShoppingFinished {
 
 // --- from the plan ------------------------------------------------------------------
 
+/** What a dish needs of one ingredient. */
+export interface RecipeLine extends Quantity {
+  ingredientId: string;
+  /** The ingredient's name, also when it was deleted meanwhile. */
+  name: string;
+  categoryId: string;
+  /** The family always has it at home, so it is not bought unless asked for. */
+  staple: boolean;
+}
+
 /** A planned dish with what it needs. */
 export interface ShoppingPlanDish {
   /** The plan entry. */
   id: string;
   date: string;
   dish: { id: string; name: string; image: DishImage | null; servings: number | null };
-  lines: (Quantity & { ingredientId: string; name: string; categoryId: string })[];
+  lines: RecipeLine[];
   /** The list it was put on already; null when it is on none. */
   list: { id: string; name: string } | null;
 }

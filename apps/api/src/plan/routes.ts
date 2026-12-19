@@ -43,9 +43,9 @@ import { suggestDishes } from './suggest.js';
  * stores nothing, `/plan/batch` plans what came of them.
  */
 
-const date = z.string().refine(isPlanDate, { message: 'must be a date (YYYY-MM-DD)' });
-const mealSlotId = z.string().refine((value) => isEntityId('mealSlot', value));
-const dishId = z.string().refine((value) => isEntityId('dish', value));
+export const date = z.string().refine(isPlanDate, { message: 'must be a date (YYYY-MM-DD)' });
+export const mealSlotId = z.string().refine((value) => isEntityId('mealSlot', value));
+export const dishId = z.string().refine((value) => isEntityId('dish', value));
 const text = z.string().trim().min(1).max(PLAN_LIMITS.textMaxLength);
 
 /** A span of days to read: `?from=…&to=…`, both included. */

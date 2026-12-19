@@ -83,6 +83,43 @@ test('every migration can be rolled back and applied again', async (t) => {
   }
 });
 
+test('migration 019 makes staples of the spices there are, and of nothing else', async (t) => {
+  const opened = await openTestDatabase(t);
+  if (!opened) return;
+  const { owner } = opened;
+
+  try {
+    await freshDatabase(owner);
+    const migrator = createMigrator(owner, { log: false });
+    await migrator.up({
+      to: (await migrator.pending()).find((m) => m.name.startsWith('018'))!.name,
+    });
+    await owner.query(`INSERT INTO families (id, slug, name) VALUES ('fAAAAAAAAAAA', 'a', 'A')`);
+    await owner.query(`
+      INSERT INTO categories (id, family_id, key, name, color, icon, position) VALUES
+        ('wAAAAAAAAAAA', 'fAAAAAAAAAAA', 'spices', 'Würze', 'purple', 'mortar-pestle', 0),
+        ('wAAAAAAAAAAB', 'fAAAAAAAAAAA', 'produce', NULL, 'green', 'carrot', 1),
+        ('wAAAAAAAAAAC', 'fAAAAAAAAAAA', NULL, 'spices', 'green', 'carrot', 2)`);
+    await owner.query(`
+      INSERT INTO ingredients (id, family_id, name, category_id, status, deleted_at) VALUES
+        ('zAAAAAAAAAAA', 'fAAAAAAAAAAA', 'Salz', 'wAAAAAAAAAAA', 'active', NULL),
+        ('zAAAAAAAAAAB', 'fAAAAAAAAAAA', 'Kümmel', 'wAAAAAAAAAAA', 'deleted', now()),
+        ('zAAAAAAAAAAC', 'fAAAAAAAAAAA', 'Lauch', 'wAAAAAAAAAAB', 'active', NULL),
+        ('zAAAAAAAAAAD', 'fAAAAAAAAAAA', 'Tee', 'wAAAAAAAAAAC', 'active', NULL)`);
+    await migrator.up();
+    const staples = await owner.query<{ name: string }>(
+      'SELECT name FROM ingredients WHERE staple ORDER BY id',
+    );
+    assert.deepEqual(
+      staples.rows.map((row) => row.name),
+      ['Salz', 'Kümmel'],
+    );
+  } finally {
+    await freshDatabase(owner);
+    await owner.end();
+  }
+});
+
 test('two runs at once take turns instead of migrating twice', async (t) => {
   const opened = await openTestDatabase(t);
   if (!opened) return;

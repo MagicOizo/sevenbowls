@@ -13,7 +13,8 @@ import SbLogo from './SbLogo.vue';
  *
  * With `to` the whole card is one link: the name is the link and its ::after
  * stretches over the card, so a screen reader meets a single, named link.
- * Badges (season, frequency) go into the `badges` slot.
+ * Badges (season, frequency) go into the `badges` slot, more text into the
+ * default one, and buttons, which stay above that link, into `actions`.
  */
 const props = withDefaults(
   defineProps<{
@@ -88,6 +89,10 @@ const kidsText = computed(() =>
       <div v-if="$slots.badges" class="sb-dish-card__badges">
         <slot name="badges" />
       </div>
+      <slot />
+      <div v-if="$slots.actions" class="sb-dish-card__actions">
+        <slot name="actions" />
+      </div>
     </div>
   </article>
 </template>
@@ -110,7 +115,7 @@ const kidsText = computed(() =>
 
 /* The focus ring belongs around the card, not around the name: the card is
    what the link stands for. */
-.sb-dish-card.is-link:has(:focus-visible) {
+.sb-dish-card.is-link:has(.sb-dish-card__link:focus-visible) {
   outline: var(--sb-focus-ring-width) solid var(--sb-color-focus-ring);
   outline-offset: var(--sb-focus-ring-offset);
 }
@@ -163,6 +168,12 @@ const kidsText = computed(() =>
   content: '';
   position: absolute;
   inset: 0;
+}
+
+.sb-dish-card__actions {
+  position: relative;
+  z-index: 1;
+  align-self: flex-start;
 }
 
 .sb-dish-card__facts {

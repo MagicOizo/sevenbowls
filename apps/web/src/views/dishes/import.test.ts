@@ -109,7 +109,13 @@ function stub({ recipe = RECIPE, dish = {}, imageFails = false, nameTaken }: Wor
         case 'GET /api/v1/ingredients':
           return Response.json({
             ingredients: [
-              { id: 'zAAAAAAAAAAA', name: 'Lauch', categoryId: 'wAAAAAAAAAAC', defaultUnit: null },
+              {
+                id: 'zAAAAAAAAAAA',
+                name: 'Lauch',
+                categoryId: 'wAAAAAAAAAAC',
+                defaultUnit: null,
+                staple: false,
+              },
             ],
           });
         case 'POST /api/v1/ingredients':

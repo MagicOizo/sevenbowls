@@ -47,9 +47,27 @@ const CATEGORIES: Category[] = [
 ];
 
 const INGREDIENTS: Ingredient[] = [
-  { id: 'zAAAAAAAAAAA', name: 'Zwiebeln', categoryId: 'wAAAAAAAAAAA', defaultUnit: 'piece' },
-  { id: 'zAAAAAAAAAAB', name: 'Äpfel', categoryId: 'wAAAAAAAAAAA', defaultUnit: null },
-  { id: 'zAAAAAAAAAAC', name: 'Butter', categoryId: 'wAAAAAAAAAAB', defaultUnit: 'g' },
+  {
+    id: 'zAAAAAAAAAAA',
+    name: 'Zwiebeln',
+    categoryId: 'wAAAAAAAAAAA',
+    defaultUnit: 'piece',
+    staple: false,
+  },
+  {
+    id: 'zAAAAAAAAAAB',
+    name: 'Äpfel',
+    categoryId: 'wAAAAAAAAAAA',
+    defaultUnit: null,
+    staple: false,
+  },
+  {
+    id: 'zAAAAAAAAAAC',
+    name: 'Butter',
+    categoryId: 'wAAAAAAAAAAB',
+    defaultUnit: 'g',
+    staple: false,
+  },
 ];
 
 const CHILD: SessionDescription = {
@@ -61,12 +79,15 @@ const CHILD: SessionDescription = {
 const json = (body: unknown, status = 200): Response => Response.json(body, { status });
 
 /** The family API with the catalogue on top; the order call answers with the order it got. */
-function stubCatalog(session: SessionDescription = TEST_SESSION): Call[] {
+function stubCatalog(
+  session: SessionDescription = TEST_SESSION,
+  categories: Category[] = CATEGORIES,
+): Call[] {
   return stubFamilyApi({
     session,
     handler: (call) => {
       if (call.path === '/api/v1/categories' && call.method === 'GET') {
-        return json({ categories: CATEGORIES });
+        return json({ categories });
       }
       if (call.path === '/api/v1/categories/order') {
         const { ids } = call.body as { ids: string[] };
@@ -257,9 +278,33 @@ describe('the ingredients page', () => {
     expect(
       calls.find((call) => call.path === '/api/v1/ingredients' && call.method === 'POST'),
     ).toMatchObject({
-      body: { name: 'Kohlrabi', categoryId: 'wAAAAAAAAAAC', defaultUnit: null },
+      body: { name: 'Kohlrabi', categoryId: 'wAAAAAAAAAAC', defaultUnit: null, staple: false },
     });
     expect(wrapper.text()).toContain('„Kohlrabi“ ist angelegt.');
+    wrapper.unmount();
+  });
+
+  test('choosing the category of spices makes a staple of it, visibly and not for good', async () => {
+    const spices: Category = {
+      ...CATEGORIES[0]!,
+      id: 'wAAAAAAAAAAD',
+      key: 'spices',
+      name: null,
+      ingredientCount: 0,
+    };
+    stubCatalog(TEST_SESSION, [...CATEGORIES, spices]);
+    const wrapper = await mountAt('/dishes/ingredients');
+    await wrapper.get('button.sb-button--primary').trigger('click');
+    const dialog = wrapper.get('dialog');
+    const staple = dialog.get<HTMLInputElement>('input[role="switch"]');
+    expect(staple.element.checked).toBe(false);
+    const category = dialog.get('input[role="combobox"]');
+    await category.trigger('focus');
+    await category.setValue('Gewürze');
+    await category.trigger('keydown', { key: 'Enter' });
+    expect(staple.element.checked).toBe(true);
+    await staple.setValue(false);
+    expect(staple.element.checked).toBe(false);
     wrapper.unmount();
   });
 

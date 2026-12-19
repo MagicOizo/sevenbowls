@@ -158,6 +158,9 @@ export function isDefaultCategoryKey(value: unknown): value is DefaultCategoryKe
   return typeof value === 'string' && DEFAULT_CATEGORIES.some((entry) => entry.key === value);
 }
 
+/** The default category whose ingredients start as staples (Slice 22): spices, oil and vinegar. */
+export const STAPLE_CATEGORY: DefaultCategoryKey = 'spices';
+
 /** The longest name of a category and of an ingredient (CHECKs of migration 011). */
 export const CATEGORY_NAME_MAX_LENGTH = 60;
 export const INGREDIENT_NAME_MAX_LENGTH = 80;
@@ -209,6 +212,8 @@ export interface Ingredient {
   categoryId: string;
   /** The unit a dish's line starts with; null for none. */
   defaultUnit: Unit | null;
+  /** Always at home: never missing for a dish, and not bought unless asked for (§2.7). */
+  staple: boolean;
 }
 
 /** The answer of `GET /api/v1/ingredients`: every active ingredient, the whole catalogue. */
@@ -221,4 +226,6 @@ export interface IngredientInput {
   name: string;
   categoryId: string;
   defaultUnit: Unit | null;
+  /** Left out for a new one, its category decides ({@link STAPLE_CATEGORY}). */
+  staple?: boolean;
 }

@@ -10,13 +10,12 @@ import {
   isPlanDate,
   PERMISSIONS,
   PLAN_LIMITS,
-  SHOPPING_LIMITS,
   type ShoppingList,
   type ShoppingPlanDish,
   type ShoppingSum,
   sumLines,
 } from '@sevenbowls/shared';
-import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 
@@ -39,6 +38,8 @@ import {
   sumKey,
 } from '../../lib/shopping';
 import { areaPath, SHOPPING_FROM_PLAN_PATH, shoppingListPath } from '../../router/paths';
+import BuyRow from './BuyRow.vue';
+import ListTarget from './ListTarget.vue';
 
 /**
  * From the week plan to a shopping list (Notes/sevenbowls-plan.md §2.8, Slice
@@ -52,7 +53,6 @@ import { areaPath, SHOPPING_FROM_PLAN_PATH, shoppingListPath } from '../../route
 const { t, locale } = useI18n();
 const route = useRoute();
 const router = useRouter();
-const targetId = useId();
 
 const mayWrite = computed(() => permissions.value?.has(PERMISSIONS.SHOPPING_WRITE) ?? false);
 
@@ -122,7 +122,9 @@ async function load(): Promise<void> {
     dishes.value = planned;
     categories.value = groups;
     lists.value = all;
-    target.value ??= (all.find(({ id }) => id === lastShoppingList()) ?? all[0])?.id ?? NEW_LIST;
+    if (target.value === undefined) {
+      target.value = (all.find(({ id }) => id === lastShoppingList()) ?? all[0])?.id ?? null;
+    }
     loadFailed.value = false;
   } catch {
     if (turn !== loads) return;
@@ -191,8 +193,8 @@ watch(
   { immediate: true },
 );
 
-/** What is at home already, by {@link sumKey}. */
-const skipped = ref(new Set<string>());
+/** What somebody ticked or unticked, by {@link sumKey}; the rest is ticked unless always at home. */
+const ticked = ref(new Map<string, boolean>());
 
 const names = computed(
   () =>
@@ -203,14 +205,16 @@ const names = computed(
       ]),
     ),
 );
-const categoryOf = computed(
+const lineOf = computed(
   () =>
     new Map(
       (dishes.value ?? []).flatMap((entry) =>
-        entry.lines.map((line) => [line.ingredientId, line.categoryId] as const),
+        entry.lines.map((line) => [line.ingredientId, line] as const),
       ),
     ),
 );
+const isStaple = (sum: ShoppingSum): boolean => lineOf.value.get(sum.ingredientId)?.staple ?? false;
+const isWanted = (sum: ShoppingSum): boolean => ticked.value.get(sumKey(sum)) ?? !isStaple(sum);
 
 const sums = computed(() =>
   sumLines(
@@ -232,56 +236,48 @@ const groups = computed(() =>
       sum,
       key: sumKey(sum),
       name: names.value.get(sum.ingredientId) ?? '',
-      categoryId: categoryOf.value.get(sum.ingredientId) ?? '',
+      categoryId: lineOf.value.get(sum.ingredientId)?.categoryId ?? '',
     })),
     categories.value,
     locale.value,
   ),
 );
-const wanted = computed(() => sums.value.filter((sum) => !skipped.value.has(sumKey(sum))));
+const wanted = computed(() => sums.value.filter(isWanted));
 
-function toggle(key: string, on: boolean): void {
-  const next = new Set(skipped.value);
-  if (on) next.delete(key);
-  else next.add(key);
-  skipped.value = next;
+function tick(key: string, on: boolean): void {
+  ticked.value = new Map(ticked.value).set(key, on);
 }
 
-const dishNames = (sum: ShoppingSum): string =>
-  sum.dishIds.map((id) => names.value.get(id) ?? '').join(', ');
+/** Which dishes it is for, and whether the family always has it. */
+function noteOf(sum: ShoppingSum): string {
+  const dishes = sum.dishIds.map((id) => names.value.get(id) ?? '').join(', ');
+  const use = t('shopping.item.for', { dishes });
+  return isStaple(sum) ? `${t('ingredients.staple')} · ${use}` : use;
+}
 
 // --- onto a list --------------------------------------------------------------
 
-/** The picker's value for a list still to be made. */
-const NEW_LIST = 'new';
-const target = ref<string | null>(null);
+/** The list's ID, null for a new one; undefined until the lists are known. */
+const target = ref<string | null | undefined>(undefined);
+const targetField = useTemplateRef<InstanceType<typeof ListTarget>>('targetField');
 /** Null until somebody types: then the week's name is suggested. */
 const typedName = ref<string | null>(null);
 const listName = computed({
   get: () => typedName.value ?? t('shopping.plan.listName', { n: isoWeek(range.value.from) }),
   set: (value: string) => (typedName.value = value),
 });
-const nameError = ref<string | undefined>(undefined);
 const failure = ref<string | null>(null);
 const working = ref(false);
 
 async function submit(): Promise<void> {
   if (working.value || wanted.value.length === 0) return;
-  const isNew = target.value === NEW_LIST || target.value === null;
-  const name = listName.value.trim();
-  const max = SHOPPING_LIMITS.listNameMaxLength;
-  nameError.value =
-    isNew && name === ''
-      ? t('shopping.nameRequired')
-      : isNew && name.length > max
-        ? t('shopping.tooLong', { max })
-        : undefined;
-  if (nameError.value) return;
+  const onto = targetField.value?.read() ?? null;
+  if (onto === null) return;
   working.value = true;
   failure.value = null;
   try {
     const { list, added, merged } = await addFromPlan({
-      list: isNew ? { name } : { id: target.value! },
+      list: onto,
       entries: chosen.value.map((entry) => ({ id: entry.id, dishId: entry.dish.id })),
       items: wanted.value,
     });
@@ -408,40 +404,25 @@ async function submit(): Promise<void> {
         </h2>
         <ul class="sb-from-plan__rows">
           <li v-for="row in group.items" :key="row.key">
-            <label class="sb-from-plan__check" :class="{ 'is-off': skipped.has(row.key) }">
-              <input
-                type="checkbox"
-                :checked="!skipped.has(row.key)"
-                @change="toggle(row.key, ($event.target as HTMLInputElement).checked)"
-              />
-              <span class="sb-from-plan__text">
-                <span class="sb-from-plan__name">{{ row.name }}</span>
-                <span class="sb-from-plan__note">
-                  {{ t('shopping.item.for', { dishes: dishNames(row.sum) }) }}
-                </span>
-              </span>
-              <span class="sb-from-plan__quantity">{{ quantityText(t, row.sum, locale) }}</span>
-            </label>
+            <BuyRow
+              :model-value="isWanted(row.sum)"
+              :name="row.name"
+              :note="noteOf(row.sum)"
+              :quantity="quantityText(t, row.sum, locale)"
+              @update:model-value="tick(row.key, $event)"
+            />
           </li>
         </ul>
       </section>
 
-      <div class="sb-from-plan__target">
-        <label :for="targetId">{{ t('shopping.plan.target') }}</label>
-        <select :id="targetId" v-model="target">
-          <option v-for="list in lists" :key="list.id" :value="list.id">
-            {{ t('shopping.listOption', { name: list.name, n: list.open }) }}
-          </option>
-          <option :value="NEW_LIST">{{ t('shopping.newList') }}</option>
-        </select>
-        <SbTextField
-          v-if="target === NEW_LIST"
-          v-model="listName"
-          required
-          :label="t('shopping.name')"
-          :error="nameError"
-        />
-      </div>
+      <ListTarget
+        v-if="target !== undefined"
+        ref="targetField"
+        v-model="target"
+        v-model:name="listName"
+        class="sb-from-plan__target"
+        :lists="lists"
+      />
       <p v-if="failure" class="sb-from-plan__error" role="alert">{{ failure }}</p>
       <div class="sb-from-plan__foot">
         <p role="status">{{ t('shopping.plan.wanted', { n: wanted.length }, wanted.length) }}</p>
@@ -551,19 +532,9 @@ h2 {
   font-weight: 700;
 }
 
-.is-off .sb-from-plan__name {
-  color: var(--sb-color-text-muted);
-  text-decoration: line-through;
-}
-
-.sb-from-plan__note,
-.sb-from-plan__quantity {
+.sb-from-plan__note {
   color: var(--sb-color-text-muted);
   font-size: 0.9375rem;
-}
-
-.sb-from-plan__quantity {
-  flex: none;
 }
 
 .sb-from-plan__count {
@@ -598,26 +569,7 @@ h2 {
 }
 
 .sb-from-plan__target {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
   margin-top: 1.5rem;
-}
-
-.sb-from-plan__target > label {
-  font-weight: 700;
-}
-
-.sb-from-plan__target select {
-  width: 100%;
-  min-height: var(--sb-touch-target);
-  padding: 0.5em 0.75em;
-  color: var(--sb-color-text);
-  font: inherit;
-  font-size: max(1rem, 16px);
-  background-color: var(--sb-color-surface);
-  border: 2px solid var(--sb-color-control-border);
-  border-radius: var(--sb-radius-m);
 }
 
 .sb-from-plan__foot {

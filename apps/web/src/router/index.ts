@@ -18,7 +18,6 @@ import { i18n } from '../lib/i18n';
 import { lastFamily } from '../lib/last-family';
 import { pageSubject } from '../lib/page-subject';
 import { ensureSession, session, sessionLost, startedOffline } from '../lib/session';
-import AreaView from '../views/AreaView.vue';
 import CategoriesView from '../views/dishes/CategoriesView.vue';
 import DishesLayout from '../views/dishes/DishesLayout.vue';
 import DishesView from '../views/dishes/DishesView.vue';
@@ -28,6 +27,7 @@ import TrashView from '../views/family/TrashView.vue';
 import FamilyInviteView from '../views/FamilyInviteView.vue';
 import FamilyLoginView from '../views/FamilyLoginView.vue';
 import FamilyView from '../views/FamilyView.vue';
+import FridgeView from '../views/fridge/FridgeView.vue';
 import LegalView from '../views/LegalView.vue';
 import ProfileView from '../views/ProfileView.vue';
 import MealSlotsView from '../views/plan/MealSlotsView.vue';
@@ -131,21 +131,20 @@ const dishRoute: RouteRecordRaw = {
   meta: { area: 'dishes', requiresSession: true },
 };
 
-/** The areas with a page of their own; the others show AreaView until their package arrives. */
-const AREA_VIEWS: Partial<Record<Area, Component>> = {
+/** The page of each area; the dishes have a route of their own. */
+const AREA_VIEWS: Record<Exclude<Area, 'dishes'>, Component> = {
   plan: PlanView,
   shopping: ShoppingView,
+  fridge: FridgeView,
   family: FamilyView,
 };
 
 const areaRoutes: RouteRecordRaw[] = AREAS.map((area): RouteRecordRaw => {
   if (area === 'dishes') return dishesRoute;
-  const own = AREA_VIEWS[area];
   return {
     path: areaPath(area).slice(1),
     name: area,
-    component: own ?? AreaView,
-    ...(own ? {} : { props: { area } }),
+    component: AREA_VIEWS[area],
     meta: { area, requiresSession: true },
   };
 });

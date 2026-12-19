@@ -13,6 +13,7 @@ export * from './dishes.js';
 export * from './errors.js';
 export * from './families.js';
 export * from './files.js';
+export * from './fridge.js';
 export * from './ingredient-lines.js';
 export * from './locales.js';
 export * from './login.js';
