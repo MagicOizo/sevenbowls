@@ -23,7 +23,7 @@ Recipes from the web.
   when a page offers no machine-readable recipe, cannot be fetched or is not a web page, that and
   what to do instead.
 - **Fixed:** choosing months, weekdays and the like no longer shifts the row; every choice keeps the
-  place for its tick.
+  place for its tick. A list of suggestions stays open while you drag its scrollbar.
 - **Operators:** the server now opens addresses its members type in. It connects to public addresses
   only; a new setting allows private networks for a home lab (README, "Recipe import"). New limit
   `RATE_LIMIT_IMPORT_MAX`. The privacy policy template has a paragraph on it.

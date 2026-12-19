@@ -273,6 +273,8 @@ function onKeydown(event: KeyboardEvent): void {
       </button>
     </div>
 
+    <!-- On the whole list, not only its rows: its scrollbar must not take the
+         focus from the input either, or the list closes under the mouse. -->
     <ul
       v-if="open"
       :id="listId"
@@ -281,6 +283,7 @@ function onKeydown(event: KeyboardEvent): void {
       :style="floatingStyles"
       role="listbox"
       :aria-label="label"
+      @mousedown.prevent
     >
       <li
         v-for="(option, i) in filtered"
@@ -290,7 +293,6 @@ function onKeydown(event: KeyboardEvent): void {
         :class="{ 'is-active': highlight === i }"
         role="option"
         :aria-selected="highlight === i"
-        @mousedown.prevent
         @click="select(option)"
       >
         <span class="sb-typeahead__opt-label">{{ option.label }}</span>
@@ -303,7 +305,6 @@ function onKeydown(event: KeyboardEvent): void {
         :class="{ 'is-active': highlight === createIndex }"
         role="option"
         :aria-selected="highlight === createIndex"
-        @mousedown.prevent
         @click="triggerCreate"
       >
         <FontAwesomeIcon :icon="faPlus" aria-hidden="true" />

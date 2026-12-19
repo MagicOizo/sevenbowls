@@ -130,6 +130,17 @@ describe('SbTypeahead', () => {
     wrapper.unmount();
   });
 
+  test('a press on the list, its scrollbar included, leaves the focus in the field', async () => {
+    const wrapper = mountTypeahead();
+    await wrapper.get('input').trigger('click');
+    const list = wrapper.get('[role="listbox"]').element;
+    // The scrollbar belongs to the list itself, not to a row.
+    const press = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+    list.dispatchEvent(press);
+    expect(press.defaultPrevented).toBe(true);
+    wrapper.unmount();
+  });
+
   test('clears an optional value, but not a required one', async () => {
     const optional = mountTypeahead({ modelValue: 'i-1' });
     await optional.get('button[aria-label="Auswahl leeren"]').trigger('click');
