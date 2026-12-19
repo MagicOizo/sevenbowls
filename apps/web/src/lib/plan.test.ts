@@ -1,7 +1,16 @@
 import type { MealSlot, PlanEntry } from '@sevenbowls/shared';
 import { expect, test } from 'vitest';
 
-import { buildWeek, dayText, deviceToday, dishFits, entryName, weekText } from './plan';
+import {
+  buildWeek,
+  dayText,
+  deviceToday,
+  dishFits,
+  entryName,
+  shiftMonth,
+  weeksOfMonth,
+  weekText,
+} from './plan';
 
 const LUNCH = {
   id: 'mAAAAAAAAAAA',
@@ -83,4 +92,18 @@ test('names days and weeks in the reader’s language', () => {
 test('today is the date of this device’s clock', () => {
   expect(deviceToday(new Date(2026, 0, 5, 0, 5))).toBe('2026-01-05');
   expect(deviceToday(new Date(2026, 11, 31, 23, 59))).toBe('2026-12-31');
+});
+
+test('a month has every week that reaches into it', () => {
+  expect(weeksOfMonth('2026-12-01')).toEqual([
+    '2026-11-30',
+    '2026-12-07',
+    '2026-12-14',
+    '2026-12-21',
+    '2026-12-28',
+  ]);
+  // 1 February 2027 is a Monday, and the 28th a Sunday.
+  expect(weeksOfMonth('2027-02-01')).toHaveLength(4);
+  expect(shiftMonth('2026-12-01', 1)).toBe('2027-01-01');
+  expect(shiftMonth('2026-01-01', -1)).toBe('2025-12-01');
 });

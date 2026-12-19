@@ -184,6 +184,27 @@ test('goes to other weeks by address; nonsense means this week', async () => {
   wrapper.unmount();
 });
 
+test('the week number opens a calendar that leads to any week', async () => {
+  stub([]);
+  const { wrapper, router } = await mountAt('/plan');
+  await wrapper.get('h2 button').trigger('click');
+  await flushPromises();
+  const dialog = wrapper.get('dialog[open]');
+  expect(dialog.get('h3').text()).toBe('Dezember 2026');
+  expect(await axeViolations(dialog.element)).toEqual([]);
+  expect(document.activeElement?.textContent).toContain('KW 51, 14.–20. Dezember 2026');
+  expect(dialog.get('.is-today').text()).toBe('19');
+  await dialog.get('[aria-label="Nächster Monat"]').trigger('click');
+  expect(dialog.get('h3').text()).toBe('Januar 2027');
+  await dialog.findAll('li button')[1]!.trigger('click');
+  await flushPromises();
+  expect(router.currentRoute.value.query.week).toBe('2027-01-04');
+  expect(wrapper.get('h2').text()).toContain('KW 1');
+  expect(wrapper.find('dialog[open]').exists()).toBe(false);
+  expect(document.activeElement).toBe(wrapper.get('h2 button').element);
+  wrapper.unmount();
+});
+
 test('plans a dish: the suitable ones first, the focus on the new entry', async () => {
   const calls = stub([]);
   const { wrapper } = await mountAt('/plan');

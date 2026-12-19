@@ -872,6 +872,8 @@ Veröffentlichung durch den Autor.
   (`/plan?week=<Montag>`); ein Gericht im Papierkorb bleibt markiert im Plan; Entfernen ohne
   Rückfrage. „Heute“ schickt das Gerät mit (`?today=`, höchstens ein Tag neben dem Serverdatum),
   weil der Server keine Zeitzone der Familie kennt. Portionen je Eintrag sind Sache von Slice 19.
+  **Nachtrag (0.4.0-slice.4, 2026-12-19),** Wunsch des Autors: ein Klick auf die KW öffnet einen
+  Monatskalender; jede Zeile ist ein Knopf und führt zu ihrer Woche.
 - **Slice 18 — Vorschlag:** Vorschlagsregeln (2.7), Entwurf mit Neu-Würfeln/Sperren, Übernahme.
 
 ## Paket Einkaufsliste (→ 0.5.0)

@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import {
+  faCalendarDays,
   faChevronLeft,
   faChevronRight,
   faPen,
   faPlus,
   faSliders,
 } from '@fortawesome/free-solid-svg-icons';
+import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome';
 import {
   addDays,
   isoWeek,
@@ -19,7 +21,7 @@ import {
 } from '@sevenbowls/shared';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 
 import SbBadge from '../../design-system/components/SbBadge.vue';
 import SbButton from '../../design-system/components/SbButton.vue';
@@ -41,6 +43,7 @@ import {
 import { permissions } from '../../lib/session';
 import { areaPath, dishPath, MEAL_SLOTS_PATH, planWeekPath } from '../../router/paths';
 import PlanEntryDialog, { type PlanDialogTarget } from './PlanEntryDialog.vue';
+import WeekPickerDialog from './WeekPickerDialog.vue';
 
 /**
  * The week plan (Notes/sevenbowls-plan.md §2.3, Slice 17), the app's start
@@ -52,6 +55,7 @@ import PlanEntryDialog, { type PlanDialogTarget } from './PlanEntryDialog.vue';
  */
 const { t, locale } = useI18n();
 const route = useRoute();
+const router = useRouter();
 
 const today = ref(deviceToday());
 const currentMonday = computed(() => mondayOf(today.value));
@@ -116,6 +120,21 @@ const days = computed(() =>
 );
 
 const mealLabel = (meal: Pick<MealSlot, 'key' | 'name'>): string => mealSlotLabel(t, meal);
+
+// --- jumping to a week ------------------------------------------------------
+
+const picking = ref(false);
+const weekButton = useTemplateRef<HTMLButtonElement>('weekButton');
+
+function closePicker(): void {
+  picking.value = false;
+  void nextTick(() => weekButton.value?.focus());
+}
+
+function jumpTo(week: string): void {
+  closePicker();
+  void router.push(week === currentMonday.value ? areaPath('plan') : planWeekPath(week));
+}
 
 // --- the dialog -------------------------------------------------------------
 
@@ -258,8 +277,14 @@ async function onDrop(event: DragEvent, day: PlanDay, place: PlanPlace): Promise
         :to="planWeekPath(addDays(monday, -7))"
       />
       <h2 class="sb-plan__week">
-        <span>{{ t('plan.week', { n: isoWeek(monday) }) }}</span>
-        <span class="sb-plan__range">{{ weekText(monday, locale) }}</span>
+        <button ref="weekButton" type="button" aria-haspopup="dialog" @click="picking = true">
+          <span class="sb-plan__number">
+            {{ t('plan.week', { n: isoWeek(monday) }) }}
+            <FontAwesomeIcon :icon="faCalendarDays" aria-hidden="true" />
+          </span>
+          <span class="sb-plan__range">{{ weekText(monday, locale) }}</span>
+          <span class="sb-visually-hidden">{{ t('plan.picker.open') }}</span>
+        </button>
       </h2>
       <SbButton
         variant="ghost"
@@ -389,6 +414,13 @@ async function onDrop(event: DragEvent, day: PlanDay, place: PlanPlace): Promise
       @saved="onSaved"
       @removed="onRemoved"
     />
+    <WeekPickerDialog
+      :open="picking"
+      :monday="monday"
+      :today="today"
+      @close="closePicker"
+      @choose="jumpTo"
+    />
   </section>
 </template>
 
@@ -423,11 +455,32 @@ h1:focus {
 }
 
 .sb-plan__week {
-  display: flex;
-  flex-direction: column;
   margin: 0;
   font-size: 1.25rem;
-  text-align: center;
+}
+
+.sb-plan__week button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: var(--sb-touch-target);
+  padding: 0.25rem 0.75rem;
+  color: inherit;
+  font: inherit;
+  background: none;
+  border: 2px solid transparent;
+  border-radius: var(--sb-radius-m);
+  cursor: pointer;
+}
+
+.sb-plan__week button:hover {
+  border-color: var(--sb-color-control-border);
+}
+
+.sb-plan__number svg {
+  color: var(--sb-color-text-muted);
+  font-size: 0.8em;
 }
 
 .sb-plan__range {

@@ -63,6 +63,14 @@
     "thisWeek": "Diese Woche",
     "week": "KW {n}",
     "today": "Heute",
+    "picker": {
+      "open": "anderen Zeitraum wählen",
+      "title": "Woche wählen",
+      "previous": "Voriger Monat",
+      "next": "Nächster Monat",
+      "week": "KW",
+      "cancel": "Abbrechen"
+    },
     "loading": "Wochenplan wird geladen …",
     "loadFailed": "Der Wochenplan konnte nicht geladen werden.",
     "readOnly": "Ansehen dürft ihr alle – planen nur Mitglieder und Familien-Admins.",

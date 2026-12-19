@@ -2,6 +2,7 @@ import {
   addDays,
   type DishSummary,
   isoWeekday,
+  mondayOf,
   type MealSlot,
   type MealSlotPlanned,
   type PlanEntry,
@@ -126,6 +127,27 @@ export function dishFits(
   );
 }
 
+// --- months, for jumping to a week ----------------------------------------------
+
+/** The first day of the date's month, which stands for the month. */
+export function monthOf(date: string): string {
+  return `${date.slice(0, 7)}-01`;
+}
+
+/** The month `months` later (earlier when negative). */
+export function shiftMonth(month: string, months: number): string {
+  const [year, number] = month.split('-').map(Number) as [number, number];
+  return new Date(Date.UTC(year, number - 1 + months, 1)).toISOString().slice(0, 10);
+}
+
+/** The Mondays of the weeks that have a day in this month. */
+export function weeksOfMonth(month: string): string[] {
+  const end = shiftMonth(month, 1);
+  const mondays: string[] = [];
+  for (let week = mondayOf(month); week < end; week = addDays(week, 7)) mondays.push(week);
+  return mondays;
+}
+
 // --- dates in words -------------------------------------------------------------
 
 const utc = (date: string): Date => new Date(`${date}T00:00:00Z`);
@@ -136,6 +158,15 @@ export function dayText(date: string, locale: string): string {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
+    timeZone: 'UTC',
+  }).format(utc(date));
+}
+
+/** "Dezember 2026". */
+export function monthText(date: string, locale: string): string {
+  return new Intl.DateTimeFormat(locale, {
+    month: 'long',
+    year: 'numeric',
     timeZone: 'UTC',
   }).format(utc(date));
 }

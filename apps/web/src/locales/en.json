@@ -63,6 +63,14 @@
     "thisWeek": "This week",
     "week": "Week {n}",
     "today": "Today",
+    "picker": {
+      "open": "choose another week",
+      "title": "Go to a week",
+      "previous": "Previous month",
+      "next": "Next month",
+      "week": "Wk",
+      "cancel": "Cancel"
+    },
     "loading": "Loading the week plan …",
     "loadFailed": "The week plan could not be loaded.",
     "readOnly": "Everyone may look – only members and family admins plan.",

@@ -6,6 +6,11 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.4.0-slice.4 — 2026-12-19
+
+- **Jump to any week:** a click on the week number in the week plan opens a month calendar; choosing a
+  row opens that week.
+
 ## 0.4.0-slice.3 — 2026-12-19
 
 The week plan.
