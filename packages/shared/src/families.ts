@@ -97,6 +97,22 @@ export function suggestFamilySlug(name: string): string {
     .replace(/-+$/, '');
 }
 
+/**
+ * How the members of a family sign in besides code and passkey (Slice 25),
+ * chosen by the family admin: `central` offers the central provider the
+ * server admin set up, when it is switched on; `local` never offers a
+ * provider. Code and passkey stay open either way until Slice 28; a family's
+ * own provider (`oidc`) follows in Slice 27. Values of `families.sign_in_method`.
+ */
+export const FAMILY_SIGN_IN_METHODS = ['central', 'local'] as const;
+
+export type FamilySignInMethod = (typeof FAMILY_SIGN_IN_METHODS)[number];
+
+/** Whether a value is a known sign-in method. */
+export function isFamilySignInMethod(value: unknown): value is FamilySignInMethod {
+  return typeof value === 'string' && (FAMILY_SIGN_IN_METHODS as readonly string[]).includes(value);
+}
+
 /** How long an invitation link stays valid. */
 export const INVITATION_TTL_DAYS = 7;
 
@@ -117,6 +133,8 @@ export interface AdminFamily {
   origin: FamilyOrigin;
   /** The family's language (Slice 11a): the default of members who follow their device. */
   locale: Locale;
+  /** How its members sign in besides code and passkey (Slice 25); the family admin chooses. */
+  signInMethod: FamilySignInMethod;
   /** Whether `/` leads to this family (the home-lab default). */
   isDefault: boolean;
   createdAt: string;
@@ -220,4 +238,12 @@ export interface FamilySettings {
   theme: FamilyTheme;
   /** The family's language (Slice 11a). */
   locale: Locale;
+  /** How members sign in besides code and passkey (Slice 25). */
+  signInMethod: FamilySignInMethod;
+  /**
+   * The central provider's button as `central` would show it: null while the
+   * server admin has it switched off or incomplete. Nothing about the
+   * provider itself.
+   */
+  centralOidc: { label: string | null } | null;
 }

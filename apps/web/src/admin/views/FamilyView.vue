@@ -378,6 +378,12 @@ const confirmTitle = computed(() =>
         </form>
       </section>
 
+      <section class="sb-family__section" aria-labelledby="family-sign-in">
+        <h2 id="family-sign-in">{{ t('admin.families.signIn.title') }}</h2>
+        <p>{{ t(`admin.families.signIn.detail.${family.signInMethod}`) }}</p>
+        <p class="sb-family__muted">{{ t('admin.families.signIn.chosenBy') }}</p>
+      </section>
+
       <section v-if="!deleted" class="sb-family__section" aria-labelledby="family-default">
         <h2 id="family-default">{{ t('admin.families.sections.default') }}</h2>
         <p class="sb-family__muted">{{ t('admin.families.default.intro') }}</p>

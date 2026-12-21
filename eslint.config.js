@@ -89,16 +89,18 @@ export default tseslint.config(
             // The page's sentences for an error code, a missing mail setting
             // and a mail's purpose (admin/settings): typed against the codes.
             '/^admin\\.settings\\.(errors|mail\\.problem|mail\\.purpose|registration\\.problem)\\./',
-            // A sign-in provider (Slice 23): title and intro per configuration,
+            // A sign-in provider (Slice 23): title, intro and note per configuration,
             // a missing field by name, the sentence for a test's cause
             // (admin/settings/oidc-test-text.ts, typed against the codes).
-            '/^admin\\.settings\\.oidc\\.(title|intro|fields|failure)\\./',
+            '/^admin\\.settings\\.oidc\\.(title|intro|signInNote|fields|failure)\\./',
             // Why a sign-in through the provider came back without a session
             // (Slice 24, admin/account/oidc-login-text.ts, typed against the codes).
             '/^admin\\.session\\.oidcFailure\\./',
             // The families pages (admin/families): a status, role or user
             // status by name, an action's texts, the sentence for an error code.
             '/^admin\\.families\\.(status|userStatus|roles|statusIntro|actions|errors)\\./',
+            // A family's sign-in method by name (Slice 25).
+            '/^admin\\.families\\.signIn\\.(short|detail)\\./',
             // Passkeys and admins (Slice 7): the setup page's sentence per kind
             // of link, an admin's status, the sentence for a passkey problem
             // or an error code (admin/account/error-text.ts).
@@ -111,6 +113,8 @@ export default tseslint.config(
             // theme by name.
             '/^members\\.(roles|roleHints)\\./',
             '/^familySettings\\.themes\\./',
+            // A sign-in method by name, and the sentence after choosing it (Slice 25).
+            '/^familySignIn\\.(methods|saved)\\./',
             // How a device signed in (Slice 9a).
             '/^sessions\\.methods\\./',
             // The catalogue (Slice 11): a default category, colour, icon or

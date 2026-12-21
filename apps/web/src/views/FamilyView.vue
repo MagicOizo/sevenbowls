@@ -37,11 +37,13 @@ import { errorText } from '../lib/error-text';
 import { api, permissions, session } from '../lib/session';
 import { TRASH_PATH } from '../router/paths';
 import RoleOptions from './family/RoleOptions.vue';
+import SignInSection from './family/SignInSection.vue';
 
 /**
  * The family's own page (Notes/sevenbowls-plan.md §2.4, Slice 9), for its
  * family admins: the members — invite, change a role, disable, enable,
- * remove —, the open invitations, the family's look, and the way to its trash. Nobody acts on
+ * remove —, the open invitations, the family's look, language and sign-in
+ * (Slice 25), and the way to its trash. Nobody acts on
  * themselves (decided 2026-12-18), so an active family admin always stays.
  * A list rather than a table: it is used on a phone.
  */
@@ -506,6 +508,8 @@ function confirmLabel(current: Dialog): string {
         {{ localeMessage }}
       </p>
     </section>
+
+    <SignInSection v-if="mayChooseTheme" />
 
     <section v-if="mayOpenTrash" class="sb-family__section" aria-labelledby="trash-title">
       <h2 id="trash-title">{{ t('trash.title') }}</h2>

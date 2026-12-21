@@ -21,6 +21,7 @@ const FAMILY: AdminFamily = {
   status: 'active',
   origin: 'admin',
   locale: 'de',
+  signInMethod: 'central',
   isDefault: true,
   createdAt: '2026-12-17T10:00:00Z',
   deletedAt: null,
@@ -98,6 +99,7 @@ describe('admin families', () => {
                 slug: 'zander',
                 isDefault: false,
                 status: 'locked',
+                signInMethod: 'local',
               },
             ],
             next: null,
@@ -113,6 +115,7 @@ describe('admin families', () => {
     expect(rows()[0]?.text()).toContain('mueller');
     expect(rows()[0]?.text()).toContain('Standard');
     expect(rows()[0]?.text()).toContain('Aktiv');
+    expect(rows()[0]?.text()).toContain('Zentraler Anbieter');
 
     await wrapper
       .findAll('button')
@@ -121,6 +124,7 @@ describe('admin families', () => {
     await flushPromises();
     expect(rows()).toHaveLength(2);
     expect(rows()[1]?.text()).toContain('Gesperrt');
+    expect(rows()[1]?.text()).toContain('Nur Code und Passkey');
     expect(wrapper.text()).not.toContain('Weitere anzeigen');
     expect(calls.map((call) => call.path)).toContain('/admin/api/v1/families?after=cursor1');
     wrapper.unmount();
@@ -260,6 +264,9 @@ describe('admin families', () => {
     expect(wrapper.get('h1').text()).toBe('Familie Müller');
     expect(wrapper.text()).toContain('chef@mueller.example');
     expect(wrapper.text()).toContain('Eingeladen');
+    expect(wrapper.get('section[aria-labelledby="family-sign-in"]').text()).toContain(
+      'dazu der zentrale Anbieter für Familien',
+    );
 
     const button = (label: string) => wrapper.findAll('button').find((b) => b.text() === label)!;
     await button('Sperren').trigger('click');

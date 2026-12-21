@@ -1,0 +1,201 @@
+<script setup lang="ts">
+import {
+  FAMILY_SIGN_IN_METHODS,
+  type FamilySettings,
+  type FamilySignInMethod,
+  isFamilySignInMethod,
+} from '@sevenbowls/shared';
+import { onMounted, ref, useId } from 'vue';
+import { useI18n } from 'vue-i18n';
+
+import SbButton from '../../design-system/components/SbButton.vue';
+import { errorText } from '../../lib/error-text';
+import { api } from '../../lib/session';
+
+/**
+ * How the family signs in besides code and passkey (package OIDC, Slice 25),
+ * for its family admins: the central provider the server admin set up, or
+ * code and passkey only. Chosen at once, like the language. Code and passkey
+ * stay open either way; the page says whether the central provider is on
+ * now, its label and nothing else about it.
+ */
+const { t } = useI18n();
+const group = useId();
+
+const settings = ref<FamilySettings | null>(null);
+const loadFailed = ref(false);
+const saving = ref(false);
+const message = ref<string | null>(null);
+const failed = ref(false);
+
+/** A proxy's page or a stray answer is a failure, not a choice. */
+function isSettings(answer: unknown): answer is FamilySettings {
+  if (typeof answer !== 'object' || answer === null) return false;
+  const { signInMethod, centralOidc } = answer as Partial<FamilySettings>;
+  return (
+    isFamilySignInMethod(signInMethod) &&
+    (centralOidc === null || typeof centralOidc?.label === 'string' || centralOidc?.label === null)
+  );
+}
+
+async function load(): Promise<void> {
+  loadFailed.value = false;
+  try {
+    const answer = await api<unknown>('/family/settings');
+    if (!isSettings(answer)) throw new Error('unexpected answer');
+    settings.value = answer;
+  } catch {
+    loadFailed.value = true;
+  }
+}
+
+onMounted(load);
+
+async function choose(next: FamilySignInMethod): Promise<void> {
+  if (!settings.value || next === settings.value.signInMethod || saving.value) return;
+  saving.value = true;
+  message.value = null;
+  failed.value = false;
+  try {
+    const answer = await api<unknown>('/family/settings', {
+      method: 'PATCH',
+      body: { signInMethod: next },
+    });
+    if (!isSettings(answer)) throw new Error('unexpected answer');
+    settings.value = answer;
+    message.value = t(`familySignIn.saved.${settings.value.signInMethod}`);
+  } catch (error) {
+    failed.value = true;
+    message.value = errorText(t, error);
+  } finally {
+    saving.value = false;
+  }
+}
+
+/** The sentence under "as set up by the operator": what it means today. */
+function centralNow(current: FamilySettings): string {
+  if (current.centralOidc === null) return t('familySignIn.centralOff');
+  return current.centralOidc.label === null
+    ? t('familySignIn.centralOn')
+    : t('familySignIn.centralOnLabel', { label: current.centralOidc.label });
+}
+</script>
+
+<template>
+  <section class="sb-family__section" aria-labelledby="sign-in-title">
+    <h2 id="sign-in-title">{{ t('familySignIn.title') }}</h2>
+    <div v-if="loadFailed" class="sb-sign-in__failed" role="alert">
+      <p>{{ t('familySignIn.loadFailed') }}</p>
+      <div>
+        <SbButton variant="secondary" @click="load">{{ t('familySignIn.retry') }}</SbButton>
+      </div>
+    </div>
+    <p v-else-if="settings === null" role="status">{{ t('familySignIn.loading') }}</p>
+    <template v-else>
+      <fieldset class="sb-sign-in__choice" :disabled="saving">
+        <legend class="sb-sign-in__muted">{{ t('familySignIn.intro') }}</legend>
+        <label
+          v-for="method in FAMILY_SIGN_IN_METHODS"
+          :key="method"
+          class="sb-sign-in__option"
+          :class="{ 'sb-sign-in__option--chosen': method === settings.signInMethod }"
+        >
+          <input
+            type="radio"
+            :name="group"
+            :value="method"
+            :checked="method === settings.signInMethod"
+            @change="choose(method)"
+          />
+          <span class="sb-sign-in__text">
+            <strong>{{ t(`familySignIn.methods.${method}`) }}</strong>
+            <span class="sb-sign-in__muted">
+              {{ method === 'central' ? centralNow(settings) : t('familySignIn.localNote') }}
+            </span>
+          </span>
+        </label>
+      </fieldset>
+      <p
+        class="sb-sign-in__status"
+        :class="{ 'sb-sign-in__error': failed && message }"
+        :role="failed ? 'alert' : 'status'"
+      >
+        {{ message }}
+      </p>
+    </template>
+  </section>
+</template>
+
+<style scoped>
+fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  margin-bottom: 0.5rem;
+  padding: 0;
+}
+
+.sb-sign-in__choice {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.sb-sign-in__option {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  min-height: var(--sb-touch-target);
+  padding: 0.75rem;
+  background-color: var(--sb-color-surface);
+  border: 1px solid var(--sb-color-border);
+  border-radius: var(--sb-radius-m);
+  cursor: pointer;
+}
+
+.sb-sign-in__option--chosen {
+  border-color: var(--sb-color-primary);
+  box-shadow: 0 0 0 1px var(--sb-color-primary);
+}
+
+.sb-sign-in__option input {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0.1rem 0 0;
+  accent-color: var(--sb-color-primary);
+}
+
+.sb-sign-in__text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.sb-sign-in__muted {
+  color: var(--sb-color-text-muted);
+  font-size: 0.9rem;
+}
+
+.sb-sign-in__failed {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.sb-sign-in__status {
+  min-height: 1.25rem;
+  font-size: 0.9rem;
+}
+
+.sb-sign-in__error {
+  padding: 0.75rem 1rem;
+  color: var(--sb-color-error-fg);
+  background-color: var(--sb-color-error-bg);
+  border-radius: var(--sb-radius-m);
+}
+</style>

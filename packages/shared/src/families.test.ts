@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
+  FAMILY_SIGN_IN_METHODS,
+  isFamilySignInMethod,
   FAMILY_SLUG_MAX_LENGTH,
   RESERVED_FAMILY_SLUGS,
   familySlugProblem,
@@ -36,4 +38,11 @@ test('a slug proposed from a name writes out umlauts and drops the rest', () => 
   const long = suggestFamilySlug(`${'a'.repeat(39)} b`);
   assert.equal(long, 'a'.repeat(39));
   assert.ok(isFamilySlug(long));
+});
+
+test('the sign-in methods: central and local until a family gets its own provider', () => {
+  assert.deepEqual([...FAMILY_SIGN_IN_METHODS], ['central', 'local']);
+  assert.ok(isFamilySignInMethod('local'));
+  assert.ok(!isFamilySignInMethod('oidc'));
+  assert.ok(!isFamilySignInMethod(null));
 });

@@ -40,14 +40,16 @@ describe('settings registry', () => {
   test('the passwords are the secrets; the status is read-only', () => {
     assert.deepEqual(
       SETTING_KEYS.filter((key) => isSecretKey(key)),
-      ['mail.password', 'oidc.adminClientSecret'],
+      ['mail.password', 'oidc.adminClientSecret', 'oidc.familyClientSecret'],
     );
     assert.ok(isReadonlyKey('mail.lastSendResult'));
     assert.ok(!isReadonlyKey('mail.host'));
-    for (const key of ['At', 'Result', 'Error', 'Detail']) {
-      assert.ok(isReadonlyKey(`oidc.adminLastTest${key}` as SettingKey));
+    for (const name of ['admin', 'family']) {
+      for (const key of ['At', 'Result', 'Error', 'Detail']) {
+        assert.ok(isReadonlyKey(`oidc.${name}LastTest${key}` as SettingKey));
+      }
+      assert.equal(fallbackOf(`oidc.${name}Enabled` as SettingKey), false);
     }
-    assert.equal(fallbackOf('oidc.adminEnabled'), false);
   });
 
   test('a sign-in provider: an https issuer, not the discovery document', () => {

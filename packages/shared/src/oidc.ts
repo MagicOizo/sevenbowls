@@ -6,11 +6,12 @@
  */
 
 /**
- * The configurations there are. `admin`: the server admins' own provider,
- * apart from the families' (§2.5.1). The central one for families follows in
- * Slice 25, a family's own in Slice 27.
+ * The configurations in the system settings. `admin`: the server admins' own
+ * provider, apart from the families' (§2.5.1); `family`: the central provider
+ * for every family on the sign-in method `central` (Slice 25). A family's own
+ * provider (Slice 27) lives with the family, not here.
  */
-export const OIDC_CONFIGS = ['admin'] as const;
+export const OIDC_CONFIGS = ['admin', 'family'] as const;
 
 export type OidcConfigName = (typeof OIDC_CONFIGS)[number];
 

@@ -4,14 +4,18 @@ import { after, before, beforeEach, describe, test } from 'node:test';
 
 import {
   ERROR_CODES,
+  FAMILY_SIGN_IN_METHODS,
   FAMILY_THEMES,
   type FamilyLoginInfo,
   type FamilyMemberList,
+  type FamilySettings,
   type InvitationAnswer,
   type InvitationInfo,
   LOCALES,
   ROLES,
   type SessionDescription,
+  type SettingKey,
+  type SettingValue,
 } from '@sevenbowls/shared';
 import type { Express } from 'express';
 import request from 'supertest';
@@ -22,7 +26,14 @@ import { issueSession } from '../auth/sessions.js';
 import { createSigningKeys } from '../auth/tokens.js';
 import type { Pool } from '../db/pool.js';
 import type { MailTransport } from '../mail/mailer.js';
-import { TEST_ORIGIN, insertUsers, testConfig, USERS } from '../test/fixtures.js';
+import { writeSettings } from '../settings/repository.js';
+import {
+  TEST_ENCRYPTION_KEY,
+  TEST_ORIGIN,
+  insertUsers,
+  testConfig,
+  USERS,
+} from '../test/fixtures.js';
 import { FAMILY_A, FAMILY_B, migratedWithAppRole, openTestDatabase } from '../test/harness.js';
 
 const keys = createSigningKeys();
@@ -83,7 +94,8 @@ describe('family members', () => {
     await owner.query('DELETE FROM system_settings');
     await owner.query('DELETE FROM users');
     await owner.query(
-      `UPDATE families SET status = 'active', deleted_at = NULL, theme = 'paprika'`,
+      `UPDATE families SET status = 'active', deleted_at = NULL, theme = 'paprika',
+              sign_in_method = 'central'`,
     );
     await insertUsers(owner, [...Object.values(USERS), CO_ADMIN, STRANGER]);
     for (const [key, value] of MAIL_SETTINGS) {
@@ -335,13 +347,20 @@ describe('family members', () => {
     assert.deepEqual((await admin.get('/family/settings')).body, {
       theme: 'paprika',
       locale: 'de',
+      signInMethod: 'central',
+      centralOidc: null,
     });
     assert.equal((await admin.patch('/family/settings', { theme: 'lila' })).status, 400);
     assert.equal((await admin.patch('/family/settings', {})).status, 400);
 
     const changed = await admin.patch('/family/settings', { theme: 'olive' });
     assert.equal(changed.status, 200);
-    assert.deepEqual(changed.body, { theme: 'olive', locale: 'de' });
+    assert.deepEqual(changed.body, {
+      theme: 'olive',
+      locale: 'de',
+      signInMethod: 'central',
+      centralOidc: null,
+    });
 
     const me = (await (await as(USERS.child.id)).get('/me')).body as SessionDescription;
     assert.equal(me.family?.theme, 'olive');
@@ -357,7 +376,12 @@ describe('family members', () => {
     assert.equal((await admin.patch('/family/settings', { locale: 'fr' })).status, 400);
     const changed = await admin.patch('/family/settings', { locale: 'en' });
     assert.equal(changed.status, 200);
-    assert.deepEqual(changed.body, { theme: 'paprika', locale: 'en' });
+    assert.deepEqual(changed.body, {
+      theme: 'paprika',
+      locale: 'en',
+      signInMethod: 'central',
+      centralOidc: null,
+    });
     const me = (await (await as(USERS.child.id)).get('/me')).body as SessionDescription;
     assert.equal(me.family?.locale, 'en');
     const login = await request(app).get(`/api/v1/families/by-slug/${FAMILY_A.slug}`);
@@ -365,6 +389,61 @@ describe('family members', () => {
     // Children may not.
     const child = await as(USERS.child.id);
     assert.equal((await child.patch('/family/settings', { locale: 'de' })).status, 403);
+  });
+
+  test("the sign-in method is the family admin's choice; the central button only by label", async (t) => {
+    if (!pool || !owner) return t.skip('no test database');
+    const admin = await as(USERS.familyAdmin.id);
+    assert.equal((await admin.patch('/family/settings', { signInMethod: 'oidc' })).status, 400);
+    const local = await admin.patch('/family/settings', { signInMethod: 'local' });
+    assert.equal(local.status, 200);
+    assert.equal((local.body as FamilySettings).signInMethod, 'local');
+    const methodOf = async (id: string) =>
+      (
+        await owner!.query<{ sign_in_method: string }>(
+          'SELECT sign_in_method FROM families WHERE id = $1',
+          [id],
+        )
+      ).rows[0]?.sign_in_method;
+    assert.equal(await methodOf(FAMILY_A.id), 'local');
+    assert.equal(await methodOf(FAMILY_B.id), 'central');
+
+    // The server admin switches the central provider on: the page learns its label, nothing more.
+    await writeSettings(
+      pool,
+      new Map<SettingKey, SettingValue>([
+        ['oidc.familyEnabled', true],
+        ['oidc.familyIssuer', 'https://login.example.com/o/families/'],
+        ['oidc.familyClientId', 'sevenbowls-families'],
+        ['oidc.familyClientSecret', 'family-very-secret'],
+        ['oidc.familyButtonLabel', 'Home login'],
+      ]),
+      TEST_ENCRYPTION_KEY,
+      null,
+    );
+    const read = await admin.get('/family/settings');
+    assert.deepEqual((read.body as FamilySettings).centralOidc, { label: 'Home login' });
+    assert.ok(!JSON.stringify(read.body).includes('login.example.com'));
+    const central = await admin.patch('/family/settings', { signInMethod: 'central' });
+    assert.equal((central.body as FamilySettings).signInMethod, 'central');
+
+    // Members and children may not choose.
+    for (const user of [USERS.member.id, USERS.child.id]) {
+      const other = await as(user);
+      assert.equal((await other.get('/family/settings')).status, 403);
+      assert.equal((await other.patch('/family/settings', { signInMethod: 'local' })).status, 403);
+    }
+  });
+
+  test('the CHECK of migration 021 knows exactly the shared sign-in methods', async (t) => {
+    if (!owner) return t.skip('no test database');
+    const result = await owner.query<{ definition: string }>(
+      `SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint
+        WHERE conrelid = 'families'::regclass AND pg_get_constraintdef(oid) LIKE '%sign_in_method%'`,
+    );
+    const definition = result.rows[0]?.definition ?? '';
+    const named = [...definition.matchAll(/'([a-z]+)'::text/g)].map((match) => match[1]);
+    assert.deepEqual(named.sort(), [...FAMILY_SIGN_IN_METHODS].sort());
   });
 
   test('the CHECK of migration 010 knows exactly the shared languages', async (t) => {

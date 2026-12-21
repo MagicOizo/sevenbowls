@@ -3,6 +3,7 @@ import {
   ERROR_CODES,
   type FamilyRole,
   type FamilySettings,
+  type FamilySignInMethod,
   type FamilyTheme,
   type Locale,
   ROLES,
@@ -10,7 +11,7 @@ import {
 } from '@sevenbowls/shared';
 
 import type { Queryable } from '../db/pool.js';
-import { localeOf, themeOf } from '../families/repository.js';
+import { localeOf, signInMethodOf, themeOf } from '../families/repository.js';
 import { ApiError, notFound } from '../lib/api-error.js';
 
 /**
@@ -100,25 +101,38 @@ export async function deleteMember(db: Queryable, userId: string): Promise<void>
   await db.query('DELETE FROM users WHERE id = $1', [userId]);
 }
 
-export async function readFamilySettings(db: Queryable, familyId: string): Promise<FamilySettings> {
-  const result = await db.query<{ theme: string; locale: string }>(
-    'SELECT theme, locale FROM families WHERE id = $1',
+/** The family's settings as stored; the central provider's button is the route's to add. */
+export type StoredFamilySettings = Omit<FamilySettings, 'centralOidc'>;
+
+export async function readFamilySettings(
+  db: Queryable,
+  familyId: string,
+): Promise<StoredFamilySettings> {
+  const result = await db.query<{ theme: string; locale: string; sign_in_method: string }>(
+    'SELECT theme, locale, sign_in_method FROM families WHERE id = $1',
     [familyId],
   );
   const row = result.rows[0];
   if (!row) throw notFound();
-  return { theme: themeOf(row.theme), locale: localeOf(row.locale) };
+  return {
+    theme: themeOf(row.theme),
+    locale: localeOf(row.locale),
+    signInMethod: signInMethodOf(row.sign_in_method),
+  };
 }
 
-/** Changes the family's theme and/or language; what is left out stays. */
+/** Changes the family's theme, language and/or sign-in method; what is left out stays. */
 export async function writeFamilySettings(
   db: Queryable,
   familyId: string,
-  changes: { theme?: FamilyTheme; locale?: Locale },
+  changes: { theme?: FamilyTheme; locale?: Locale; signInMethod?: FamilySignInMethod },
 ): Promise<void> {
   await db.query(
-    'UPDATE families SET theme = COALESCE($2, theme), locale = COALESCE($3, locale) WHERE id = $1',
-    [familyId, changes.theme ?? null, changes.locale ?? null],
+    `UPDATE families
+        SET theme = COALESCE($2, theme), locale = COALESCE($3, locale),
+            sign_in_method = COALESCE($4, sign_in_method)
+      WHERE id = $1`,
+    [familyId, changes.theme ?? null, changes.locale ?? null, changes.signInMethod ?? null],
   );
 }
 

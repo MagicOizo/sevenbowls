@@ -88,8 +88,8 @@ const HOST = /^[A-Za-z0-9.:[\]-]+$/;
 
 /**
  * One sign-in provider (package OIDC, Slice 23), as `oidc.<name><Field>`
- * (the table's key check allows one dot and letters): the server admins' now,
- * the families' central one in Slice 25 with one more line below. The status of
+ * (the table's key check allows one dot and letters): the server admins' and,
+ * since Slice 25, the families' central one. The status of
  * the last connection test is written by the application only
  * (settings/oidc.ts), so the page cannot fake a green test.
  */
@@ -229,6 +229,7 @@ export const SETTINGS = {
    */
   'import.privateNetworks': { type: 'bool', fallback: false },
   ...oidcSettings('admin'),
+  ...oidcSettings('family'),
 } as const satisfies Record<SettingKey, SettingDefinition>;
 
 /** The value a `type` resolves to. */

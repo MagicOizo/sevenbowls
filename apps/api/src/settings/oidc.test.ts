@@ -7,6 +7,7 @@ import { ApiError } from '../lib/api-error.js';
 import { type ResolvedSettings, SETTING_KEYS, fallbackOf } from './registry.js';
 import {
   assertOidcConfigurations,
+  familyOidcProvider,
   missingOidcFields,
   oidcTestStatusFrom,
   oidcViews,
@@ -24,6 +25,12 @@ const COMPLETE = {
   'oidc.adminIssuer': 'https://login.example.com/o/app/',
   'oidc.adminClientId': 'sevenbowls',
   'oidc.adminClientSecret': 'secret',
+} as const;
+
+const FAMILY = {
+  'oidc.familyIssuer': 'https://login.example.com/o/families/',
+  'oidc.familyClientId': 'sevenbowls-families',
+  'oidc.familyClientSecret': 'family-secret',
 } as const;
 
 const STATUS_KEYS = [
@@ -114,5 +121,53 @@ describe('the sign-in provider in the system settings', () => {
       'https://sevenbowls.example/admin/api/v1/auth/oidc/callback',
     );
     assert.equal(views.admin.lastTest, null);
+  });
+
+  test("the families' central provider is a configuration of its own", () => {
+    // Complete for admins says nothing about families, and the other way round.
+    assert.deepEqual(missingOidcFields(settingsWith(COMPLETE), 'family'), [
+      'issuer',
+      'clientId',
+      'clientSecret',
+    ]);
+    assert.throws(
+      () => assertOidcConfigurations(settingsWith({ ...COMPLETE, 'oidc.familyEnabled': true })),
+      (error: unknown) => {
+        assert.ok(error instanceof ApiError);
+        assert.deepEqual(error.details, {
+          config: 'family',
+          missing: 'issuer,clientId,clientSecret',
+        });
+        return true;
+      },
+    );
+    assert.deepEqual(
+      voidedOidcStatus(settingsWith(FAMILY), new Map([['oidc.familyClientId', 'other']])),
+      STATUS_KEYS.map((key) => key.replace('admin', 'family')),
+    );
+    const views = oidcViews(settingsWith({}), 'https://sevenbowls.example/');
+    assert.equal(views.family.redirectUri, 'https://sevenbowls.example/api/v1/auth/oidc/callback');
+  });
+
+  test('which provider a family gets besides code and passkey', () => {
+    const on = settingsWith({ ...FAMILY, 'oidc.familyEnabled': true });
+    assert.deepEqual(familyOidcProvider(on, 'central'), {
+      issuer: FAMILY['oidc.familyIssuer'],
+      clientId: FAMILY['oidc.familyClientId'],
+      clientSecret: FAMILY['oidc.familyClientSecret'],
+      label: null,
+    });
+    assert.equal(
+      familyOidcProvider(settingsWith({ ...on, 'oidc.familyButtonLabel': 'Home' }), 'central')
+        ?.label,
+      'Home',
+    );
+    assert.equal(familyOidcProvider(on, 'local'), null);
+    // Switched off, or only the admins' provider on: none.
+    assert.equal(familyOidcProvider(settingsWith(FAMILY), 'central'), null);
+    assert.equal(
+      familyOidcProvider(settingsWith({ ...COMPLETE, 'oidc.adminEnabled': true }), 'central'),
+      null,
+    );
   });
 });

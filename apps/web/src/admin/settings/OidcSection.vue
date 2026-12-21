@@ -205,7 +205,7 @@ function selectAll(event: FocusEvent): void {
       </SbBadge>
     </div>
     <p class="sb-oidc__intro">{{ t(`admin.settings.oidc.intro.${config}`) }}</p>
-    <p class="sb-oidc__note">{{ t('admin.settings.oidc.signInNote') }}</p>
+    <p class="sb-oidc__note">{{ t(`admin.settings.oidc.signInNote.${config}`) }}</p>
 
     <form class="sb-oidc__form" novalidate @submit.prevent="save">
       <SbToggle v-model="form.enabled" :label="t('admin.settings.oidc.enabled')" />

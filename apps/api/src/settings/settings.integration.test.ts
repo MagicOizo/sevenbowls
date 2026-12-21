@@ -537,4 +537,83 @@ describe('system settings', () => {
       assert.equal(family.status, 401);
     });
   });
+
+  describe('the central provider for families (Slice 25)', () => {
+    const FAMILY_PROVIDER = {
+      'oidc.familyIssuer': 'https://login.example.com/application/o/families/',
+      'oidc.familyClientId': 'sevenbowls-families',
+      'oidc.familyClientSecret': 'family-very-secret',
+    };
+
+    async function patch(values: Record<string, unknown>) {
+      return request(app)
+        .patch('/admin/api/v1/settings')
+        .auth(await adminToken(), { type: 'bearer' })
+        .send({ values });
+    }
+
+    test("its own keys, checks and redirect URI, apart from the admins' provider", async (t) => {
+      if (!pool) return t.skip('no database');
+      const fresh = (
+        await request(app)
+          .get('/admin/api/v1/settings')
+          .auth(await adminToken(), { type: 'bearer' })
+      ).body as SettingsSnapshot;
+      assert.deepEqual(fresh.oidc.family, {
+        redirectUri: `${testConfig().publicUrl.replace(/\/$/, '')}/api/v1/auth/oidc/callback`,
+        missing: ['issuer', 'clientId', 'clientSecret'],
+        lastTest: null,
+      });
+
+      const refused = await patch({ 'oidc.familyEnabled': true });
+      assert.equal(refused.status, 400);
+      assert.equal(refused.body.error.details.config, 'family');
+
+      const stored = await patch({ ...FAMILY_PROVIDER, 'oidc.familyEnabled': true });
+      assert.equal(stored.status, 200);
+      const body = stored.body as SettingsSnapshot;
+      assert.equal(body.secrets['oidc.familyClientSecret'], 'set');
+      assert.deepEqual(body.oidc.family.missing, []);
+      assert.deepEqual(body.oidc.admin.missing, ['issuer', 'clientId', 'clientSecret']);
+      assert.ok(!JSON.stringify(body).includes('family-very-secret'));
+    });
+
+    test("the connection test records its result under the families' keys", async (t) => {
+      if (!pool) return t.skip('no database');
+      const discovery = (async () => ({
+        serverMetadata: () => ({
+          issuer: FAMILY_PROVIDER['oidc.familyIssuer'],
+          id_token_signing_alg_values_supported: ['ES256'],
+          jwks_uri: 'https://login.example.com/application/o/families/jwks/',
+        }),
+      })) as unknown as NonNullable<NonNullable<ApiDeps['oidc']>['discovery']>;
+      const providerApp = createApp({
+        api: {
+          pool: pool!,
+          keys,
+          config: testConfig(),
+          oidc: {
+            discovery,
+            fetch: async () =>
+              Response.json({ keys: [{ kty: 'EC', crv: 'P-256', x: 'a', y: 'b' }] }),
+          },
+        },
+      });
+      await patch(FAMILY_PROVIDER);
+      await captureLog(async () => {
+        const response = await request(providerApp)
+          .post('/admin/api/v1/settings/oidc/family/test')
+          .auth(await adminToken(), { type: 'bearer' });
+        assert.equal(response.status, 200);
+        assert.equal(response.body.status.result, 'ok');
+      });
+      const keysStored = await owner!.query<{ key: string }>(
+        `SELECT key FROM system_settings WHERE key LIKE 'oidc.%LastTest%' ORDER BY key`,
+      );
+      assert.deepEqual(
+        keysStored.rows.map((row) => row.key),
+        ['oidc.familyLastTestAt', 'oidc.familyLastTestResult'],
+      );
+    });
+  });
 });

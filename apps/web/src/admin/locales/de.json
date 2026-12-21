@@ -91,12 +91,17 @@
       },
       "oidc": {
         "title": {
-          "admin": "Anmeldung über einen Anbieter (Server-Admins)"
+          "admin": "Anmeldung über einen Anbieter (Server-Admins)",
+          "family": "Anmeldung über einen Anbieter (Familien, zentral)"
         },
         "intro": {
-          "admin": "Server-Admins können sich zusätzlich zum Passkey über einen OpenID-Connect-Anbieter anmelden, etwa Authentik oder Keycloak. Der Passkey bleibt immer ein Weg hinein. Lege beim Anbieter einen eigenen Client nur für Admins an, getrennt von dem für Familien."
+          "admin": "Server-Admins können sich zusätzlich zum Passkey über einen OpenID-Connect-Anbieter anmelden, etwa Authentik oder Keycloak. Der Passkey bleibt immer ein Weg hinein. Lege beim Anbieter einen eigenen Client nur für Admins an, getrennt von dem für Familien.",
+          "family": "Familien können sich zusätzlich zu Code und Passkey über einen zentralen OpenID-Connect-Anbieter anmelden. Er gilt für jede Familie, deren Familien-Admin die Anmeldung „Wie vom Betreiber eingerichtet“ gewählt hat; eine Familie kann ihn auch abwählen. Lege beim Anbieter einen eigenen Client für Familien an, getrennt von dem für Admins."
         },
-        "signInNote": "Ist die Anmeldung erlaubt, zeigt die Anmeldeseite einen zweiten Knopf. Die erste Anmeldung verknüpft ein Admin-Konto über die E-Mail-Adresse, die der Anbieter als bestätigt meldet; danach zählt die Kennung beim Anbieter. Konten entstehen nur per Einladung, und nur eingerichtete Admins kommen hinein.",
+        "signInNote": {
+          "admin": "Ist die Anmeldung erlaubt, zeigt die Anmeldeseite einen zweiten Knopf. Die erste Anmeldung verknüpft ein Admin-Konto über die E-Mail-Adresse, die der Anbieter als bestätigt meldet; danach zählt die Kennung beim Anbieter. Konten entstehen nur per Einladung, und nur eingerichtete Admins kommen hinein.",
+          "family": "Den Knopf auf der Anmeldeseite der Familien gibt es mit einem der nächsten Updates. Konten entstehen auch hier nur per Einladung oder Registrierung, nie durch den Anbieter."
+        },
         "enabled": "Anmeldung über den Anbieter erlauben",
         "redirectUri": "Redirect-URI",
         "redirectUriHint": "Trage genau diese Adresse beim Anbieter ein. Sie folgt aus PUBLIC_URL.",
@@ -339,7 +344,20 @@
         "not_found": "Diese Familie gibt es nicht (mehr).",
         "bad_request": "Die Eingaben passen nicht."
       },
-      "selfRegistered": "Selbst registriert"
+      "selfRegistered": "Selbst registriert",
+      "signIn": {
+        "column": "Anmeldung",
+        "title": "Anmeldung",
+        "short": {
+          "central": "Zentraler Anbieter",
+          "local": "Nur Code und Passkey"
+        },
+        "detail": {
+          "central": "Code und Passkey, dazu der zentrale Anbieter für Familien, wenn er in den Einstellungen eingeschaltet ist.",
+          "local": "Nur Code und Passkey; der zentrale Anbieter wird dieser Familie nicht angeboten."
+        },
+        "chosenBy": "Das wählt der Familien-Admin in den Einstellungen der Familie."
+      }
     },
     "setup": {
       "title": "Passkey einrichten",

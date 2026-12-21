@@ -28,6 +28,7 @@ const configured = snapshot({
   },
   secrets: { ...snapshot().secrets, 'oidc.adminClientSecret': 'set' },
   oidc: {
+    ...snapshot().oidc,
     admin: {
       ...snapshot().oidc.admin,
       missing: [],
@@ -61,6 +62,49 @@ describe('OidcSection', () => {
     expect(wrapper.text()).toContain('Gespeichert.');
   });
 
+  test("the families' central provider: its own keys, texts, redirect URI and test (Slice 25)", async () => {
+    const calls = stubApi({
+      signedIn: true,
+      handler: (call) => {
+        if (call.method === 'PATCH') return Response.json(snapshot());
+        if (call.path.endsWith('/test')) {
+          return Response.json({
+            status: { at: '2026-12-21T10:00:00Z', result: 'ok', error: null, detail: null },
+          });
+        }
+        return undefined;
+      },
+    });
+    await refreshSession();
+    const familyConfigured = snapshot({
+      values: {
+        ...snapshot().values,
+        'oidc.familyIssuer': ISSUER,
+        'oidc.familyClientId': 'families',
+      },
+      secrets: { ...snapshot().secrets, 'oidc.familyClientSecret': 'set' },
+      oidc: { ...snapshot().oidc, family: { ...snapshot().oidc.family, missing: [] } },
+    });
+    const wrapper = mount(OidcSection, { props: { snapshot: familyConfigured, config: 'family' } });
+    expect(wrapper.get('h2').text()).toBe('Anmeldung über einen Anbieter (Familien, zentral)');
+    expect(wrapper.text()).toContain('Wie vom Betreiber eingerichtet');
+    expect(wrapper.get<HTMLInputElement>('input[readonly]').element.value).toBe(
+      'https://sevenbowls.example/api/v1/auth/oidc/callback',
+    );
+
+    await field(wrapper, 'Beschriftung des Knopfs').setValue('Home login');
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+    expect(calls.find((call) => call.method === 'PATCH')?.body).toEqual({
+      values: { 'oidc.familyButtonLabel': 'Home login' },
+    });
+
+    const fresh = mount(OidcSection, { props: { snapshot: familyConfigured, config: 'family' } });
+    await button(fresh, 'Verbindung prüfen').trigger('click');
+    await flushPromises();
+    expect(calls.some((call) => call.path.endsWith('/settings/oidc/family/test'))).toBe(true);
+  });
+
   test('a discovery URL is refused in the form, without a request', async () => {
     const calls = stubApi({ signedIn: true });
     await refreshSession();
@@ -90,6 +134,7 @@ describe('OidcSection', () => {
     const failed = snapshot({
       ...configured,
       oidc: {
+        ...configured.oidc,
         admin: {
           ...configured.oidc.admin,
           lastTest: {
@@ -143,6 +188,7 @@ describe('OidcSection', () => {
           snapshot: snapshot({
             ...configured,
             oidc: {
+              ...configured.oidc,
               admin: {
                 ...configured.oidc.admin,
                 lastTest: {

@@ -115,7 +115,7 @@ Vorgang um), Datumsfelder als `DATE`, Zeitstempel als `timestamptz`.
 
 **Instanzweite Tabellen** (ohne RLS, nur die Anmelde- und Verwaltungsschicht liest sie):
 
-- `families` — Kennung (Pfad-Slug, eindeutig), Name, Status, Theme (seit Slice 9), Sprache (seit Slice 11a), Anmeldemethode (zentral / lokal / OIDC),
+- `families` — Kennung (Pfad-Slug, eindeutig), Name, Status, Theme (seit Slice 9), Sprache (seit Slice 11a), Anmeldemethode (`sign_in_method`, seit Slice 25: `central` / `local`, ab Slice 27 auch eigenes OIDC),
   OIDC-Konfiguration (Secret verschlüsselt), Aufbewahrungsfrist, `deletedAt`
 - `users` — `family_id` (NULL für Server-Admins), E-Mail (eindeutig **je Familie** bzw. unter den
   Server-Admins), Anzeigename, Rolle, Sprache, Status
@@ -126,7 +126,8 @@ Vorgang um), Datumsfelder als `DATE`, Zeitstempel als `timestamptz`.
   Familie bzw. unter den Server-Admins und höchstens eine Identität je Konto und Issuer)
 - `system_settings` — SMTP, zentrale Anmeldemethode, Selbstregistrierung an/aus und Tagesgrenze
   (Slice 10), Standard-Familie (`families.defaultId`, Slice 6), der OIDC-Anbieter der Server-Admins
-  samt Status der letzten Verbindungsprüfung (`oidc.admin…`, Slice 23)
+  samt Status der letzten Verbindungsprüfung (`oidc.admin…`, Slice 23), der zentrale Anbieter der
+  Familien ebenso (`oidc.family…`, Slice 25)
 - `registrations` (seit Slice 10) — unbestätigte Selbstregistrierungen: Familienname, Kennung, Name,
   Adresse, Sprache, Code- und Link-Hash wie `login_codes`; `families.origin` (`admin`/`self`)
 
@@ -1020,11 +1021,12 @@ Admin-Anmeldung per OIDC geht damit nur aus dem freigegebenen Netz, das ist gewo
   - Slice 24 — Admin-Login-Weg (`/admin/api/v1/auth/oidc/start|callback`), Knopf, Tabelle
     `oidc_identities`, „Verknüpfung lösen“ in der Admin-Liste
   - Slice 25 — zentrales Familien-OIDC (Systemeinstellung) und Anmeldemethode je Familie
-    (zentral / lokal / OIDC)
+    (zentral / lokal; eigenes OIDC kommt mit 27)
   - Slice 26 — Familien-Login-Weg (`/api/v1/auth/oidc/…`), Knopf auf `/f/<slug>/login`, Einladung
     über OIDC
   - Slice 27 — eigenes OIDC je Familie
-  - Slice 28 — lokale Anmeldung einer OIDC-Familie zu, Sperren, Notausgang per Umgebungsvariable,
+  - Slice 28 — lokale Anmeldung einer OIDC-Familie zu (ein **eigener Schalter je Familie**,
+    unabhängig von der Methode, festgelegt 2026-12-21), Sperren, Notausgang per Umgebungsvariable,
     README
 - Steht eine Familie auf OIDC, gilt **nur noch OIDC**: Mail-Code und Passkey sind für sie zu (ein
   beim Anbieter gesperrtes Konto kommt dann wirklich nicht mehr herein). Umschalten nur nach grüner
@@ -1104,6 +1106,31 @@ für sich (die Passkeys bleiben).
   Fehlercode (`admin/account/oidc-login-text.ts`), der Code verschwindet aus der Adresse; in der
   Admin-Liste „Single Sign-on verknüpft“ und „Verknüpfung lösen“; die Einstellungsseite erklärt
   den Knopf und die Verknüpfung.
+
+### Slice 25 — zentrales Familien-OIDC und Anmeldemethode (umgesetzt 2026-12-21, `0.7.0-slice.3`)
+
+**Entscheidungen des Autors (2026-12-21):** `central` heißt **„OIDC zusätzlich“**: der zentrale
+Anbieter erscheint (ab 26) als Knopf **neben** Code und Passkey, `local` bietet nie einen Anbieter
+an. Ob Code und Passkey für eine Familie schließen, wird in Slice 28 ein eigener Schalter je
+Familie, nicht Teil der Methode. Die Methode wählt der **Familien-Admin** (`family.settings`), der
+Server-Admin sieht sie nur (Liste und Ansicht der Familie).
+
+- **Konfiguration** `family` in `OIDC_CONFIGS`: Schlüssel `oidc.family…` aus `oidcSettings('family')`,
+  Redirect-URI `FAMILY_OIDC_CALLBACK_PATH`. Querprüfung, Leeren des Prüfstatus, Snapshot und
+  `POST /admin/api/v1/settings/oidc/family/test` laufen unverändert über die Liste (private Netze
+  offen, der Server-Admin trägt ihn ein). Die Ansicht ist eine zweite `OidcSection` mit eigenem
+  Titel, eigener Einleitung und eigenem Hinweis (`signInNote.<config>`).
+- **Spalte** `families.sign_in_method` (Migration 021, `central` | `local`, Vorgabe `central`;
+  Slice 27 erweitert den CHECK um `oidc`). `FAMILY_SIGN_IN_METHODS` in `shared/families.ts`, ein Test
+  hält CHECK und Liste zusammen.
+- **Eine Funktion** `familyOidcProvider(settings, method)` in `settings/oidc.ts` beantwortet, welchen
+  Anbieter eine Familie bekommt; Slice 26 hängt Anmeldeseite und Start-Route daran.
+- **`GET`/`PATCH /api/v1/family/settings`** tragen `signInMethod` und `centralOidc: { label } | null`
+  (nur die Beschriftung, nichts über den Anbieter). Audit `FAMILY_SETTINGS_CHANGED` mit
+  `signInMethod=<wert>`.
+- **Ansicht:** Abschnitt „Anmeldung“ auf der Familienseite (`views/family/SignInSection.vue`), zwei
+  Karten, sofort gespeichert; der Satz unter „Wie vom Betreiber eingerichtet“ sagt, ob der Anbieter
+  gerade an ist.
 
 ## Paket Betriebsreife (→ 0.8.0)
 

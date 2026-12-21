@@ -44,6 +44,15 @@ export const SETTING_KEYS = [
   'oidc.adminLastTestResult',
   'oidc.adminLastTestError',
   'oidc.adminLastTestDetail',
+  'oidc.familyEnabled',
+  'oidc.familyIssuer',
+  'oidc.familyClientId',
+  'oidc.familyClientSecret',
+  'oidc.familyButtonLabel',
+  'oidc.familyLastTestAt',
+  'oidc.familyLastTestResult',
+  'oidc.familyLastTestError',
+  'oidc.familyLastTestDetail',
 ] as const;
 
 export type SettingKey = (typeof SETTING_KEYS)[number];

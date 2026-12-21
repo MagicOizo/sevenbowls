@@ -1,5 +1,6 @@
 import {
   type FamilyMemberList,
+  type FamilySettings,
   ROLE_PERMISSIONS,
   ROLES,
   type SessionDescription,
@@ -66,7 +67,10 @@ const LIST: FamilyMemberList = {
 const json = (body: unknown, status = 200): Response => Response.json(body, { status });
 
 /** The family API with the member routes on top. */
-function stubMembers(sessionDescription: SessionDescription = TEST_SESSION): Call[] {
+function stubMembers(
+  sessionDescription: SessionDescription = TEST_SESSION,
+  centralOidc: FamilySettings['centralOidc'] = null,
+): Call[] {
   return stubFamilyApi({
     session: sessionDescription,
     handler: (call) => {
@@ -83,7 +87,13 @@ function stubMembers(sessionDescription: SessionDescription = TEST_SESSION): Cal
       }
       if (call.path.startsWith('/api/v1/family/members/')) return json(LIST);
       if (call.path === '/api/v1/family/settings') {
-        return json({ theme: 'paprika', locale: 'de', ...(call.body as object) });
+        const settings: FamilySettings = {
+          theme: 'paprika',
+          locale: 'de',
+          signInMethod: 'central',
+          centralOidc,
+        };
+        return json({ ...settings, ...(call.body as object) });
       }
       return undefined;
     },
@@ -211,6 +221,33 @@ describe('the family page', () => {
     });
     expect(session.value?.family?.locale).toBe('en');
     expect(section.text()).toContain('ist jetzt die Sprache eurer Familie.');
+    wrapper.unmount();
+  });
+
+  test('the sign-in method is chosen at once; the central provider by its label (Slice 25)', async () => {
+    const calls = stubMembers(TEST_SESSION, { label: 'Home login' });
+    const wrapper = await mountFamily();
+    const section = wrapper.get('section[aria-labelledby="sign-in-title"]');
+    expect(section.get<HTMLInputElement>('input[value="central"]').element.checked).toBe(true);
+    expect(section.text()).toContain('Code und Passkey, dazu „Home login“.');
+    await section.get('input[value="local"]').setValue(true);
+    await flushPromises();
+    expect(calls.at(-1)).toMatchObject({
+      method: 'PATCH',
+      path: '/api/v1/family/settings',
+      body: { signInMethod: 'local' },
+    });
+    expect(section.text()).toContain('Eure Familie meldet sich jetzt nur mit Code und Passkey an.');
+    expect(await axeViolations(wrapper.element)).toEqual([]);
+    wrapper.unmount();
+  });
+
+  test('without a central provider, the choice says it stays with code and passkey', async () => {
+    stubMembers();
+    const wrapper = await mountFamily();
+    expect(wrapper.get('section[aria-labelledby="sign-in-title"]').text()).toContain(
+      'Der Betreiber hat derzeit keinen Anbieter eingerichtet',
+    );
     wrapper.unmount();
   });
 

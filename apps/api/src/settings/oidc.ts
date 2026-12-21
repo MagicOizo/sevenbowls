@@ -1,6 +1,8 @@
 import {
   ADMIN_OIDC_CALLBACK_PATH,
   ERROR_CODES,
+  FAMILY_OIDC_CALLBACK_PATH,
+  type FamilySignInMethod,
   OIDC_CONFIGS,
   OIDC_REQUIRED_FIELDS,
   type OidcConfigName,
@@ -42,6 +44,7 @@ export function oidcKeys<N extends OidcConfigName>(name: N) {
 /** Where the provider of a configuration sends the browser back. */
 const CALLBACK_PATH: Readonly<Record<OidcConfigName, string>> = {
   admin: ADMIN_OIDC_CALLBACK_PATH,
+  family: FAMILY_OIDC_CALLBACK_PATH,
 };
 
 /** What a configuration still lacks to be switched on or tested. */
@@ -80,6 +83,25 @@ export function enabledOidcProvider(
   if (issuer === null || clientId === null || clientSecret === null) return null;
   const label = settings[keys.buttonLabel];
   return { issuer, clientId, clientSecret, label: label === null || label === '' ? null : label };
+}
+
+/**
+ * The provider a family signs in with besides code and passkey (Slice 25):
+ * on `central` the central one, when it is switched on and complete; on
+ * `local` none. The one answer to "which button does this family get?" — the
+ * family's settings page asks it now, its sign-in page and the sign-in route
+ * from Slice 26 on.
+ */
+export function familyOidcProvider(
+  settings: ResolvedSettings,
+  method: FamilySignInMethod,
+): EnabledOidcProvider | null {
+  switch (method) {
+    case 'central':
+      return enabledOidcProvider(settings, 'family');
+    case 'local':
+      return null;
+  }
 }
 
 /** The status of the last test as stored, or null; a row edited by hand reads as none. */

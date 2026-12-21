@@ -6,6 +6,24 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.7.0-slice.3 — 2026-12-21
+
+A central sign-in provider for families, and each family chooses whether it uses it. Signing in
+with it follows in the next preview.
+
+- **A central provider for families** under Settings, next to the server admins' own: issuer URL,
+  client ID, client secret, button label and **Test connection**, just like the admins' provider.
+  Its redirect URI is `<PUBLIC_URL>/api/v1/auth/oidc/callback`; set up a separate client at the
+  provider for it, apart from the admins' client.
+- **Sign-in on the family page:** a family admin chooses "As set up by the operator" (the
+  default) or "Code and passkey only". The first offers the central provider once the server admin
+  has switched it on; the page says whether that is the case and shows the button's label, nothing
+  else about the provider. Code and passkey stay open either way.
+- Server admins see each family's choice in the list of families and on its page.
+
+**Upgrading from 0.7.0-slice.2:** migration 021 runs on start; every family starts on "As set up by
+the operator". Nothing changes until a central provider is switched on.
+
 ## 0.7.0-slice.2 — 2026-12-21
 
 Server admins can sign in through their OpenID Connect provider.

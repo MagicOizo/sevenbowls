@@ -90,6 +90,7 @@ onMounted(load);
           <th scope="col">{{ t('admin.families.fields.name') }}</th>
           <th scope="col">{{ t('admin.families.fields.slug') }}</th>
           <th scope="col">{{ t('admin.families.fields.status') }}</th>
+          <th scope="col">{{ t('admin.families.signIn.column') }}</th>
         </tr>
       </thead>
       <tbody>
@@ -113,6 +114,7 @@ onMounted(load);
               {{ t(`admin.families.status.${family.status}`) }}
             </SbBadge>
           </td>
+          <td>{{ t(`admin.families.signIn.short.${family.signInMethod}`) }}</td>
         </tr>
       </tbody>
     </table>

@@ -91,12 +91,17 @@
       },
       "oidc": {
         "title": {
-          "admin": "Sign-in through a provider (server admins)"
+          "admin": "Sign-in through a provider (server admins)",
+          "family": "Sign-in through a provider (families, central)"
         },
         "intro": {
-          "admin": "Besides their passkey, server admins can sign in through an OpenID Connect provider such as Authentik or Keycloak. The passkey always remains a way in. Create a client at the provider for admins only, apart from the one for families."
+          "admin": "Besides their passkey, server admins can sign in through an OpenID Connect provider such as Authentik or Keycloak. The passkey always remains a way in. Create a client at the provider for admins only, apart from the one for families.",
+          "family": "Families can sign in through a central OpenID Connect provider in addition to code and passkey. It applies to every family whose family admin chose the sign-in \"As set up by the operator\"; a family can also opt out. Create a separate client for families at the provider, apart from the one for admins."
         },
-        "signInNote": "While sign-in is allowed, the sign-in page shows a second button. The first sign-in links an admin account by the e-mail address the provider reports as verified; after that, the identity at the provider counts. Accounts come only by invitation, and only admins who have set up their account get in.",
+        "signInNote": {
+          "admin": "While sign-in is allowed, the sign-in page shows a second button. The first sign-in links an admin account by the e-mail address the provider reports as verified; after that, the identity at the provider counts. Accounts come only by invitation, and only admins who have set up their account get in.",
+          "family": "The button on the families' sign-in page comes with one of the next updates. Accounts are created only by invitation or registration here too, never by the provider."
+        },
         "enabled": "Allow sign-in through the provider",
         "redirectUri": "Redirect URI",
         "redirectUriHint": "Enter exactly this address at the provider. It follows from PUBLIC_URL.",
@@ -339,7 +344,20 @@
         "not_found": "This family does not exist (any more).",
         "bad_request": "The input does not fit."
       },
-      "selfRegistered": "Self-registered"
+      "selfRegistered": "Self-registered",
+      "signIn": {
+        "column": "Sign-in",
+        "title": "Sign-in",
+        "short": {
+          "central": "Central provider",
+          "local": "Code and passkey only"
+        },
+        "detail": {
+          "central": "Code and passkey, plus the central provider for families when it is switched on in the settings.",
+          "local": "Code and passkey only; the central provider is not offered to this family."
+        },
+        "chosenBy": "The family admin chooses this in the family's settings."
+      }
     },
     "setup": {
       "title": "Set up a passkey",

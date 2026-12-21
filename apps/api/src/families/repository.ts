@@ -8,10 +8,12 @@ import {
   type FamilyOrigin,
   type FamilyRole,
   type FamilyStatus,
+  type FamilySignInMethod,
   type FamilyTheme,
   type Locale,
   type PublicFamily,
   ROLES,
+  isFamilySignInMethod,
   isFamilyTheme,
   isLocale,
   isRole,
@@ -43,13 +45,14 @@ interface FamilyRow {
   status: FamilyStatus;
   origin: FamilyOrigin;
   locale: string;
+  sign_in_method: string;
   is_default: boolean;
   created_at: Date;
   deleted_at: Date | null;
 }
 
 const FAMILY_COLUMNS = `
-  f.id, f.slug, f.name, f.status, f.origin, f.locale, f.created_at, f.deleted_at,
+  f.id, f.slug, f.name, f.status, f.origin, f.locale, f.sign_in_method, f.created_at, f.deleted_at,
   (f.id = (SELECT value FROM system_settings WHERE key = '${DEFAULT_FAMILY_KEY}')) IS TRUE AS is_default`;
 
 function toFamily(row: FamilyRow): AdminFamily {
@@ -60,6 +63,7 @@ function toFamily(row: FamilyRow): AdminFamily {
     status: row.status,
     origin: row.origin,
     locale: localeOf(row.locale),
+    signInMethod: signInMethodOf(row.sign_in_method),
     isDefault: row.is_default,
     createdAt: row.created_at.toISOString(),
     deletedAt: row.deleted_at?.toISOString() ?? null,
@@ -291,6 +295,14 @@ export function themeOf(value: string): FamilyTheme {
 /** A family's language as stored; the CHECK of migration 010 keeps it to the known ones. */
 export function localeOf(value: string | null): Locale {
   return isLocale(value) ? value : DEFAULT_LOCALE;
+}
+
+/**
+ * A family's sign-in method as stored; the CHECK of migration 021 keeps it to
+ * the known ones. Anything else reads as `local`, which offers no provider.
+ */
+export function signInMethodOf(value: string): FamilySignInMethod {
+  return isFamilySignInMethod(value) ? value : 'local';
 }
 
 interface PublicFamilyRow {

@@ -587,6 +587,25 @@
     "localeIntro": "Your family's language – for everyone whose profile says “like this device”, and on your sign-in page.",
     "localeSaved": "{locale} is now your family's language."
   },
+  "familySignIn": {
+    "title": "Sign-in",
+    "intro": "You can always sign in with a code by mail and with a passkey. Your family can also use a single sign-on provider set up by the operator of this instance.",
+    "methods": {
+      "central": "As set up by the operator",
+      "local": "Code and passkey only"
+    },
+    "centralOff": "The operator has not set up a provider at the moment, so it stays with code and passkey.",
+    "centralOn": "Code and passkey, plus the operator's provider.",
+    "centralOnLabel": "Code and passkey, plus “{label}”.",
+    "localNote": "Even if the operator sets up a provider, your family is not offered it.",
+    "saved": {
+      "central": "Your family now uses the sign-in the operator set up.",
+      "local": "Your family now signs in with code and passkey only."
+    },
+    "loading": "Loading sign-in …",
+    "loadFailed": "The sign-in setting could not be loaded.",
+    "retry": "Try again"
+  },
   "trash": {
     "title": "Trash",
     "sectionIntro": "Deleted dishes and ingredients: bring them back or delete them for good.",

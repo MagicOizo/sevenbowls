@@ -587,6 +587,25 @@
     "localeIntro": "Die Sprache eurer Familie – für alle, die in ihrem Profil „wie dieses Gerät“ gewählt haben, und auf eurer Anmeldeseite.",
     "localeSaved": "{locale} ist jetzt die Sprache eurer Familie."
   },
+  "familySignIn": {
+    "title": "Anmeldung",
+    "intro": "Mit Code per Mail und Passkey meldet ihr euch immer an. Dazu kann eure Familie einen Anbieter für Single Sign-on nutzen, den der Betreiber dieser Instanz eingerichtet hat.",
+    "methods": {
+      "central": "Wie vom Betreiber eingerichtet",
+      "local": "Nur Code und Passkey"
+    },
+    "centralOff": "Der Betreiber hat derzeit keinen Anbieter eingerichtet, es bleibt bei Code und Passkey.",
+    "centralOn": "Code und Passkey, dazu der Anbieter des Betreibers.",
+    "centralOnLabel": "Code und Passkey, dazu „{label}“.",
+    "localNote": "Auch wenn der Betreiber einen Anbieter einrichtet, wird er eurer Familie nicht angeboten.",
+    "saved": {
+      "central": "Eure Familie nutzt jetzt die Anmeldung, die der Betreiber eingerichtet hat.",
+      "local": "Eure Familie meldet sich jetzt nur mit Code und Passkey an."
+    },
+    "loading": "Anmeldung wird geladen …",
+    "loadFailed": "Die Einstellung zur Anmeldung ließ sich nicht laden.",
+    "retry": "Erneut versuchen"
+  },
   "trash": {
     "title": "Papierkorb",
     "sectionIntro": "Gelöschte Gerichte und Zutaten: zurückholen oder endgültig löschen.",

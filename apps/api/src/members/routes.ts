@@ -2,6 +2,7 @@ import {
   DISPLAY_NAME_MAX_LENGTH,
   ERROR_CODES,
   FAMILY_ROLES,
+  FAMILY_SIGN_IN_METHODS,
   FAMILY_THEMES,
   type FamilyMemberList,
   type FamilySettings,
@@ -39,6 +40,8 @@ import {
 import { isEntityId } from '../lib/ids.js';
 import { createMailer } from '../mail/mailer.js';
 import { parseBody } from '../passkeys/shared.js';
+import { familyOidcProvider } from '../settings/oidc.js';
+import { readSettings } from '../settings/repository.js';
 import {
   burnLoginCodes,
   deleteMember,
@@ -76,8 +79,15 @@ const inviteSchema = z.object({
 const roleSchema = z.object({ role: z.enum(FAMILY_ROLES) });
 
 const settingsSchema = z
-  .object({ theme: z.enum(FAMILY_THEMES).optional(), locale: z.enum(LOCALES).optional() })
-  .refine((body) => body.theme !== undefined || body.locale !== undefined);
+  .object({
+    theme: z.enum(FAMILY_THEMES).optional(),
+    locale: z.enum(LOCALES).optional(),
+    signInMethod: z.enum(FAMILY_SIGN_IN_METHODS).optional(),
+  })
+  .refine(
+    (body) =>
+      body.theme !== undefined || body.locale !== undefined || body.signInMethod !== undefined,
+  );
 
 const profileSchema = z
   .object({
@@ -316,8 +326,19 @@ export function addMemberRoutes(router: Router, deps: ApiDeps): void {
     await sendList(res, family.id);
   });
 
+  /**
+   * The settings with the central provider's button as `central` shows it
+   * (Slice 25): its label only, nothing about the provider.
+   */
+  const familySettings = async (familyId: string): Promise<FamilySettings> => {
+    const stored = await readFamilySettings(pool, familyId);
+    const { settings } = await readSettings(pool, config.configEncryptionKey);
+    const central = familyOidcProvider(settings, 'central');
+    return { ...stored, centralOidc: central ? { label: central.label } : null };
+  };
+
   router.get('/family/settings', ...settingsGuards, async (_req, res) => {
-    const settings: FamilySettings = await readFamilySettings(pool, familyOf(getAuthUser(res)).id);
+    const settings = await familySettings(familyOf(getAuthUser(res)).id);
     res.set('Cache-Control', 'no-store');
     res.json(settings);
   });
@@ -329,6 +350,7 @@ export function addMemberRoutes(router: Router, deps: ApiDeps): void {
     await writeFamilySettings(pool, family.id, {
       ...(body.theme !== undefined ? { theme: body.theme } : {}),
       ...(body.locale !== undefined ? { locale: body.locale } : {}),
+      ...(body.signInMethod !== undefined ? { signInMethod: body.signInMethod } : {}),
     });
     auditFamilySettingsChanged({
       user: user.id,
@@ -336,10 +358,11 @@ export function addMemberRoutes(router: Router, deps: ApiDeps): void {
       changed: [
         ...(body.theme !== undefined ? ['theme'] : []),
         ...(body.locale !== undefined ? ['locale'] : []),
+        ...(body.signInMethod !== undefined ? [`signInMethod=${body.signInMethod}`] : []),
       ],
       ip: req.ip,
     });
-    const settings: FamilySettings = await readFamilySettings(pool, family.id);
+    const settings = await familySettings(family.id);
     res.set('Cache-Control', 'no-store');
     res.json(settings);
   });
