@@ -7,6 +7,7 @@ import type { Express } from 'express';
 import request from 'supertest';
 
 import { createApp } from '../app.js';
+import type { ApiDeps } from '../auth/deps.js';
 import { findUserById } from '../auth/repository.js';
 import { issueSession } from '../auth/sessions.js';
 import { type Audience, createSigningKeys } from '../auth/tokens.js';
@@ -341,5 +342,199 @@ describe('system settings', () => {
     const mail = captured.join('\n');
     assert.match(mail, /https:\/\/sevenbowls\.example\//);
     assert.ok(!mail.includes('evil.example'));
+  });
+
+  describe('the sign-in provider of the server admins (Slice 23)', () => {
+    const PROVIDER = {
+      'oidc.adminIssuer': 'https://login.example.com/application/o/sevenbowls/',
+      'oidc.adminClientId': 'sevenbowls',
+      'oidc.adminClientSecret': 'oidc-very-secret',
+    };
+
+    /** An app whose provider answers with this metadata, recording what discovery got. */
+    function appWithProvider(metadata: object | Error) {
+      const calls: unknown[][] = [];
+      const discovery = (async (...args: unknown[]) => {
+        calls.push(args);
+        if (metadata instanceof Error) throw metadata;
+        return { serverMetadata: () => metadata };
+      }) as unknown as NonNullable<NonNullable<ApiDeps['oidc']>['discovery']>;
+      const providerApp = createApp({
+        api: {
+          pool: pool!,
+          keys,
+          config: testConfig(),
+          oidc: {
+            discovery,
+            fetch: async () =>
+              new Response(
+                JSON.stringify({ keys: [{ kty: 'EC', crv: 'P-256', x: 'a', y: 'b' }] }),
+                {
+                  headers: { 'content-type': 'application/json' },
+                },
+              ),
+          },
+        },
+      });
+      return { providerApp, calls };
+    }
+
+    const GOOD = {
+      issuer: PROVIDER['oidc.adminIssuer'],
+      id_token_signing_alg_values_supported: ['RS256'],
+      jwks_uri: 'https://login.example.com/application/o/sevenbowls/jwks/',
+    };
+
+    async function patch(target: Express, values: Record<string, unknown>) {
+      return request(target)
+        .patch('/admin/api/v1/settings')
+        .auth(await adminToken(), { type: 'bearer' })
+        .send({ values });
+    }
+
+    test('a fresh instance: off, everything missing, the redirect URI from PUBLIC_URL', async (t) => {
+      if (!pool) return t.skip('no database');
+      const response = await request(app)
+        .get('/admin/api/v1/settings')
+        .auth(await adminToken(), { type: 'bearer' });
+      const body = response.body as SettingsSnapshot;
+      assert.equal(body.values['oidc.adminEnabled'], false);
+      assert.equal(body.secrets['oidc.adminClientSecret'], 'unset');
+      assert.deepEqual(body.oidc.admin, {
+        redirectUri: `${testConfig().publicUrl.replace(/\/$/, '')}/admin/api/v1/auth/oidc/callback`,
+        missing: ['issuer', 'clientId', 'clientSecret'],
+        lastTest: null,
+      });
+    });
+
+    test('switched on only with issuer, client ID and secret; nothing is stored otherwise', async (t) => {
+      if (!pool) return t.skip('no database');
+      const refused = await patch(app, {
+        'oidc.adminEnabled': true,
+        'oidc.adminIssuer': PROVIDER['oidc.adminIssuer'],
+      });
+      assert.equal(refused.status, 400);
+      assert.equal(refused.body.error.code, ERROR_CODES.OIDC_CONFIG_INCOMPLETE);
+      assert.equal(refused.body.error.details.missing, 'clientId,clientSecret');
+      assert.equal((await owner!.query('SELECT 1 FROM system_settings')).rowCount, 0);
+
+      const stored = await patch(app, { ...PROVIDER, 'oidc.adminEnabled': true });
+      assert.equal(stored.status, 200);
+      const body = stored.body as SettingsSnapshot;
+      assert.equal(body.secrets['oidc.adminClientSecret'], 'set');
+      assert.deepEqual(body.oidc.admin.missing, []);
+      assert.ok(!JSON.stringify(body).includes('oidc-very-secret'));
+
+      // Emptying a part while it is on is refused just the same.
+      const emptied = await patch(app, { 'oidc.adminClientId': '' });
+      assert.equal(emptied.status, 400);
+      assert.equal(emptied.body.error.details.missing, 'clientId');
+    });
+
+    test('the test: 409 when incomplete, nothing recorded', async (t) => {
+      if (!pool) return t.skip('no database');
+      const { providerApp, calls } = appWithProvider(GOOD);
+      await patch(app, { 'oidc.adminIssuer': PROVIDER['oidc.adminIssuer'] });
+      const response = await request(providerApp)
+        .post('/admin/api/v1/settings/oidc/admin/test')
+        .auth(await adminToken(), { type: 'bearer' });
+      assert.equal(response.status, 409);
+      assert.equal(response.body.error.code, ERROR_CODES.OIDC_CONFIG_INCOMPLETE);
+      assert.equal(calls.length, 0);
+      const status = await owner!.query(
+        `SELECT 1 FROM system_settings WHERE key LIKE 'oidc.adminLastTest%'`,
+      );
+      assert.equal(status.rowCount, 0);
+    });
+
+    test('the test runs while off, uses the decrypted secret, and stores a green result', async (t) => {
+      if (!pool) return t.skip('no database');
+      const { providerApp, calls } = appWithProvider(GOOD);
+      await patch(app, PROVIDER);
+      let response!: request.Response;
+      const log = await captureLog(async () => {
+        response = await request(providerApp)
+          .post('/admin/api/v1/settings/oidc/admin/test')
+          .auth(await adminToken(), { type: 'bearer' });
+      });
+      assert.equal(response.status, 200);
+      assert.equal(response.body.status.result, 'ok');
+      assert.equal(response.headers['cache-control'], 'no-store');
+      const [server, clientId, secret] = calls[0] as [URL, string, string];
+      assert.equal(server.href, PROVIDER['oidc.adminIssuer']);
+      assert.equal(clientId, 'sevenbowls');
+      assert.equal(secret, 'oidc-very-secret');
+      assert.match(log, /event=OIDC_TEST_OK/);
+      assert.ok(!log.includes('oidc-very-secret'));
+
+      const snapshot = (
+        await request(app)
+          .get('/admin/api/v1/settings')
+          .auth(await adminToken(), { type: 'bearer' })
+      ).body as SettingsSnapshot;
+      assert.equal(snapshot.oidc.admin.lastTest?.result, 'ok');
+      assert.equal('oidc.adminLastTestResult' in snapshot.values, false);
+    });
+
+    test('a red result is an answer (200), stored with its cause', async (t) => {
+      if (!pool) return t.skip('no database');
+      const { providerApp } = appWithProvider({
+        ...GOOD,
+        id_token_signing_alg_values_supported: ['HS256'],
+      });
+      await patch(app, PROVIDER);
+      let response!: request.Response;
+      const log = await captureLog(async () => {
+        response = await request(providerApp)
+          .post('/admin/api/v1/settings/oidc/admin/test')
+          .auth(await adminToken(), { type: 'bearer' });
+      });
+      assert.equal(response.status, 200);
+      assert.equal(response.body.status.error, 'no_asymmetric_alg');
+      assert.match(log, /event=OIDC_TEST_FAILED.*error=no_asymmetric_alg/);
+      const stored = await owner!.query<{ value: string }>(
+        `SELECT value FROM system_settings WHERE key = 'oidc.adminLastTestError'`,
+      );
+      assert.equal(stored.rows[0]?.value, 'no_asymmetric_alg');
+    });
+
+    test('a new issuer or secret voids the last test; the label does not', async (t) => {
+      if (!pool) return t.skip('no database');
+      const { providerApp } = appWithProvider(GOOD);
+      await patch(app, PROVIDER);
+      const runTest = async () =>
+        request(providerApp)
+          .post('/admin/api/v1/settings/oidc/admin/test')
+          .auth(await adminToken(), { type: 'bearer' });
+      await captureLog(runTest);
+
+      const labelled = (await patch(app, { 'oidc.adminButtonLabel': 'Home login' }))
+        .body as SettingsSnapshot;
+      assert.equal(labelled.oidc.admin.lastTest?.result, 'ok');
+
+      const moved = (await patch(app, { 'oidc.adminIssuer': 'https://other.example.com/' }))
+        .body as SettingsSnapshot;
+      assert.equal(moved.oidc.admin.lastTest, null);
+
+      await captureLog(runTest);
+      const rekeyed = (await patch(app, { 'oidc.adminClientSecret': 'oidc-very-secret' }))
+        .body as SettingsSnapshot;
+      assert.equal(rekeyed.oidc.admin.lastTest, null);
+    });
+
+    test('the status keys cannot be written; an unknown provider is a 404; family tokens 401', async (t) => {
+      if (!pool) return t.skip('no database');
+      const faked = await patch(app, { 'oidc.adminLastTestResult': 'ok' });
+      assert.equal(faked.status, 400);
+      assert.equal(faked.body.error.code, ERROR_CODES.SETTING_READONLY);
+      const unknown = await request(app)
+        .post('/admin/api/v1/settings/oidc/nobody/test')
+        .auth(await adminToken(), { type: 'bearer' });
+      assert.equal(unknown.status, 404);
+      const family = await request(app)
+        .post('/admin/api/v1/settings/oidc/admin/test')
+        .auth(await token('family', USERS.familyAdmin.id), { type: 'bearer' });
+      assert.equal(family.status, 401);
+    });
   });
 });

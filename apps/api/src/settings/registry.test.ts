@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import { ERROR_CODES, SETTING_KEYS } from '@sevenbowls/shared';
+import { ERROR_CODES, SETTING_KEYS, type SettingKey } from '@sevenbowls/shared';
 
 import { ApiError } from '../lib/api-error.js';
 import {
@@ -37,13 +37,43 @@ describe('settings registry', () => {
     assert.equal(fallbackOf('mail.fromAddress'), null);
   });
 
-  test('the password is the one secret; the status is read-only', () => {
+  test('the passwords are the secrets; the status is read-only', () => {
     assert.deepEqual(
       SETTING_KEYS.filter((key) => isSecretKey(key)),
-      ['mail.password'],
+      ['mail.password', 'oidc.adminClientSecret'],
     );
     assert.ok(isReadonlyKey('mail.lastSendResult'));
     assert.ok(!isReadonlyKey('mail.host'));
+    for (const key of ['At', 'Result', 'Error', 'Detail']) {
+      assert.ok(isReadonlyKey(`oidc.adminLastTest${key}` as SettingKey));
+    }
+    assert.equal(fallbackOf('oidc.adminEnabled'), false);
+  });
+
+  test('a sign-in provider: an https issuer, not the discovery document', () => {
+    const issuer = 'https://login.example.com/application/o/sevenbowls/';
+    assert.deepEqual(validateIncoming('oidc.adminIssuer', ` ${issuer} `), [
+      'oidc.adminIssuer',
+      issuer,
+    ]);
+    for (const wrong of [
+      'http://login.example.com/',
+      'https://login.example.com/o/app/.well-known/openid-configuration',
+      'login.example.com',
+    ]) {
+      assert.equal(
+        codeOf(() => validateIncoming('oidc.adminIssuer', wrong)),
+        ERROR_CODES.SETTING_INVALID,
+      );
+    }
+    assert.equal(
+      codeOf(() => validateIncoming('oidc.adminButtonLabel', 'x'.repeat(51))),
+      ERROR_CODES.SETTING_INVALID,
+    );
+    assert.equal(
+      codeOf(() => validateIncoming('oidc.adminLastTestResult', 'ok')),
+      ERROR_CODES.SETTING_READONLY,
+    );
   });
 
   test('stored text becomes the typed value; a broken row falls back', () => {

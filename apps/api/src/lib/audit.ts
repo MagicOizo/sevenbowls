@@ -2,6 +2,8 @@ import type {
   FamilyRole,
   FamilyStatus,
   MailPurpose,
+  OidcConfigName,
+  OidcTestFailure,
   Permission,
   SettingKey,
   SetupLinkKind,
@@ -78,6 +80,8 @@ export const AUDIT_EVENTS = [
   'MAIL_SENT',
   'MAIL_SEND_FAILED',
   'MAIL_NOT_CONFIGURED',
+  'OIDC_TEST_OK',
+  'OIDC_TEST_FAILED',
 ] as const;
 
 export type AuditEvent = (typeof AUDIT_EVENTS)[number];
@@ -875,5 +879,37 @@ export function auditTrashPurged(fields: {
     family: fields.family,
     dishes: fields.dishes,
     ingredients: fields.ingredients,
+  });
+}
+
+/**
+ * A server admin tested the connection to a sign-in provider (Slice 23). The
+ * issuer and the technical words of a failure are configuration, not content;
+ * the client secret never appears.
+ */
+export function auditOidcTested(fields: {
+  user: string;
+  config: OidcConfigName;
+  issuer: string;
+  error: OidcTestFailure | null;
+  detail: string | null;
+  ip: SourceIp;
+}): void {
+  if (fields.error === null) {
+    logEvent('info', 'OIDC_TEST_OK', {
+      user: fields.user,
+      config: fields.config,
+      issuer: fields.issuer,
+      ip: fields.ip,
+    });
+    return;
+  }
+  logEvent('warn', 'OIDC_TEST_FAILED', {
+    user: fields.user,
+    config: fields.config,
+    issuer: fields.issuer,
+    error: fields.error,
+    detail: fields.detail ?? undefined,
+    ip: fields.ip,
   });
 }

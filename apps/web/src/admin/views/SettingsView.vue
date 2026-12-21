@@ -9,6 +9,7 @@ import { adminPageName } from '../router';
 import ImportSection from '../settings/ImportSection.vue';
 import LegalSection from '../settings/LegalSection.vue';
 import MailSection from '../settings/MailSection.vue';
+import OidcSection from '../settings/OidcSection.vue';
 import RegistrationSection from '../settings/RegistrationSection.vue';
 import { errorText } from '../settings/error-text';
 
@@ -40,6 +41,7 @@ onMounted(load);
     <p v-else-if="snapshot === null" role="status">{{ t('admin.session.loading') }}</p>
     <template v-else>
       <MailSection :snapshot="snapshot" @saved="snapshot = $event" />
+      <OidcSection config="admin" :snapshot="snapshot" @saved="snapshot = $event" />
       <LegalSection :snapshot="snapshot" @saved="snapshot = $event" />
       <RegistrationSection :snapshot="snapshot" @saved="snapshot = $event" />
       <ImportSection :snapshot="snapshot" @saved="snapshot = $event" />

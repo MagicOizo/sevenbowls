@@ -6,6 +6,26 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.7.0-slice.1 — 2026-12-21
+
+The start of sign-in through an OpenID Connect provider: server admins can set one up and test it.
+Signing in with it follows in the next preview.
+
+- **A provider for server admins** under Settings: issuer URL, client ID, client secret and the
+  label of the sign-in button. The secret is stored encrypted and never shown again. The page shows
+  the redirect URI to enter at the provider, built from `PUBLIC_URL`, with a button to copy it.
+  Server admins keep their passkeys; the provider is a second way in, never the only one.
+- **Test connection** checks what is stored: the provider's discovery document, that it signs with
+  a key and not only with a shared secret, and that it publishes a signing key. A failure says why
+  in a sentence, with the technical message beside it, for example a provider without a signing
+  certificate or a certificate the server does not trust. A new issuer, client ID or secret voids
+  the last result.
+- The server may reach a provider in a private network; never itself, link-local addresses or a
+  cloud's metadata service.
+
+**Upgrading from 0.6.0:** nothing to do; there is no migration. A provider that uses a certificate
+from your own certificate authority needs it in `NODE_EXTRA_CA_CERTS` in the container.
+
 ## 0.6.0 — 2026-12-19
 
 Ideas from the fridge, released as the preview below: name what is there, and the app says what can

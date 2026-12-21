@@ -111,7 +111,7 @@ export interface SafeFetchParts {
   ports: readonly string[];
 }
 
-const DEFAULTS: SafeFetchParts = {
+export const SAFE_FETCH_DEFAULTS: SafeFetchParts = {
   resolve: dnsLookup,
   isOpen: isOpenAddress,
   timeoutMs: 10_000,
@@ -123,7 +123,49 @@ const MAX_REDIRECTS = 5;
 const REDIRECTS = new Set([301, 302, 303, 307, 308]);
 
 /** Marks an address the guard refused, on its way through Node's error event. */
-class BlockedAddressError extends Error {}
+export class BlockedAddressError extends Error {}
+
+/** The address checks every outgoing request of this server shares (also lib/guarded-fetch.ts). */
+export interface AddressGuard {
+  /** Resolves a name and hands on only the addresses that may be opened. */
+  lookup(allowPrivate: boolean): LookupFunction;
+  /** Refuses a URL before it is opened: scheme, credentials, port, a literal address. */
+  check(target: URL, allowPrivate: boolean): void;
+}
+
+/** Builds the guard from the parts a test may replace. */
+export function createAddressGuard(
+  parts: Pick<SafeFetchParts, 'resolve' | 'isOpen' | 'ports'>,
+): AddressGuard {
+  return {
+    lookup(allowPrivate) {
+      return (hostname, options, callback) => {
+        parts.resolve(hostname, { ...options, all: true }, (error, addresses) => {
+          if (error) {
+            callback(error, '', 0);
+            return;
+          }
+          const open = addresses.filter((entry) => parts.isOpen(entry.address, allowPrivate));
+          const [first] = open;
+          if (!first) callback(new BlockedAddressError('No address may be opened'), '', 0);
+          else if (options.all) callback(null, open);
+          else callback(null, first.address, first.family);
+        });
+      };
+    },
+    check(target, allowPrivate) {
+      const refuse = (detail: string) => new SafeFetchError('address', target.hostname, detail);
+      if (target.protocol !== 'http:' && target.protocol !== 'https:') throw refuse('scheme');
+      if (target.username !== '' || target.password !== '') throw refuse('credentials');
+      if (!allowPrivate && !parts.ports.includes(target.port)) throw refuse('port');
+      // Node does not look up a literal address, so the guard above never sees
+      // it. The URL parser has already turned `0x7f.1` and `2130706433` into
+      // plain 127.0.0.1.
+      const host = target.hostname.replace(/^\[|\]$/g, '');
+      if (isIP(host) !== 0 && !parts.isOpen(host, allowPrivate)) throw refuse('literal');
+    },
+  };
+}
 
 const DECODERS: Readonly<Record<string, () => NodeJS.ReadWriteStream & Readable>> = {
   gzip: createGunzip,
@@ -134,36 +176,9 @@ const DECODERS: Readonly<Record<string, () => NodeJS.ReadWriteStream & Readable>
 
 /** Builds the fetch; tests pass parts of their own, the app calls it without. */
 export function createSafeFetch(overrides: Partial<SafeFetchParts> = {}): SafeFetch {
-  const parts = { ...DEFAULTS, ...overrides };
+  const parts = { ...SAFE_FETCH_DEFAULTS, ...overrides };
 
-  /** Resolves a name and hands on only the addresses that may be opened. */
-  function guardedLookup(allowPrivate: boolean): LookupFunction {
-    return (hostname, options, callback) => {
-      parts.resolve(hostname, { ...options, all: true }, (error, addresses) => {
-        if (error) {
-          callback(error, '', 0);
-          return;
-        }
-        const open = addresses.filter((entry) => parts.isOpen(entry.address, allowPrivate));
-        const [first] = open;
-        if (!first) callback(new BlockedAddressError('No address may be opened'), '', 0);
-        else if (options.all) callback(null, open);
-        else callback(null, first.address, first.family);
-      });
-    };
-  }
-
-  function checkedUrl(target: URL, allowPrivate: boolean): void {
-    const refuse = (detail: string) => new SafeFetchError('address', target.hostname, detail);
-    if (target.protocol !== 'http:' && target.protocol !== 'https:') throw refuse('scheme');
-    if (target.username !== '' || target.password !== '') throw refuse('credentials');
-    if (!allowPrivate && !parts.ports.includes(target.port)) throw refuse('port');
-    // Node does not look up a literal address, so the guard above never sees
-    // it. The URL parser has already turned `0x7f.1` and `2130706433` into
-    // plain 127.0.0.1.
-    const host = target.hostname.replace(/^\[|\]$/g, '');
-    if (isIP(host) !== 0 && !parts.isOpen(host, allowPrivate)) throw refuse('literal');
-  }
+  const guard = createAddressGuard(parts);
 
   function open(
     target: URL,
@@ -175,7 +190,7 @@ export function createSafeFetch(overrides: Partial<SafeFetchParts> = {}): SafeFe
       const req = send(target, {
         agent: false,
         signal,
-        lookup: guardedLookup(options.allowPrivate),
+        lookup: guard.lookup(options.allowPrivate),
         headers: {
           accept: options.accept,
           'accept-encoding': 'gzip, deflate, br',
@@ -232,7 +247,7 @@ export function createSafeFetch(overrides: Partial<SafeFetchParts> = {}): SafeFe
     let target = new URL(url);
     for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
       const host = target.hostname;
-      checkedUrl(target, options.allowPrivate);
+      guard.check(target, options.allowPrivate);
       let response: IncomingMessage | undefined;
       try {
         response = await open(target, options, signal);

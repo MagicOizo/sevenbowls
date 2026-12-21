@@ -73,6 +73,62 @@
         "serverAnswer": "Antwort des Servers",
         "lastSendSummary": "{purpose} am {at}"
       },
+      "oidc": {
+        "title": {
+          "admin": "Anmeldung über einen Anbieter (Server-Admins)"
+        },
+        "intro": {
+          "admin": "Server-Admins können sich zusätzlich zum Passkey über einen OpenID-Connect-Anbieter anmelden, etwa Authentik oder Keycloak. Der Passkey bleibt immer ein Weg hinein. Lege beim Anbieter einen eigenen Client nur für Admins an, getrennt von dem für Familien."
+        },
+        "pending": "Der Knopf zur Anmeldung folgt mit der nächsten Vorschau. Die Verbindung lässt sich schon jetzt einrichten und prüfen.",
+        "enabled": "Anmeldung über den Anbieter erlauben",
+        "redirectUri": "Redirect-URI",
+        "redirectUriHint": "Trage genau diese Adresse beim Anbieter ein. Sie folgt aus PUBLIC_URL.",
+        "copy": "Kopieren",
+        "copied": "Kopiert.",
+        "copyFailed": "Kopieren ging nicht. Die Zeile ist markiert, kopiere sie von Hand.",
+        "issuer": "Issuer-URL",
+        "issuerHint": "Die Adresse des Anbieters mit https, nicht die .well-known-Adresse, z. B. https://login.example.com/o/sevenbowls/",
+        "issuerInvalid": "Das ist keine Issuer-URL: nur https, ohne .well-known und ohne Zusätze hinter ? oder #.",
+        "clientId": "Client-ID",
+        "clientSecret": "Client-Secret",
+        "secretSet": "Gespeichert",
+        "secretRemoving": "Wird beim Speichern entfernt",
+        "secretChange": "Secret ändern",
+        "secretRemove": "Secret entfernen",
+        "secretKeep": "Gespeichertes behalten",
+        "secretHint": "Wird verschlüsselt gespeichert und nie wieder angezeigt.",
+        "secretUnreadable": "Nicht lesbar",
+        "secretUnreadableHint": "Das gespeicherte Secret lässt sich mit dem aktuellen CONFIG_ENCRYPTION_KEY nicht öffnen. Gib es neu ein.",
+        "buttonLabel": "Beschriftung des Knopfs",
+        "buttonLabelHint": "Leer lassen für die Standard-Beschriftung.",
+        "buttonLabelTooLong": "Höchstens {max} Zeichen.",
+        "test": "Verbindung prüfen",
+        "testing": "Prüfe …",
+        "testUnsaved": "Erst speichern, dann prüfen.",
+        "testMissing": "Zum Prüfen fehlt noch: {fields}.",
+        "statusOk": "Verbindung geprüft",
+        "statusError": "Prüfung fehlgeschlagen",
+        "lastTest": "Letzte Prüfung",
+        "lastTestNone": "Noch nicht geprüft.",
+        "lastTestOk": "In Ordnung, geprüft am {at}.",
+        "lastTestError": "Fehlgeschlagen am {at}.",
+        "detail": "Technische Meldung",
+        "fields": {
+          "issuer": "Issuer-URL",
+          "clientId": "Client-ID",
+          "clientSecret": "Client-Secret"
+        },
+        "failure": {
+          "address_blocked": "Diese Adresse darf der Server nicht aufrufen, etwa weil sie auf ihn selbst oder ins Link-Local-Netz zeigt.",
+          "discovery_failed": "Unter dieser Issuer-URL fand der Server keine gültige OIDC-Konfiguration. Stimmt die Adresse, und erreicht der Server sie? Ein Zertifikat einer eigenen Zertifizierungsstelle muss dem Server bekannt sein.",
+          "no_asymmetric_alg": "Der Anbieter signiert nur mit einem gemeinsamen Geheimnis. Hinterlege dort ein Signatur-Zertifikat und prüfe erneut.",
+          "no_jwks_uri": "Der Anbieter nennt keinen Schlüssel-Endpunkt (JWKS) mit https.",
+          "jwks_unreachable": "Der Schlüssel-Endpunkt (JWKS) des Anbieters antwortet nicht.",
+          "jwks_no_keys": "Der Anbieter veröffentlicht keinen Signaturschlüssel. Hinterlege dort ein Signatur-Zertifikat und prüfe erneut.",
+          "unknown": "Die Prüfung ist fehlgeschlagen."
+        }
+      },
       "registration": {
         "title": "Selbstregistrierung",
         "intro": "Wer die Instanz findet, kann selbst eine Familie anlegen und wird ihr erster Familien-Admin – nach Bestätigung der Adresse per Code. Bei jeder neuen Familie bekommen alle Server-Admins eine Mail.",
@@ -93,6 +149,7 @@
         "setting_readonly": "Diese Einstellung setzt Sevenbowls selbst.",
         "mail_not_configured": "Die Mail-Einstellungen sind noch nicht vollständig gespeichert.",
         "mail_send_failed": "Der Mail-Server hat die Mail nicht angenommen.",
+        "oidc_config_incomplete": "Dafür fehlt noch: {fields}.",
         "unauthenticated": "Deine Sitzung ist abgelaufen.",
         "rate_limited": "Zu viele Anfragen – versuch es gleich noch einmal.",
         "other": "Das hat nicht geklappt. Versuch es noch einmal."

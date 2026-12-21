@@ -1,6 +1,6 @@
 {
   "name": "@sevenbowls/api",
-  "version": "0.6.0",
+  "version": "0.7.0-slice.1",
   "private": true,
   "description": "Sevenbowls backend API.",
   "type": "module",
@@ -29,6 +29,7 @@
     "htmlparser2": "^12.0.0",
     "jose": "^6.3.1",
     "nodemailer": "^10.6.7",
+    "openid-client": "^6.9.1",
     "pg": "^8.23.1",
     "sharp": "^0.35.6",
     "umzug": "^3.8.3",

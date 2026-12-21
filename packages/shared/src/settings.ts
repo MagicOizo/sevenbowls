@@ -1,4 +1,5 @@
 import { LOCALES, type Locale } from './locales.js';
+import type { OidcConfigName, OidcConfigView } from './oidc.js';
 import type { RegistrationProblem } from './registration.js';
 
 /**
@@ -34,6 +35,15 @@ export const SETTING_KEYS = [
   'registration.enabled',
   'registration.dailyLimit',
   'import.privateNetworks',
+  'oidc.adminEnabled',
+  'oidc.adminIssuer',
+  'oidc.adminClientId',
+  'oidc.adminClientSecret',
+  'oidc.adminButtonLabel',
+  'oidc.adminLastTestAt',
+  'oidc.adminLastTestResult',
+  'oidc.adminLastTestError',
+  'oidc.adminLastTestDetail',
 ] as const;
 
 export type SettingKey = (typeof SETTING_KEYS)[number];
@@ -106,6 +116,8 @@ export interface SettingsSnapshot {
   secrets: Partial<Record<SettingKey, SecretState>>;
   mailStatus: MailSendStatus;
   mailProblem: MailConfigProblem;
+  /** Each sign-in provider: redirect URI, what is missing, the last test (Slice 23). */
+  oidc: Record<OidcConfigName, OidcConfigView>;
   /** What the page should point out. */
   hints: {
     /** The sender differs from the SMTP account; many servers refuse that. */

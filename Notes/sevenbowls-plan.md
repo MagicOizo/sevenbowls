@@ -124,7 +124,8 @@ Vorgang um), Datumsfelder als `DATE`, Zeitstempel als `timestamptz`.
   (seit Slice 6: Token-Hash, Ablauf, angenommen/widerrufen, zu einem `pending`-Nutzer, der Familie
   und Rolle trägt), `oidc_identities`
 - `system_settings` — SMTP, zentrale Anmeldemethode, Selbstregistrierung an/aus und Tagesgrenze
-  (Slice 10), Standard-Familie (`families.defaultId`, Slice 6)
+  (Slice 10), Standard-Familie (`families.defaultId`, Slice 6), der OIDC-Anbieter der Server-Admins
+  samt Status der letzten Verbindungsprüfung (`oidc.admin…`, Slice 23)
 - `registrations` (seit Slice 10) — unbestätigte Selbstregistrierungen: Familienname, Kennung, Name,
   Adresse, Sprache, Code- und Link-Hash wie `login_codes`; `families.origin` (`admin`/`self`)
 
@@ -1003,12 +1004,70 @@ Release. Veröffentlichung durch den Autor.
 
 ## Paket OIDC (→ 0.7.0)
 
-- **Slice 23 ff.:** OIDC für Server-Admins (eigene Konfiguration, Callback unter `/admin/`), zentral
-  für Familien ohne eigene Methode und je Familie; Verbindungstest, Verknüpfen und Lösen von Konten —
-  nach eunomias `oidc-blueprint.md` und dessen Slices 85–91. README nennt beide Redirect-URIs
-  (`<PUBLIC_URL>/api/v1/auth/oidc/callback`, `<PUBLIC_URL>/admin/api/v1/auth/oidc/callback`) und
-  empfiehlt zwei getrennte Clients im IdP, den Admin-Client nur für eine Admin-Gruppe; die
-  Admin-Anmeldung per OIDC geht damit nur aus dem freigegebenen Netz, das ist gewollt (§2.14 Punkt 4).
+OIDC für Server-Admins (eigene Konfiguration, Callback unter `/admin/`), zentral für Familien ohne
+eigene Methode und je Familie; Verbindungstest, Verknüpfen und Lösen von Konten — nach eunomias
+`oidc-blueprint.md` und dessen Slices 85–91. README nennt beide Redirect-URIs
+(`<PUBLIC_URL>/api/v1/auth/oidc/callback`, `<PUBLIC_URL>/admin/api/v1/auth/oidc/callback`) und
+empfiehlt zwei getrennte Clients im IdP, den Admin-Client nur für eine Admin-Gruppe; die
+Admin-Anmeldung per OIDC geht damit nur aus dem freigegebenen Netz, das ist gewollt (§2.14 Punkt 4).
+
+**Entscheidungen des Autors (2026-12-21):**
+
+- **Admin zuerst**, das Schließen der lokalen Anmeldung zuletzt (Blueprint: so sperrt man sich nie
+  aus). Scheibenschnitt:
+  - Slice 23 — gemeinsamer OIDC-Kern, Admin-OIDC konfigurierbar, prüfbar, mit Ansicht
+  - Slice 24 — Admin-Login-Weg (`/admin/api/v1/auth/oidc/start|callback`), Knopf, Tabelle
+    `oidc_identities`, „Verknüpfung lösen“ in der Admin-Liste
+  - Slice 25 — zentrales Familien-OIDC (Systemeinstellung) und Anmeldemethode je Familie
+    (zentral / lokal / OIDC)
+  - Slice 26 — Familien-Login-Weg (`/api/v1/auth/oidc/…`), Knopf auf `/f/<slug>/login`, Einladung
+    über OIDC
+  - Slice 27 — eigenes OIDC je Familie
+  - Slice 28 — lokale Anmeldung einer OIDC-Familie zu, Sperren, Notausgang per Umgebungsvariable,
+    README
+- Steht eine Familie auf OIDC, gilt **nur noch OIDC**: Mail-Code und Passkey sind für sie zu (ein
+  beim Anbieter gesperrtes Konto kommt dann wirklich nicht mehr herein). Umschalten nur nach grüner
+  Prüfung, der Rückweg ist immer offen, dazu ein Notausgang per Umgebungsvariable.
+- Das eigene OIDC einer Familie richtet der **Familien-Admin** ein (`family.settings`). Abrufe
+  laufen über den geschützten fetch; private Netze nur, wenn der Server-Admin es erlaubt. Anbieter,
+  die der Server-Admin einträgt (Admin, zentral), dürfen private Netze immer.
+- Ein eingeladenes Mitglied wird **über die Einladung** verknüpft: die zurückkommende Identität
+  gehört genau diesem Mitglied, auch wenn die Adresse beim Anbieter anders lautet. Ohne Einladung
+  verknüpft die Adresse.
+- Server-Admins **behalten ihre Passkeys** immer; OIDC kommt dazu und ersetzt nichts.
+
+### Slice 23 — Admin-OIDC konfigurierbar und prüfbar (umgesetzt 2026-12-21, `0.7.0-slice.1`)
+
+- **Schlüssel** `oidc.admin{Enabled,Issuer,ClientId,ClientSecret,ButtonLabel}` und readonly
+  `oidc.adminLastTest{At,Result,Error,Detail}` im Katalog, gebaut von `oidcSettings(name)` in
+  `settings/registry.ts`. Die Form `oidc.<name><Feld>` folgt aus dem Schlüssel-CHECK der Tabelle
+  (`^[a-z]+\.[A-Za-z]+$`, Migration 003); Slice 25 bekommt `oidc.family…` mit einer Zeile. Der
+  Issuer muss https sein, ohne `/.well-known/`, Query oder Fragment (`isOidcIssuer` in
+  `shared/oidc.ts`, die Ansicht prüft dasselbe).
+- **Querprüfung** im PATCH (`settings/oidc.ts`, über Hooks von `writeSettings` in derselben
+  Transaktion, beurteilt den Zustand danach): an nur mit Issuer, Client-ID und Secret, sonst 400
+  `oidc_config_incomplete` mit `details.missing` (kommagetrennt). Ein neuer Issuer, eine neue
+  Client-ID oder jedes Schreiben des Secrets leert den Prüfstatus; Beschriftung und Schalter nicht.
+  `enabled` wirkt erst ab Slice 24.
+- **`POST /admin/api/v1/settings/oidc/admin/test`** (`admin.settings`): Discovery ohne Cache über
+  openid-client, ein asymmetrisches Verfahren unter `id_token_signing_alg_values_supported`,
+  mindestens ein Schlüssel `RSA`/`EC`/`OKP` am `jwks_uri` (nur https). Ursache als Code
+  (`OIDC_TEST_FAILURES`, dazu `address_blocked` für eine gesperrte Adresse) und technisches Detail.
+  Fehlt etwas: 409, nichts versucht und nichts gespeichert; rot ist eine Antwort (200). Gespeichert
+  wird nur, wenn Issuer, Client-ID und Secret noch dieselben sind wie beim Start der Prüfung.
+  Audit `OIDC_TEST_OK`/`OIDC_TEST_FAILED`.
+- **Geschützter fetch** `lib/guarded-fetch.ts` als `customFetch` für openid-client: dieselbe
+  Adressprüfung wie der Rezept-Import (aus `lib/safe-fetch.ts` herausgezogen, `createAddressGuard`),
+  auch POST, keine Redirects, 1 MB, 10 s. Für Admin-Anbieter sind private Netze offen, der Server
+  selbst, Link-Local und Metadaten nie. Eine eigene CA kommt über `NODE_EXTRA_CA_CERTS`.
+- **Redirect-URI** aus einer Quelle: `ADMIN_OIDC_CALLBACK_PATH`/`FAMILY_OIDC_CALLBACK_PATH` und
+  `oidcRedirectUri()` in `shared/oidc.ts`, aus `PUBLIC_URL`. Der Snapshot trägt je Konfiguration
+  `oidc.<name> = { redirectUri, missing, lastTest }`.
+- **Ansicht** `admin/settings/OidcSection.vue` (Prop `config`, in 25 wiederverwendet) direkt nach
+  „Mail-Versand“: Schalter, Redirect-URI mit „Kopieren“ (verweigert → Zeile markiert), Issuer,
+  Client-ID, Secret wie das Mail-Passwort, Beschriftung; „Verbindung prüfen“ gesperrt bei
+  ungespeicherten Änderungen oder fehlenden Feldern; Sätze je Ursache in `oidc-test-text.ts` (eine
+  Tabelle über `OidcTestFailure`). Bis Slice 24 sagt ein Satz, dass der Knopf folgt.
 
 ## Paket Betriebsreife (→ 0.8.0)
 

@@ -6,6 +6,9 @@ import {
   type SettingKey,
   SETTING_KEYS,
   type SettingValue,
+  OIDC_BUTTON_LABEL_MAX_LENGTH,
+  type OidcConfigName,
+  isOidcIssuer,
   isSettingKey,
 } from '@sevenbowls/shared';
 
@@ -83,6 +86,79 @@ const LEGAL_TEXT = { type: 'markdown', fallback: null, maxLength: 40_000 } as co
 /** A host name or an IP address, no scheme, no port. */
 const HOST = /^[A-Za-z0-9.:[\]-]+$/;
 
+/**
+ * One sign-in provider (package OIDC, Slice 23), as `oidc.<name><Field>`
+ * (the table's key check allows one dot and letters): the server admins' now,
+ * the families' central one in Slice 25 with one more line below. The status of
+ * the last connection test is written by the application only
+ * (settings/oidc.ts), so the page cannot fake a green test.
+ */
+function oidcSettings<N extends OidcConfigName>(name: N) {
+  return {
+    /** Off by default; on only with issuer, client ID and secret (settings/oidc.ts). */
+    [`oidc.${name}Enabled`]: { type: 'bool', fallback: false },
+    [`oidc.${name}Issuer`]: {
+      type: 'string',
+      fallback: null,
+      maxLength: 500,
+      check: {
+        ok: isOidcIssuer,
+        expected:
+          'an https URL without /.well-known/, e.g. https://login.example.com/application/o/sevenbowls/',
+      },
+    },
+    [`oidc.${name}ClientId`]: { type: 'string', fallback: null, maxLength: 255 },
+    [`oidc.${name}ClientSecret`]: { type: 'secret', fallback: null },
+    /** Empty = the page's default label. */
+    [`oidc.${name}ButtonLabel`]: {
+      type: 'string',
+      fallback: null,
+      maxLength: OIDC_BUTTON_LABEL_MAX_LENGTH,
+    },
+    [`oidc.${name}LastTestAt`]: { type: 'string', fallback: null, maxLength: 40, readonly: true },
+    /** 'ok' | 'error'. */
+    [`oidc.${name}LastTestResult`]: {
+      type: 'string',
+      fallback: null,
+      maxLength: 10,
+      readonly: true,
+    },
+    /** A code of OIDC_TEST_FAILURES. */
+    [`oidc.${name}LastTestError`]: {
+      type: 'string',
+      fallback: null,
+      maxLength: 40,
+      readonly: true,
+    },
+    /** The technical words ("ENOTFOUND", "HTTP 404"), untranslated. */
+    [`oidc.${name}LastTestDetail`]: {
+      type: 'string',
+      fallback: null,
+      maxLength: 1000,
+      readonly: true,
+    },
+  } as const satisfies Record<string, SettingDefinition> as {
+    readonly [
+      K in
+        | 'Enabled'
+        | 'Issuer'
+        | 'ClientId'
+        | 'ClientSecret'
+        | 'ButtonLabel'
+        | 'LastTestAt'
+        | 'LastTestResult'
+        | 'LastTestError'
+        | 'LastTestDetail' as `oidc.${N}${K}`
+    ]: K extends 'Enabled'
+      ? { type: 'bool'; fallback: false }
+      : K extends 'ClientSecret'
+        ? { type: 'secret'; fallback: null }
+        : K extends `LastTest${string}`
+          ? { type: 'string'; fallback: null; maxLength: number; readonly: true }
+          : { type: 'string'; fallback: null; maxLength: number; check?: StringCheck };
+  };
+}
+
 export const SETTINGS = {
   /** Off by default: an instance sends no mail until the admin says so. */
   'mail.enabled': { type: 'bool', fallback: false },
@@ -152,6 +228,7 @@ export const SETTINGS = {
    * otherwise make the server talk to its neighbours.
    */
   'import.privateNetworks': { type: 'bool', fallback: false },
+  ...oidcSettings('admin'),
 } as const satisfies Record<SettingKey, SettingDefinition>;
 
 /** The value a `type` resolves to. */

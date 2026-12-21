@@ -25,6 +25,11 @@ export const ERROR_CODES = {
   SETTING_INVALID: 'setting_invalid',
   /** Mail is switched off or incomplete; `details.reason` says what is missing. */
   MAIL_NOT_CONFIGURED: 'mail_not_configured',
+  /**
+   * A sign-in provider cannot be switched on or tested yet: issuer, client ID
+   * or secret is missing; `details.missing` names them, comma-separated (Slice 23).
+   */
+  OIDC_CONFIG_INCOMPLETE: 'oidc_config_incomplete',
   /** The mail server refused or did not answer; `details.response` has its words. */
   MAIL_SEND_FAILED: 'mail_send_failed',
   /** The slug is malformed or reserved; `details.problem` says which. */

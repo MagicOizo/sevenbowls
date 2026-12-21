@@ -1,7 +1,11 @@
 import {
   DEFAULT_LOCALE,
+  ERROR_CODES,
+  OIDC_CONFIGS,
   PERMISSIONS,
   type MailTestAnswer,
+  type OidcConfigName,
+  type OidcTestAnswer,
   type SettingKey,
   type SettingValue,
   type SettingsSnapshot,
@@ -12,14 +16,26 @@ import { z } from 'zod';
 
 import type { ApiDeps } from '../auth/deps.js';
 import { createRequireAuth, createRequirePermission, getAuthUser } from '../auth/middleware.js';
-import { badRequest } from '../lib/api-error.js';
-import { auditSettingsChanged } from '../lib/audit.js';
+import { withTransaction } from '../db/transaction.js';
+import { ApiError, badRequest } from '../lib/api-error.js';
+import { auditOidcTested, auditSettingsChanged } from '../lib/audit.js';
+import { createGuardedFetch } from '../lib/guarded-fetch.js';
 import { missingLegalPages, readLegal } from '../legal/routes.js';
 import { createMailer, mailConfigProblem, mailStatusFrom } from '../mail/mailer.js';
 import { testMail } from '../mail/templates.js';
+import { testOidcConnection } from '../oidc/connection-test.js';
 import { registrationProblems } from '../registration/availability.js';
 import { SETTING_KEYS, isReadonlyKey, isSecretKey, validateIncoming } from './registry.js';
-import { type StoredSettings, readSettings, writeSettings } from './repository.js';
+import {
+  assertOidcConfigurations,
+  missingOidcFields,
+  oidcConfigIncomplete,
+  oidcKeys,
+  oidcViews,
+  recordOidcTestStatus,
+  voidedOidcStatus,
+} from './oidc.js';
+import { type StoredSettings, readRawValues, readSettings, writeSettings } from './repository.js';
 
 /**
  * A write is a partial map of keys to values; the three cases differ on
@@ -39,6 +55,7 @@ const testSchema = z.object({ locale: z.string().optional() }).optional();
 export function snapshotOf(
   stored: StoredSettings,
   legalMissing: SettingsSnapshot['hints']['legalMissing'],
+  publicUrl: string,
 ): SettingsSnapshot {
   const { settings, secrets } = stored;
   const values: Partial<Record<SettingKey, SettingValue>> = {};
@@ -52,6 +69,7 @@ export function snapshotOf(
     secrets,
     mailStatus: mailStatusFrom(settings),
     mailProblem: mailConfigProblem(settings),
+    oidc: oidcViews(settings, publicUrl),
     hints: {
       mailFromDiffersFromUser:
         from !== null && user !== null && from.toLowerCase() !== user.toLowerCase(),
@@ -82,6 +100,7 @@ export function addSettingsRoutes(router: Router, deps: ApiDeps): void {
     return snapshotOf(
       await readSettings(pool, config.configEncryptionKey),
       missingLegalPages(await readLegal(pool)),
+      config.publicUrl,
     );
   }
 
@@ -100,7 +119,10 @@ export function addSettingsRoutes(router: Router, deps: ApiDeps): void {
       updates.set(validKey, validValue);
     }
     const user = getAuthUser(res);
-    await writeSettings(pool, updates, config.configEncryptionKey, user.id);
+    await writeSettings(pool, updates, config.configEncryptionKey, user.id, {
+      also: voidedOidcStatus,
+      check: assertOidcConfigurations,
+    });
 
     const changed = [...updates.entries()];
     if (changed.length > 0) {
@@ -139,6 +161,59 @@ export function addSettingsRoutes(router: Router, deps: ApiDeps): void {
       content: testMail(locale, { name: user.displayName, publicUrl: config.publicUrl }),
     });
     const answer: MailTestAnswer = { recipient: user.email, status };
+    res.set('Cache-Control', 'no-store');
+    res.json(answer);
+  });
+
+  /**
+   * Tests the connection to a sign-in provider (Slice 23): against what is
+   * stored, also while it is switched off — that is when it is set up. A red
+   * result is an answer (200) and is stored; a configuration without issuer,
+   * client ID or secret is a 409 and leaves the status alone (nothing was
+   * tried). The provider is entered by a server admin, so private networks
+   * are open to it (decided 2026-12-21); loopback and link-local are not.
+   */
+  router.post('/settings/oidc/:config/test', ...guards, async (req, res) => {
+    const name = req.params.config as OidcConfigName;
+    if (!(OIDC_CONFIGS as readonly string[]).includes(name)) {
+      throw new ApiError(404, ERROR_CODES.NOT_FOUND, 'No such sign-in provider');
+    }
+    const keys = oidcKeys(name);
+    const watched = [keys.issuer, keys.clientId, keys.clientSecret];
+    const { settings } = await readSettings(pool, config.configEncryptionKey);
+    const fingerprint = await readRawValues(pool, watched);
+    const issuer = settings[keys.issuer];
+    const clientId = settings[keys.clientId];
+    const clientSecret = settings[keys.clientSecret];
+    if (issuer === null || clientId === null || clientSecret === null) {
+      throw oidcConfigIncomplete(409, name, missingOidcFields(settings, name));
+    }
+
+    const status = await testOidcConnection(
+      { issuer, clientId, clientSecret },
+      {
+        fetch: deps.oidc?.fetch ?? createGuardedFetch({ allowPrivate: true }),
+        ...(deps.oidc?.discovery ? { discovery: deps.oidc.discovery } : {}),
+      },
+    );
+    // Stored only if the provider is still the one tested: an admin who
+    // changed it meanwhile must not find the old provider's result.
+    await withTransaction(pool, async (client) => {
+      await client.query('LOCK TABLE system_settings IN SHARE ROW EXCLUSIVE MODE');
+      const now = await readRawValues(client, watched);
+      if (now.every((value, index) => value === fingerprint[index])) {
+        await recordOidcTestStatus(client, name, status);
+      }
+    });
+    auditOidcTested({
+      user: getAuthUser(res).id,
+      config: name,
+      issuer,
+      error: status.error,
+      detail: status.detail,
+      ip: req.ip,
+    });
+    const answer: OidcTestAnswer = { status };
     res.set('Cache-Control', 'no-store');
     res.json(answer);
   });

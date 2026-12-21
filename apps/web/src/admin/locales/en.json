@@ -73,6 +73,62 @@
         "serverAnswer": "Server's answer",
         "lastSendSummary": "{purpose} on {at}"
       },
+      "oidc": {
+        "title": {
+          "admin": "Sign-in through a provider (server admins)"
+        },
+        "intro": {
+          "admin": "Besides their passkey, server admins can sign in through an OpenID Connect provider such as Authentik or Keycloak. The passkey always remains a way in. Create a client at the provider for admins only, apart from the one for families."
+        },
+        "pending": "The sign-in button follows with the next preview. The connection can already be set up and tested.",
+        "enabled": "Allow sign-in through the provider",
+        "redirectUri": "Redirect URI",
+        "redirectUriHint": "Enter exactly this address at the provider. It follows from PUBLIC_URL.",
+        "copy": "Copy",
+        "copied": "Copied.",
+        "copyFailed": "Copying did not work. The line is selected; copy it by hand.",
+        "issuer": "Issuer URL",
+        "issuerHint": "The provider's address with https, not the .well-known address, e.g. https://login.example.com/o/sevenbowls/",
+        "issuerInvalid": "This is not an issuer URL: https only, without .well-known and without anything after ? or #.",
+        "clientId": "Client ID",
+        "clientSecret": "Client secret",
+        "secretSet": "Stored",
+        "secretRemoving": "Removed on saving",
+        "secretChange": "Change secret",
+        "secretRemove": "Remove secret",
+        "secretKeep": "Keep the stored one",
+        "secretHint": "Stored encrypted and never shown again.",
+        "secretUnreadable": "Unreadable",
+        "secretUnreadableHint": "The stored secret does not open with the current CONFIG_ENCRYPTION_KEY. Enter it again.",
+        "buttonLabel": "Button label",
+        "buttonLabelHint": "Leave empty for the default label.",
+        "buttonLabelTooLong": "At most {max} characters.",
+        "test": "Test connection",
+        "testing": "Testing …",
+        "testUnsaved": "Save first, then test.",
+        "testMissing": "Still missing for a test: {fields}.",
+        "statusOk": "Connection tested",
+        "statusError": "Test failed",
+        "lastTest": "Last test",
+        "lastTestNone": "Not tested yet.",
+        "lastTestOk": "Fine, tested on {at}.",
+        "lastTestError": "Failed on {at}.",
+        "detail": "Technical message",
+        "fields": {
+          "issuer": "Issuer URL",
+          "clientId": "Client ID",
+          "clientSecret": "Client secret"
+        },
+        "failure": {
+          "address_blocked": "This server may not open this address, for example because it points at the server itself or into the link-local network.",
+          "discovery_failed": "The server found no valid OIDC configuration at this issuer URL. Is the address right, and can the server reach it? A certificate from your own certificate authority must be known to the server.",
+          "no_asymmetric_alg": "The provider signs only with a shared secret. Give it a signing certificate and test again.",
+          "no_jwks_uri": "The provider names no key endpoint (JWKS) with https.",
+          "jwks_unreachable": "The provider's key endpoint (JWKS) does not answer.",
+          "jwks_no_keys": "The provider publishes no signing key. Give it a signing certificate and test again.",
+          "unknown": "The test failed."
+        }
+      },
       "registration": {
         "title": "Self-registration",
         "intro": "Anyone who finds the instance can create a family and becomes its first family admin, once a code confirms the address. Every server admin gets a mail for each new family.",
@@ -93,6 +149,7 @@
         "setting_readonly": "Sevenbowls sets this itself.",
         "mail_not_configured": "The mail settings are not completely saved yet.",
         "mail_send_failed": "The mail server did not accept the mail.",
+        "oidc_config_incomplete": "Still missing for this: {fields}.",
         "unauthenticated": "Your session has ended.",
         "rate_limited": "Too many requests – try again in a moment.",
         "other": "That did not work. Please try again."

@@ -11,6 +11,7 @@ const KNOWN = [
   'setting_readonly',
   'mail_not_configured',
   'mail_send_failed',
+  'oidc_config_incomplete',
   'unauthenticated',
   'rate_limited',
 ] as const;
@@ -32,6 +33,15 @@ export function errorText(t: Translate, error: unknown): string {
   if (error.code === 'setting_invalid') {
     const expected = typeof error.details.expected === 'string' ? error.details.expected : '';
     return t('admin.settings.errors.setting_invalid', { expected });
+  }
+  if (error.code === 'oidc_config_incomplete') {
+    const missing = typeof error.details.missing === 'string' ? error.details.missing : '';
+    const fields = missing
+      .split(',')
+      .filter((field) => ['issuer', 'clientId', 'clientSecret'].includes(field))
+      .map((field) => t(`admin.settings.oidc.fields.${field}`))
+      .join(', ');
+    return t('admin.settings.errors.oidc_config_incomplete', { fields });
   }
   return t(`admin.settings.errors.${error.code}`);
 }

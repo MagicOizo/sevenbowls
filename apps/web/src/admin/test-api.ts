@@ -24,10 +24,21 @@ export function snapshot(overrides: Partial<SettingsSnapshot> = {}): SettingsSna
       'mail.user': null,
       'mail.fromAddress': null,
       'mail.fromName': 'Sevenbowls',
+      'oidc.adminEnabled': false,
+      'oidc.adminIssuer': null,
+      'oidc.adminClientId': null,
+      'oidc.adminButtonLabel': null,
     },
-    secrets: { 'mail.password': 'unset' },
+    secrets: { 'mail.password': 'unset', 'oidc.adminClientSecret': 'unset' },
     mailStatus: { at: null, purpose: null, result: null, response: null },
     mailProblem: 'disabled',
+    oidc: {
+      admin: {
+        redirectUri: 'https://sevenbowls.example/admin/api/v1/auth/oidc/callback',
+        missing: ['issuer', 'clientId', 'clientSecret'],
+        lastTest: null,
+      },
+    },
     hints: { mailFromDiffersFromUser: false, legalMissing: [], registrationProblems: ['disabled'] },
     ...overrides,
   };

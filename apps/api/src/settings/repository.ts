@@ -76,20 +76,38 @@ export async function readSettings(db: Queryable, key: Buffer): Promise<StoredSe
   return { settings: resolved as ResolvedSettings, secrets };
 }
 
+/** What a write may do around itself, inside its transaction. */
+export interface WriteHooks {
+  /**
+   * Further changes, judged against the state before the write (the status
+   * of a sign-in provider's test, voided by a new issuer: settings/oidc.ts).
+   */
+  also?(before: ResolvedSettings, updates: ReadonlyMap<SettingKey, SettingValue>): SettingKey[];
+  /** Judges the state after the write; throwing rolls all of it back. */
+  check?(after: ResolvedSettings): void;
+}
+
 /**
  * Writes a batch in one transaction, so a half-applied mail configuration
  * never exists. Values are validated already (registry.validateIncoming).
  * `null` deletes the row: the default applies again, a secret is forgotten.
+ * Keys from `hooks.also` are deleted too.
  */
 export async function writeSettings(
   pool: Pool,
   updates: ReadonlyMap<SettingKey, SettingValue>,
   key: Buffer,
   userId: string | null,
+  hooks: WriteHooks = {},
 ): Promise<void> {
   if (updates.size === 0) return;
   await withTransaction(pool, async (client) => {
-    for (const [settingKey, value] of updates) {
+    const all = new Map(updates);
+    if (hooks.also) {
+      const before = (await readSettings(client, key)).settings;
+      for (const extra of hooks.also(before, updates)) all.set(extra, null);
+    }
+    for (const [settingKey, value] of all) {
       if (value === null) {
         await client.query('DELETE FROM system_settings WHERE key = $1', [settingKey]);
         continue;
@@ -104,5 +122,23 @@ export async function writeSettings(
         [settingKey, stored, userId],
       );
     }
+    hooks.check?.((await readSettings(client, key)).settings);
   });
+}
+
+/**
+ * The stored text of some keys, secrets still encrypted: enough to tell
+ * whether they changed while something ran (a fresh encryption of the same
+ * secret differs, which errs on the safe side).
+ */
+export async function readRawValues(
+  db: Queryable,
+  keys: readonly SettingKey[],
+): Promise<Array<string | null>> {
+  const result = await db.query<{ key: string; value: string }>(
+    'SELECT key, value FROM system_settings WHERE key = ANY($1)',
+    [keys],
+  );
+  const byKey = new Map(result.rows.map((row) => [row.key, row.value]));
+  return keys.map((settingKey) => byKey.get(settingKey) ?? null);
 }

@@ -89,6 +89,10 @@ export default tseslint.config(
             // The page's sentences for an error code, a missing mail setting
             // and a mail's purpose (admin/settings): typed against the codes.
             '/^admin\\.settings\\.(errors|mail\\.problem|mail\\.purpose|registration\\.problem)\\./',
+            // A sign-in provider (Slice 23): title and intro per configuration,
+            // a missing field by name, the sentence for a test's cause
+            // (admin/settings/oidc-test-text.ts, typed against the codes).
+            '/^admin\\.settings\\.oidc\\.(title|intro|fields|failure)\\./',
             // The families pages (admin/families): a status, role or user
             // status by name, an action's texts, the sentence for an error code.
             '/^admin\\.families\\.(status|userStatus|roles|statusIntro|actions|errors)\\./',

@@ -243,6 +243,8 @@ machine, and the Dockerfile deletes it from the image.
 | `MAIL_SENT`                        | info      | the mail server took a mail (purpose, user ID, server)                     |
 | `MAIL_SEND_FAILED`                 | error     | the mail server refused or did not answer (codes, no address)              |
 | `MAIL_NOT_CONFIGURED`              | warn      | a mail was due, but mail is off or incomplete; nothing was attempted       |
+| `OIDC_TEST_OK`                     | info      | a server admin tested a sign-in provider; it answered as it should         |
+| `OIDC_TEST_FAILED`                 | warn      | that test failed (configuration, issuer, cause code, technical detail)     |
 
 `lib/log.test.ts` fails when an event is missing from this table.
 

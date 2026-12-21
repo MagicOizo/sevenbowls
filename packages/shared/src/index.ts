@@ -18,6 +18,7 @@ export * from './ingredient-lines.js';
 export * from './locales.js';
 export * from './login.js';
 export * from './meal-slots.js';
+export * from './oidc.js';
 export * from './permissions.js';
 export * from './plan.js';
 export * from './recipe-import.js';
