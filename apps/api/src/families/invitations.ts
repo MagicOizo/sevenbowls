@@ -107,6 +107,27 @@ export async function findAcceptableInvitation(
   options: { lock?: boolean } = {},
 ): Promise<AcceptableInvitation | null> {
   if (typeof token !== 'string' || token.length === 0 || token.length > 100) return null;
+  return acceptableInvitationWhere(db, 'i.token_hash = $1', hashToken(token), options);
+}
+
+/**
+ * The same by the invitation's ID: the way back from a sign-in provider
+ * carries the ID in its signed flow state, never the token (Slice 26).
+ */
+export async function findAcceptableInvitationById(
+  db: Queryable,
+  id: string,
+  options: { lock?: boolean } = {},
+): Promise<AcceptableInvitation | null> {
+  return acceptableInvitationWhere(db, 'i.id = $1', id, options);
+}
+
+async function acceptableInvitationWhere(
+  db: Queryable,
+  condition: 'i.token_hash = $1' | 'i.id = $1',
+  value: string,
+  options: { lock?: boolean },
+): Promise<AcceptableInvitation | null> {
   const result = await db.query<{
     id: string;
     user_id: string;
@@ -123,10 +144,10 @@ export async function findAcceptableInvitation(
        FROM invitations i
        JOIN users u ON u.id = i.user_id
        JOIN families f ON f.id = u.family_id
-      WHERE i.token_hash = $1 AND i.accepted_at IS NULL AND i.revoked_at IS NULL
+      WHERE ${condition} AND i.accepted_at IS NULL AND i.revoked_at IS NULL
         AND i.expires_at > now() AND u.status = 'pending' AND f.status = 'active'
       ${options.lock === true ? 'FOR UPDATE OF i, u' : ''}`,
-    [hashToken(token)],
+    [value],
   );
   const row = result.rows[0];
   if (!row) return null;

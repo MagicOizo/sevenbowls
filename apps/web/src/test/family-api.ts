@@ -14,6 +14,7 @@ export const TEST_SESSION: SessionDescription = {
     displayName: 'Anna Müller',
     role: ROLES.FAMILY_ADMIN,
     locale: null,
+    oidcLinked: false,
   },
   family: {
     id: 'fAAAAAAAAAAA',
@@ -42,6 +43,8 @@ export interface FamilyApiOptions {
   active?: string[];
   /** Whether the login pages offer a code by mail. */
   mailSignIn?: boolean;
+  /** The provider button of the login pages (Slice 26); none when omitted. */
+  oidc?: { label: string | null } | null;
   /** The theme the login pages name; paprika when omitted. */
   theme?: string;
   /** Whether the instance offers self-registration; no when omitted. */
@@ -101,6 +104,7 @@ export function stubFamilyApi(options: FamilyApiOptions = {}): Call[] {
               name: `Familie ${slug}`,
               theme: options.theme ?? 'paprika',
               mailSignIn: options.mailSignIn ?? true,
+              oidc: options.oidc ?? null,
             })
           : notFound();
       }

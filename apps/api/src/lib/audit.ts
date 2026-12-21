@@ -526,7 +526,8 @@ export function auditLoginCodeRequested(fields: {
 }
 
 /** How a family member signed in. */
-export type FamilySignInMethod = 'code' | 'link' | 'passkey' | 'invitation' | 'registration';
+export type FamilySignInMethod =
+  'code' | 'link' | 'passkey' | 'invitation' | 'registration' | 'oidc';
 
 /** A family member signed in. `passkey` names the passkey for that method. */
 export function auditFamilySignedIn(fields: {
@@ -924,6 +925,8 @@ export function auditOidcTested(fields: {
  */
 export function auditOidcSignInFailed(fields: {
   config: OidcConfigName;
+  /** The family a member tried to sign in to, when known (Slice 26). */
+  family?: string | null;
   reason: OidcLoginFailure;
   user: string | null;
   detail: string | null;
@@ -931,6 +934,7 @@ export function auditOidcSignInFailed(fields: {
 }): void {
   logEvent('warn', 'OIDC_SIGN_IN_FAILED', {
     config: fields.config,
+    ...(fields.family ? { family: fields.family } : {}),
     reason: fields.reason,
     user: fields.user ?? 'unknown',
     ...(fields.detail === null ? {} : { detail: fields.detail }),
@@ -942,22 +946,38 @@ export function auditOidcSignInFailed(fields: {
 export function auditOidcLinked(fields: {
   config: OidcConfigName;
   user: string;
+  /** The member's family (Slice 26); absent for admins. */
+  family?: string;
+  /** How: by the confirmed address, or through an invitation (Slice 26). */
+  by?: 'address' | 'invitation';
   issuer: string;
   ip: SourceIp;
 }): void {
   logEvent('warn', 'OIDC_LINKED', {
     config: fields.config,
     user: fields.user,
+    ...(fields.family !== undefined ? { family: fields.family } : {}),
+    ...(fields.by !== undefined ? { by: fields.by } : {}),
     issuer: fields.issuer,
     ip: fields.ip,
   });
 }
 
-/** A server admin unlinked an account from its provider identity (Slice 24). */
-export function auditOidcUnlinked(fields: { user: string; target: string; ip: SourceIp }): void {
+/**
+ * An account was unlinked from its provider identity: by a server admin
+ * (Slice 24), by a family admin or by the member themself (Slice 26, with
+ * `family`).
+ */
+export function auditOidcUnlinked(fields: {
+  user: string;
+  target: string;
+  family?: string;
+  ip: SourceIp;
+}): void {
   logEvent('warn', 'OIDC_UNLINKED', {
     user: fields.user,
     target: fields.target,
+    ...(fields.family !== undefined ? { family: fields.family } : {}),
     ip: fields.ip,
   });
 }

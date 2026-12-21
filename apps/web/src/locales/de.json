@@ -334,7 +334,25 @@
     "signIn": "Anmelden",
     "resend": "Neuen Code senden",
     "otherAddress": "Andere Adresse",
-    "linkWorking": "Anmeldung über den Link aus der Mail …"
+    "linkWorking": "Anmeldung über den Link aus der Mail …",
+    "oidc": "Mit Single Sign-on anmelden",
+    "oidcLabel": "Mit {label} anmelden",
+    "oidcWorking": "Weiter zum Anmeldedienst …",
+    "oidcFailure": {
+      "disabled": "Die Anmeldung über den Anmeldedienst ist für diese Familie gerade nicht eingerichtet. Melde dich mit Passkey oder Code an.",
+      "flow_invalid": "Die Anmeldung hat zu lange gedauert oder wurde in einem anderen Tab begonnen. Versuche es noch einmal.",
+      "provider_refused": "Der Anmeldedienst hat die Anmeldung abgelehnt.",
+      "provider_unreachable": "Der Anmeldedienst ist gerade nicht erreichbar. Melde dich mit Passkey oder Code an oder versuche es später.",
+      "exchange_failed": "Die Antwort des Anmeldedienstes ließ sich nicht prüfen. Versuche es noch einmal.",
+      "email_missing": "Der Anmeldedienst hat keine E-Mail-Adresse mitgeschickt, daher lässt sich kein Konto zuordnen. Melde dich einmal mit Passkey oder Code an oder nimm deine Einladung über den Anmeldedienst an.",
+      "email_unverified": "Der Anmeldedienst bestätigt deine E-Mail-Adresse nicht, daher wird sie nicht mit einem Konto verknüpft.",
+      "no_account": "In dieser Familie gibt es kein Konto mit dieser E-Mail-Adresse. Konten entstehen nur per Einladung.",
+      "identity_conflict": "Dieses Konto ist schon mit einer anderen Identität beim Anmeldedienst verknüpft. Melde dich mit Passkey oder Code an und löse die Verknüpfung im Profil, oder bitte deinen Familien-Admin darum.",
+      "account_inactive": "Dieses Konto ist deaktiviert oder die Einladung noch nicht angenommen. Öffne zuerst den Link aus deiner Einladung.",
+      "invitation_invalid": "Diese Einladung gilt nicht mehr: Sie wurde schon angenommen, zurückgezogen oder ist abgelaufen.",
+      "rate_limited": "Zu viele Anmeldeversuche in kurzer Zeit. Warte ein paar Minuten und versuche es dann noch einmal.",
+      "failed": "Die Anmeldung über den Anmeldedienst hat nicht geklappt. Versuche es noch einmal."
+    }
   },
   "invite": {
     "intro": "Hallo {name}, du bist zu {family} auf Sevenbowls eingeladen.",
@@ -348,7 +366,10 @@
     "offerText": "Mit einem Passkey meldest du dich künftig per Fingerabdruck, Gesicht oder Geräte-PIN an – ohne auf eine Mail zu warten. Du kannst ihn auch später im Profil anlegen.",
     "createPasskey": "Passkey anlegen",
     "creating": "Passkey wird angelegt …",
-    "later": "Später"
+    "later": "Später",
+    "acceptOidc": "Mit Single Sign-on annehmen",
+    "acceptOidcLabel": "Mit {label} annehmen",
+    "oidcHint": "Über den Anmeldedienst verknüpfst du dein Konto dort mit dieser Einladung, auch wenn du dort eine andere E-Mail-Adresse hast. Danach meldest du dich auch so an."
   },
   "welcome": {
     "page": "Willkommen",
@@ -432,7 +453,12 @@
     "language": "Sprache",
     "languageDevice": "Wie dieses Gerät",
     "languageHint": "In dieser Sprache zeigt Sevenbowls sich auf allen deinen Geräten und schreibt dir Mails. „Wie dieses Gerät“ folgt dem Umschalter unten, sonst der Sprache deiner Familie, sonst dem Browser.",
-    "saved": "Gespeichert."
+    "saved": "Gespeichert.",
+    "oidcTitle": "Single Sign-on",
+    "oidcLinked": "Dein Konto ist mit einem Anmeldedienst verknüpft: dort meldest du dich auch hier an. Passkeys und Code per Mail gehen weiterhin.",
+    "oidcUnlink": "Verknüpfung lösen",
+    "oidcUnlinkTitle": "Verknüpfung lösen?",
+    "oidcUnlinkConfirm": "Die Verknüpfung mit dem Anmeldedienst wird gelöst. Meldest du dich dort wieder an, wird dein Konto erneut über deine E-Mail-Adresse verknüpft. Passkeys und laufende Sitzungen bleiben."
   },
   "errors": {
     "passkey": {
@@ -572,7 +598,12 @@
     "withdrawConfirm": "Die Einladung an {name} zurückziehen? Der Link funktioniert dann nicht mehr.",
     "save": "Speichern",
     "cancel": "Abbrechen",
-    "done": "Fertig"
+    "done": "Fertig",
+    "oidcLinked": "Single Sign-on verknüpft",
+    "unlink": "Verknüpfung lösen",
+    "unlinkLabel": "Single-Sign-on-Verknüpfung lösen: {name}",
+    "unlinkTitle": "Verknüpfung lösen?",
+    "unlinkConfirm": "Die Verknüpfung von {name} mit dem Anmeldedienst wird gelöst. Die nächste Anmeldung dort verknüpft das Konto wieder über die E-Mail-Adresse. Passkeys und laufende Sitzungen bleiben."
   },
   "familySettings": {
     "title": "Aussehen",

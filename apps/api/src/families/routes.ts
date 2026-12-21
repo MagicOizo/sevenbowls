@@ -33,11 +33,14 @@ import {
 } from '../lib/audit.js';
 import { isEntityId } from '../lib/ids.js';
 import { createMailer, isMailReady } from '../mail/mailer.js';
+import { familyOidcButton } from '../settings/oidc.js';
+import { readSettings } from '../settings/repository.js';
 import { deliverInvitation, invitationLink, issueInvitation } from './invitations.js';
 import {
   clearDefaultIf,
   findActiveDefaultFamily,
   findActiveFamilyBySlug,
+  findActiveFamilySignIn,
   getFamily,
   getInvitation,
   hasLiveFamilyAdmin,
@@ -468,10 +471,13 @@ export function addPublicFamilyRoutes(router: Router, deps: ApiDeps): void {
     const slug = String(req.params.slug).toLowerCase();
     if (familySlugProblem(slug) !== null) throw notFound();
     const family: PublicFamily | null = await findActiveFamilyBySlug(pool, slug);
-    if (!family) throw notFound();
+    const target = await findActiveFamilySignIn(pool, { slug });
+    if (!family || !target) throw notFound();
+    const { settings } = await readSettings(pool, deps.config.configEncryptionKey);
     const info: FamilyLoginInfo = {
       ...family,
       mailSignIn: await isMailReady(pool, deps.config),
+      oidc: familyOidcButton(settings, target.signInMethod),
     };
     res.set('Cache-Control', 'no-store');
     res.json(info);

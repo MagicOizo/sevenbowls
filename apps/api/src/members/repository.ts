@@ -27,6 +27,7 @@ interface MemberRow {
   display_name: string;
   role_id: string;
   status: AdminFamilyMember['status'];
+  oidc_linked: boolean;
 }
 
 function toMember(row: MemberRow): AdminFamilyMember {
@@ -39,6 +40,7 @@ function toMember(row: MemberRow): AdminFamilyMember {
     displayName: row.display_name,
     role: row.role_id,
     status: row.status,
+    oidcLinked: row.oidc_linked,
   };
 }
 
@@ -50,8 +52,10 @@ export async function getMember(
   { lock = false }: { lock?: boolean } = {},
 ): Promise<AdminFamilyMember> {
   const result = await db.query<MemberRow>(
-    `SELECT id, email, display_name, role_id, status FROM users
-      WHERE id = $1 AND family_id = $2 ${lock ? 'FOR UPDATE' : ''}`,
+    `SELECT u.id, u.email, u.display_name, u.role_id, u.status,
+            EXISTS (SELECT 1 FROM oidc_identities o WHERE o.user_id = u.id) AS oidc_linked
+       FROM users u
+      WHERE u.id = $1 AND u.family_id = $2 ${lock ? 'FOR UPDATE OF u' : ''}`,
     [userId, familyId],
   );
   const row = result.rows[0];

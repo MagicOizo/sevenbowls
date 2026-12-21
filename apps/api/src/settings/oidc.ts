@@ -89,8 +89,8 @@ export function enabledOidcProvider(
  * The provider a family signs in with besides code and passkey (Slice 25):
  * on `central` the central one, when it is switched on and complete; on
  * `local` none. The one answer to "which button does this family get?" — the
- * family's settings page asks it now, its sign-in page and the sign-in route
- * from Slice 26 on.
+ * family's settings page, its sign-in and invitation pages and the sign-in
+ * routes (Slice 26) all ask it.
  */
 export function familyOidcProvider(
   settings: ResolvedSettings,
@@ -102,6 +102,18 @@ export function familyOidcProvider(
     case 'local':
       return null;
   }
+}
+
+/**
+ * What a page shown before sign-in may say about a family's provider: that
+ * there is a button, and its label (Slice 26). Nothing else.
+ */
+export function familyOidcButton(
+  settings: ResolvedSettings,
+  method: FamilySignInMethod,
+): { label: string | null } | null {
+  const provider = familyOidcProvider(settings, method);
+  return provider === null ? null : { label: provider.label };
 }
 
 /** The status of the last test as stored, or null; a row edited by hand reads as none. */

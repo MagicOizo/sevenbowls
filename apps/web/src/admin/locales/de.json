@@ -29,6 +29,7 @@
         "no_account": "Für diese E-Mail-Adresse gibt es hier kein Server-Admin-Konto. Konten entstehen nur per Einladung.",
         "identity_conflict": "Dieses Konto ist schon mit einer anderen Identität beim Anmeldedienst verknüpft. Melde dich mit einem Passkey an und löse die Verknüpfung in der Liste der Server-Admins.",
         "account_inactive": "Dieses Konto ist gesperrt oder noch nicht eingerichtet. Löse zuerst deinen Einrichtungslink ein.",
+        "invitation_invalid": "Diese Einladung gilt nicht mehr.",
         "rate_limited": "Zu viele Anmeldeversuche in kurzer Zeit. Warte ein paar Minuten und versuche es dann noch einmal.",
         "failed": "Die Anmeldung über den Anmeldedienst hat nicht geklappt. Versuche es noch einmal."
       }
@@ -100,7 +101,7 @@
         },
         "signInNote": {
           "admin": "Ist die Anmeldung erlaubt, zeigt die Anmeldeseite einen zweiten Knopf. Die erste Anmeldung verknüpft ein Admin-Konto über die E-Mail-Adresse, die der Anbieter als bestätigt meldet; danach zählt die Kennung beim Anbieter. Konten entstehen nur per Einladung, und nur eingerichtete Admins kommen hinein.",
-          "family": "Den Knopf auf der Anmeldeseite der Familien gibt es mit einem der nächsten Updates. Konten entstehen auch hier nur per Einladung oder Registrierung, nie durch den Anbieter."
+          "family": "Ist die Anmeldung erlaubt, zeigt die Anmeldeseite jeder Familie mit „Wie vom Betreiber eingerichtet“ einen weiteren Knopf, ebenso die Einladungsseite. Die erste Anmeldung verknüpft ein Mitglied über die E-Mail-Adresse, die der Anbieter als bestätigt meldet; wer eine Einladung über den Anbieter annimmt, wird mit genau dieser Einladung verknüpft. Danach zählt die Kennung beim Anbieter. Konten entstehen nur per Einladung oder Registrierung, nie durch den Anbieter."
         },
         "enabled": "Anmeldung über den Anbieter erlauben",
         "redirectUri": "Redirect-URI",

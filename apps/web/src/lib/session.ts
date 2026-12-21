@@ -5,6 +5,7 @@ import {
   type ErrorDetails,
   type InvitationInfo,
   type Locale,
+  type OidcStartAnswer,
   type ProfileInput,
   type RegistrationInput,
   type RegistrationRequested,
@@ -360,6 +361,20 @@ export async function acceptInvitation(token: string): Promise<void> {
   startSession(await publicCall<unknown>('/auth/invitation/accept', { token }));
 }
 
+/**
+ * Starts a sign-in through the family's provider (Slice 26): from the login
+ * page with the family's slug, or from the invitation page with its token,
+ * which so never stands in a URL. The API answers with the provider's
+ * address; the browser goes there and comes back to `/` signed in, or to the
+ * login page with `?oidc_error=`. Throws ApiError while still on the page.
+ */
+export async function startOidcSignIn(
+  from: { slug: string } | { invitation: string },
+): Promise<void> {
+  const { url } = await publicCall<OidcStartAnswer>('/auth/oidc/start', from);
+  window.location.assign(url);
+}
+
 /** Asks to register a family (Slice 10); a code goes to the address. Returns the request's ID. */
 export async function requestRegistration(input: RegistrationInput): Promise<string> {
   return (await publicCall<RegistrationRequested>('/registration/request', input)).id;
@@ -412,6 +427,13 @@ export async function saveProfileLocale(locale: Locale): Promise<void> {
   } catch {
     // The device keeps the choice; the profile catches up with the next one.
   }
+}
+
+/** Unlinks the member's own account from their provider identity (Slice 26). */
+export async function unlinkOwnOidc(): Promise<void> {
+  const answer = await api<SessionDescription>('/me/oidc', { method: 'DELETE' });
+  session.value = answer;
+  remember(answer);
 }
 
 /**

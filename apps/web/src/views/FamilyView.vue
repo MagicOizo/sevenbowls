@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {
+  faLinkSlash,
   faPaperPlane,
   faTrashCan,
   faUserCheck,
@@ -79,7 +80,7 @@ type Dialog =
   | { kind: 'invite' }
   | { kind: 'result'; answer: InvitationAnswer; resent: boolean }
   | { kind: 'role'; person: Person }
-  | { kind: 'disable' | 'remove'; member: AdminFamilyMember }
+  | { kind: 'disable' | 'remove' | 'unlink'; member: AdminFamilyMember }
   | { kind: 'withdraw'; invitation: AdminInvitation };
 const dialog = ref<Dialog | null>(null);
 const form = ref<MemberInvitationInput>(emptyForm());
@@ -220,6 +221,10 @@ async function confirm(): Promise<void> {
     await run(() =>
       api<FamilyMemberList>(`/family/members/${current.member.id}`, { method: 'DELETE' }),
     );
+  } else if (current.kind === 'unlink') {
+    await run(() =>
+      api<FamilyMemberList>(`/family/members/${current.member.id}/oidc`, { method: 'DELETE' }),
+    );
   } else if (current.kind === 'withdraw') {
     await run(() =>
       api<FamilyMemberList>(`/family/invitations/${current.invitation.id}/revoke`, {
@@ -290,6 +295,8 @@ function dialogTitle(current: Dialog): string {
       return t('members.disableTitle');
     case 'remove':
       return t('members.removeTitle');
+    case 'unlink':
+      return t('members.unlinkTitle');
     case 'withdraw':
       return t('members.withdrawTitle');
   }
@@ -305,6 +312,8 @@ function confirmLabel(current: Dialog): string {
       return t('members.disable');
     case 'remove':
       return t('members.remove');
+    case 'unlink':
+      return t('members.unlink');
     default:
       return t('members.withdraw');
   }
@@ -340,6 +349,9 @@ function confirmLabel(current: Dialog): string {
               </strong>
               <span class="sb-family__muted">
                 {{ t(`members.roles.${member.role}`) }} · {{ member.email }}
+              </span>
+              <span v-if="member.oidcLinked" class="sb-family__muted">
+                {{ t('members.oidcLinked') }}
               </span>
             </div>
             <div v-if="!isMe(member)" class="sb-family__actions">
@@ -377,6 +389,15 @@ function confirmLabel(current: Dialog): string {
                 :aria-label="t('members.enableLabel', { name: member.displayName })"
                 :title="t('members.enable')"
                 @click="enable(member)"
+              />
+              <SbButton
+                v-if="member.oidcLinked"
+                variant="ghost"
+                :icon="faLinkSlash"
+                icon-only
+                :aria-label="t('members.unlinkLabel', { name: member.displayName })"
+                :title="t('members.unlink')"
+                @click="open({ kind: 'unlink', member })"
               />
               <SbButton
                 variant="ghost"
@@ -572,6 +593,9 @@ function confirmLabel(current: Dialog): string {
         </p>
         <p v-else-if="dialog.kind === 'remove'">
           {{ t('members.removeConfirm', { name: dialog.member.displayName }) }}
+        </p>
+        <p v-else-if="dialog.kind === 'unlink'">
+          {{ t('members.unlinkConfirm', { name: dialog.member.displayName }) }}
         </p>
         <p v-else-if="dialog.kind === 'withdraw'">
           {{ t('members.withdrawConfirm', { name: dialog.invitation.displayName }) }}

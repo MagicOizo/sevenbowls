@@ -49,6 +49,36 @@ describe('the flow cookie (Slice 24)', () => {
     assert.equal(await verifyFlowState(keys.admin, `${token}x`, 'admin'), null);
   });
 
+  test("carries a member's family and invitation, and a claim of the wrong type is nothing (Slice 26)", async () => {
+    const flow: FlowState = {
+      config: 'family',
+      state: 'st',
+      nonce: 'nc',
+      verifier: 'pv',
+      family: 'fAAAAAAAAAAA',
+      invitation: 'iAAAAAAAAAAA',
+    };
+    const token = await signFlowState(keys.family, flow);
+    assert.deepEqual(await verifyFlowState(keys.family, token, 'family'), flow);
+    assert.equal(await verifyFlowState(keys.family, token, 'admin'), null);
+    const now = Math.floor(Date.now() / 1000);
+    const odd = await new SignJWT({
+      use: 'oidc-flow',
+      cfg: 'family',
+      st: 's',
+      nc: 'n',
+      pv: 'v',
+      fam: 7,
+    })
+      .setProtectedHeader({ alg: 'HS256' })
+      .setIssuer('sevenbowls')
+      .setAudience('sevenbowls-oidc-flow')
+      .setIssuedAt(now)
+      .setExpirationTime(now + 60)
+      .sign(keys.family);
+    assert.equal(await verifyFlowState(keys.family, odd, 'family'), null);
+  });
+
   test('expires after ten minutes', async () => {
     const past = Math.floor(Date.now() / 1000) - 11 * 60;
     const expired = await new SignJWT({ use: 'oidc-flow', cfg: 'admin', st: 's', nc: 'n', pv: 'v' })

@@ -2,7 +2,7 @@ import type { AppConfig } from '../config/env.js';
 import type { Pool } from '../db/pool.js';
 import type { SafeFetch } from '../lib/safe-fetch.js';
 import type { ConnectionTestDeps } from '../oidc/connection-test.js';
-import type { OidcLibrary } from '../oidc/flow.js';
+import type { OidcLibrary, ProviderCache } from '../oidc/flow.js';
 import type { FileServices } from '../files/service.js';
 import type { LiveHub } from '../live/hub.js';
 import type { MailTransport, MailTransportOptions } from '../mail/mailer.js';
@@ -30,4 +30,9 @@ export interface ApiDeps {
    * provider.
    */
   oidc?: Partial<ConnectionTestDeps & OidcLibrary>;
+  /**
+   * The providers' discovery cache, shared by the admin and the family
+   * router (oidc/providers.ts); app.ts fills it in, one per router when left out.
+   */
+  oidcProviders?: ProviderCache;
 }

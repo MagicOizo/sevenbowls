@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { faEnvelope, faKey } from '@fortawesome/free-solid-svg-icons';
+import { faArrowRightToBracket, faEnvelope, faKey } from '@fortawesome/free-solid-svg-icons';
 import {
   type FamilyLoginInfo,
   LOGIN_CODE_LENGTH,
   LOGIN_CODE_TTL_MINUTES,
+  OIDC_ERROR_PARAM,
 } from '@sevenbowls/shared';
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 
@@ -15,11 +16,14 @@ import { errorText, isCancelled } from '../lib/error-text';
 import { fetchFamilyBySlug, UNAVAILABLE } from '../lib/families';
 import { pageTheme } from '../lib/family-theme';
 import { applyFamilyLocale } from '../lib/locale';
+import { oidcLoginFailureKey } from '../lib/oidc-login-text';
 import {
+  ApiError,
   requestLoginCode,
   signInWithCode,
   signInWithLink,
   signInWithPasskey,
+  startOidcSignIn,
 } from '../lib/session';
 import { START_PATH } from '../router/paths';
 
@@ -29,7 +33,10 @@ import { START_PATH } from '../router/paths';
  * this family gets in — or a code by mail. The mail also carries a link to
  * this page with a token in the fragment; opening it signs in straight away.
  * A slug without an active family gets the same answer as one that never
- * existed. Without mail on the instance, only the passkey is offered.
+ * existed. Without mail on the instance, only the passkey is offered. When
+ * the family has a sign-in provider, its button sits under the passkey's
+ * (Slice 26); the way back from there ends here with `?oidc_error=` when it
+ * brought no session.
  */
 const props = defineProps<{ slug: string }>();
 const { t } = useI18n();
@@ -43,7 +50,7 @@ const step = ref<'email' | 'code'>('email');
 const email = ref('');
 const code = ref('');
 const fieldError = ref<string | undefined>(undefined);
-const working = ref<'passkey' | 'request' | 'code' | 'link' | null>(null);
+const working = ref<'passkey' | 'oidc' | 'request' | 'code' | 'link' | null>(null);
 const message = ref<string | null>(null);
 const quiet = ref(false);
 const codeForm = ref<HTMLFormElement | null>(null);
@@ -59,6 +66,24 @@ async function lookUp(slug: string): Promise<void> {
 }
 
 watch(() => props.slug, lookUp, { immediate: true });
+
+/** The provider button's words, or null without a provider. */
+const oidcLabel = computed(() => {
+  const oidc = family.value === null || family.value === UNAVAILABLE ? null : family.value?.oidc;
+  if (!oidc) return null;
+  return oidc.label === null ? t('login.oidc') : t('login.oidcLabel', { label: oidc.label });
+});
+
+/** A failed way back from the provider: said once, then gone from the address. */
+function takeOidcError(): void {
+  const code = route.query[OIDC_ERROR_PARAM];
+  if (code === undefined) return;
+  message.value = t(oidcLoginFailureKey(code));
+  quiet.value = false;
+  const query = { ...route.query };
+  delete query[OIDC_ERROR_PARAM];
+  void router.replace({ query, hash: route.hash });
+}
 
 /** After signing in: back to the page that was asked for, if it is one of ours. */
 async function proceed(): Promise<void> {
@@ -99,12 +124,20 @@ async function redeemFragment(): Promise<void> {
   }
 }
 
+/** Back from the provider by the browser's back button: the page comes from its cache as it was left. */
+function restored(event: PageTransitionEvent): void {
+  if (event.persisted && working.value === 'oidc') working.value = null;
+}
+
 onMounted(() => {
+  takeOidcError();
+  window.addEventListener('pageshow', restored);
   window.addEventListener('hashchange', redeemFragment);
   void redeemFragment();
 });
 
 onBeforeUnmount(() => {
+  window.removeEventListener('pageshow', restored);
   window.removeEventListener('hashchange', redeemFragment);
   pageTheme.value = null;
 });
@@ -118,6 +151,23 @@ async function passkey(): Promise<void> {
   } catch (error) {
     report(error);
   } finally {
+    working.value = null;
+  }
+}
+
+/** To the provider; the page stays only when the start is refused. */
+async function oidc(): Promise<void> {
+  message.value = null;
+  working.value = 'oidc';
+  try {
+    await startOidcSignIn({ slug: props.slug.toLowerCase() });
+  } catch (error) {
+    if (error instanceof ApiError && error.code === 'oidc_sign_in_failed') {
+      quiet.value = false;
+      message.value = t(oidcLoginFailureKey(error.details.reason));
+    } else {
+      report(error);
+    }
     working.value = null;
   }
 }
@@ -191,6 +241,16 @@ function otherAddress(): void {
           @click="passkey"
         >
           {{ working === 'passkey' ? t('login.signingIn') : t('login.passkey') }}
+        </SbButton>
+        <SbButton
+          v-if="oidcLabel"
+          class="sb-login__wide"
+          variant="secondary"
+          :icon="faArrowRightToBracket"
+          :disabled="working !== null"
+          @click="oidc"
+        >
+          {{ working === 'oidc' ? t('login.oidcWorking') : oidcLabel }}
         </SbButton>
 
         <template v-if="family.mailSignIn">

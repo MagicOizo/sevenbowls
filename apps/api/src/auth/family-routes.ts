@@ -9,6 +9,8 @@ import { addLegalRoutes } from '../legal/routes.js';
 import { addLiveRoutes } from '../live/routes.js';
 import { addMealSlotRoutes } from '../meal-slots/routes.js';
 import { addMemberRoutes } from '../members/routes.js';
+import { addFamilyOidcRoutes } from '../oidc/family-routes.js';
+import { providerCacheOf } from '../oidc/providers.js';
 import { createCeremonyStore } from '../passkeys/ceremonies.js';
 import { addFamilyPasskeyAuthRoutes, addFamilyPasskeyRoutes } from '../passkeys/family-routes.js';
 import { addPlanRoutes } from '../plan/routes.js';
@@ -40,6 +42,8 @@ export function createFamilyRouter(deps: ApiDeps): Router {
   const ceremonies = createCeremonyStore();
   addFamilyPasskeyAuthRoutes(router, deps, ceremonies);
   addFamilyPasskeyRoutes(router, deps, ceremonies);
+  // The central provider's discovery, shared with the admin router (Slice 26).
+  addFamilyOidcRoutes(router, deps, providerCacheOf(deps));
   addMemberRoutes(router, deps);
   addCatalogRoutes(router, deps);
   addMealSlotRoutes(router, deps);

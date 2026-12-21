@@ -23,6 +23,7 @@ import {
   verifyFlowState,
 } from './flow.js';
 import { resolveAdminIdentity } from './identities.js';
+import { callbackUrl, detailOf, queryValue } from './route-helpers.js';
 
 /**
  * Sign-in of server admins through their own provider (package OIDC, Slice 24;
@@ -47,24 +48,6 @@ const ADMIN_HOME = '/admin/';
 
 function flowCookieOptions(secure: boolean): CookieOptions {
   return { httpOnly: true, secure, sameSite: 'lax', path: ADMIN_FLOW_COOKIE.path };
-}
-
-/** The technical words of a failure for the log, clipped. */
-function detailOf(error: unknown): string {
-  const parts: string[] = [];
-  let current: unknown = error;
-  for (let depth = 0; depth < 4 && current instanceof Error; depth += 1) {
-    if (current.message !== '') parts.push(current.message);
-    current = current.cause;
-  }
-  const text = parts.join(' — ') || String(error);
-  return text.length > 300 ? `${text.slice(0, 299)}…` : text;
-}
-
-/** A query value as one plain string, or null. */
-function queryValue(req: Request, name: string): string | null {
-  const value = req.query[name];
-  return typeof value === 'string' ? value : null;
 }
 
 export function addAdminOidcRoutes(router: Router, deps: ApiDeps, providers: ProviderCache): void {
@@ -161,8 +144,7 @@ export function addAdminOidcRoutes(router: Router, deps: ApiDeps, providers: Pro
       }
 
       // From PUBLIC_URL, with the query as it came (finding 3).
-      const currentUrl = new URL(redirectUri);
-      currentUrl.search = new URL(req.originalUrl, 'http://callback.invalid').search;
+      const currentUrl = callbackUrl(redirectUri, req);
       let identity;
       try {
         identity = await finishSignIn(configuration, currentUrl, flow, grant);

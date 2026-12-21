@@ -1132,6 +1132,45 @@ Server-Admin sieht sie nur (Liste und Ansicht der Familie).
   Karten, sofort gespeichert; der Satz unter „Wie vom Betreiber eingerichtet“ sagt, ob der Anbieter
   gerade an ist.
 
+### Slice 26 — Familien-Login per OIDC (umgesetzt 2026-12-21, `0.7.0-slice.4`)
+
+**Entscheidungen des Autors (2026-12-21):** wer eine Einladung über den Anbieter annimmt, kommt
+**direkt in die App** (kein Passkey-Angebot, der Passkey geht im Profil). „Verknüpfung lösen“ darf
+der **Familien-Admin** für Mitglieder (`family.members`) und **jedes Mitglied für sich** im Profil;
+Code und Passkey bleiben bis Slice 28 offen, niemand sperrt sich aus.
+
+- **Start** `POST /api/v1/auth/oidc/start` mit `{ slug }` oder `{ invitation: <token> }`: ein fetch,
+  kein Link wie bei den Admins, damit der Einladungs-Token nie in einer URL steht; Antwort
+  `{ url }` (`OidcStartAnswer`), die Seite navigiert selbst. Fehler als JSON
+  `oidc_sign_in_failed` mit `details.reason` aus `OIDC_LOGIN_FAILURES`. Unbekannte und inaktive
+  Familie sind beide `disabled`.
+- **Flow** wie Slice 24, mit `keys.family`, Cookie `sb_oidc` (`lax`, Pfad `/api/v1/auth/oidc`);
+  `FlowState` trägt `family` und `invitation` (die ID, nie der Token) als Claims `fam`/`inv`.
+- **Callback** `GET /api/v1/auth/oidc/callback`: Familie (aktiv, frischer Slug) und Anbieter
+  (`familyOidcProvider` mit ihrer Methode) werden nach der Rückkehr erneut gefragt. Erfolg setzt
+  das Refresh-Cookie und leitet auf `/`; Fehler auf `/f/<slug>/login?oidc_error=<code>`, ohne
+  bekannte Familie auf `/?oidc_error=`, das der Router an Anmeldeseite oder `/welcome` weiterreicht.
+  Neuer Code `invitation_invalid`.
+- **Kontoauflösung** `oidc/identities.ts` mit Geltungsbereich (Admin / Familie):
+  `resolveFamilyIdentity` wie bei Admins (erst `(family, issuer, sub)`, sonst bestätigte Adresse in
+  der Familie; ein pending Mitglied per Adresse ist `account_inactive`, sein Weg ist die
+  Einladung). `linkInvitedIdentity` verknüpft das eingeladene Mitglied ohne Adressprüfung, unter
+  Sperre der Einladung (`findAcceptableInvitationById`); gehört die Identität schon einem anderen
+  Mitglied, `identity_conflict` und die Einladung bleibt offen.
+- **Ein Discovery-Cache** für beide Router (`oidc/providers.ts`, `ApiDeps.oidcProviders`, in app.ts
+  gebaut): Speichern der Einstellungen leert ihn auch für die Familien.
+- **Öffentlich** nur die Beschriftung: `FamilyLoginInfo.oidc`, `InvitationInfo.oidc`
+  (`familyOidcButton`). `SessionUser.oidcLinked`, `AdminFamilyMember.oidcLinked`.
+- **Lösen** `DELETE /api/v1/family/members/:id/oidc` und `DELETE /api/v1/me/oidc`, Audit
+  `OIDC_UNLINKED` mit `family`. Audit `OIDC_LINKED` mit `family` und `by=address|invitation`,
+  `FAMILY_SIGNED_IN` mit `method=oidc`.
+- **Limits:** `/api/v1/auth/oidc` unter dem Auth-Limit der Familie; über dem Limit leitet der
+  Callback auf `/?oidc_error=rate_limited`.
+- **Ansicht:** Knopf „Mit {label} anmelden“ unter dem Passkey, „Mit {label} annehmen“ auf der
+  Einladungsseite mit einem Satz zur abweichenden Adresse; Sätze je Code in
+  `lib/oidc-login-text.ts`; Mitgliederliste und Profil zeigen die Verknüpfung und lösen sie nach
+  Rückfrage.
+
 ## Paket Betriebsreife (→ 0.8.0)
 
 - Aufbewahrungsfrist je Familie (Vorgabe aus, Probelauf), Datenexport einer Familie (Auskunft),

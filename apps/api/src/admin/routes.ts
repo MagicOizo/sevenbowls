@@ -7,9 +7,8 @@ import { addDeviceRoutes } from '../auth/device-routes.js';
 import { createRequireAuth, createRequirePermission } from '../auth/middleware.js';
 import { addSessionRoutes } from '../auth/session-routes.js';
 import { addFamilyAdminRoutes } from '../families/routes.js';
-import { createGuardedFetch } from '../lib/guarded-fetch.js';
 import { addAdminOidcRoutes } from '../oidc/admin-routes.js';
-import { createProviderCache } from '../oidc/flow.js';
+import { providerCacheOf } from '../oidc/providers.js';
 import { addAdminPasskeyAuthRoutes, addAdminPasskeyRoutes } from '../passkeys/admin-routes.js';
 import { createCeremonyStore } from '../passkeys/ceremonies.js';
 import { addSettingsRoutes } from '../settings/routes.js';
@@ -34,13 +33,9 @@ export function createAdminRouter(deps: ApiDeps): Router {
   const ceremonies = createCeremonyStore();
   addAdminPasskeyAuthRoutes(router, deps, ceremonies);
   addAdminPasskeyRoutes(router, deps, ceremonies);
-  // One per router as well: the admin provider's discovery, for the sign-in
-  // route, thrown away whenever the settings are saved. Its address was
-  // entered by a server admin, so private networks are open (Slice 23).
-  const providers = createProviderCache({
-    fetch: deps.oidc?.fetch ?? createGuardedFetch({ allowPrivate: true }),
-    ...(deps.oidc?.discovery ? { discovery: deps.oidc.discovery } : {}),
-  });
+  // The providers' discovery, for the sign-in route, thrown away whenever
+  // the settings are saved; shared with the family router (oidc/providers.ts).
+  const providers = providerCacheOf(deps);
   addAdminOidcRoutes(router, deps, providers);
   addAdminAccountRoutes(router, deps);
   addSettingsRoutes(router, deps, providers);

@@ -35,10 +35,12 @@ import {
   auditMemberRemoved,
   auditMemberRoleChanged,
   auditMemberStatusChanged,
+  auditOidcUnlinked,
   auditProfileChanged,
 } from '../lib/audit.js';
 import { isEntityId } from '../lib/ids.js';
 import { createMailer } from '../mail/mailer.js';
+import { unlinkOidcIdentities } from '../oidc/identities.js';
 import { parseBody } from '../passkeys/shared.js';
 import { familyOidcProvider } from '../settings/oidc.js';
 import { readSettings } from '../settings/repository.js';
@@ -276,6 +278,25 @@ export function addMemberRoutes(router: Router, deps: ApiDeps): void {
     await sendList(res, family.id);
   });
 
+  /**
+   * Unlinks a member from their provider identity (Slice 26): the repair when
+   * an account at the provider was made anew. The next sign-in through the
+   * provider links again by address; code and passkey stay as they are.
+   */
+  router.delete('/family/members/:id/oidc', ...membersGuards, async (req, res) => {
+    const user = getAuthUser(res);
+    const id = memberIdOf(req, user);
+    const family = familyOf(user);
+    const removed = await withTransaction(pool, async (client) => {
+      await getMember(client, family.id, id, { lock: true });
+      return unlinkOidcIdentities(client, id);
+    });
+    if (removed > 0) {
+      auditOidcUnlinked({ user: user.id, target: id, family: family.id, ip: req.ip });
+    }
+    await sendList(res, family.id);
+  });
+
   router.post('/family/invitations/:id/resend', ...membersGuards, async (req, res) => {
     const id = invitationIdOf(req);
     const user = getAuthUser(res);
@@ -365,6 +386,20 @@ export function addMemberRoutes(router: Router, deps: ApiDeps): void {
     const settings = await familySettings(family.id);
     res.set('Cache-Control', 'no-store');
     res.json(settings);
+  });
+
+  // Every member's own, like the profile (Slice 26): unlinking oneself locks
+  // nobody out while code and passkey stay open.
+  router.delete('/me/oidc', requireAuth, async (req, res) => {
+    const user = getAuthUser(res);
+    const removed = await unlinkOidcIdentities(pool, user.id);
+    if (removed > 0) {
+      auditOidcUnlinked({ user: user.id, target: user.id, family: familyOf(user).id, ip: req.ip });
+    }
+    const updated = await findUserById(pool, user.id);
+    if (!updated) throw notFound();
+    res.set('Cache-Control', 'no-store');
+    res.json(await describeUser(deps, updated));
   });
 
   // Every member's own: no permission beyond the session.

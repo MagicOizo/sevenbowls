@@ -1,5 +1,11 @@
 <script setup lang="ts">
-import { faPen, faPlus, faRightFromBracket, faTrashCan } from '@fortawesome/free-solid-svg-icons';
+import {
+  faLinkSlash,
+  faPen,
+  faPlus,
+  faRightFromBracket,
+  faTrashCan,
+} from '@fortawesome/free-solid-svg-icons';
 import {
   DISPLAY_NAME_MAX_LENGTH,
   LOCALES,
@@ -19,7 +25,15 @@ import SessionList from '../components/SessionList.vue';
 import SbTextField from '../design-system/components/SbTextField.vue';
 import { errorText, isCancelled } from '../lib/error-text';
 import { suggestPasskeyName } from '../lib/passkeys';
-import { addPasskey, api, isUnreachable, saveProfile, session, signOut } from '../lib/session';
+import {
+  addPasskey,
+  api,
+  isUnreachable,
+  saveProfile,
+  session,
+  signOut,
+  unlinkOwnOidc,
+} from '../lib/session';
 import { sendChanges, waitingChanges } from '../lib/shopping-store';
 import { familyPath, WELCOME_PATH } from '../router/paths';
 
@@ -77,6 +91,28 @@ async function saveOwn(): Promise<void> {
     profileMessage.value = errorText(t, error);
   } finally {
     profileSaving.value = false;
+  }
+}
+
+/**
+ * The link to a sign-in provider (Slice 26): shown while there is one, and
+ * undone here — the repair when the provider reports a conflict. Code and
+ * passkeys stay, so nobody locks themself out.
+ */
+const unlinkOpen = ref(false);
+const unlinking = ref(false);
+const unlinkError = ref<string | null>(null);
+
+async function unlink(): Promise<void> {
+  unlinking.value = true;
+  unlinkError.value = null;
+  try {
+    await unlinkOwnOidc();
+    unlinkOpen.value = false;
+  } catch (error) {
+    unlinkError.value = errorText(t, error);
+  } finally {
+    unlinking.value = false;
   }
 }
 
@@ -301,6 +337,20 @@ const dialogTitle = (current: Dialog): string =>
       </template>
     </section>
 
+    <section
+      v-if="session?.user.oidcLinked"
+      class="sb-profile__section"
+      aria-labelledby="oidc-title"
+    >
+      <h2 id="oidc-title">{{ t('profile.oidcTitle') }}</h2>
+      <p class="sb-profile__muted">{{ t('profile.oidcLinked') }}</p>
+      <div>
+        <SbButton variant="secondary" :icon="faLinkSlash" @click="unlinkOpen = true">
+          {{ t('profile.oidcUnlink') }}
+        </SbButton>
+      </div>
+    </section>
+
     <SessionList :api="api" :describe-error="(error) => errorText(t, error)" />
 
     <section class="sb-profile__section" aria-labelledby="session-title">
@@ -318,6 +368,21 @@ const dialogTitle = (current: Dialog): string =>
       </div>
       <p v-if="pageError" class="sb-profile__error" role="alert">{{ pageError }}</p>
     </section>
+
+    <SbDialog
+      :open="unlinkOpen"
+      :title="t('profile.oidcUnlinkTitle')"
+      @close="unlinking || (unlinkOpen = false)"
+    >
+      <p>{{ t('profile.oidcUnlinkConfirm') }}</p>
+      <p v-if="unlinkError" class="sb-profile__error" role="alert">{{ unlinkError }}</p>
+      <template #footer>
+        <SbButton variant="ghost" :disabled="unlinking" @click="unlinkOpen = false">
+          {{ t('profile.cancel') }}
+        </SbButton>
+        <SbButton :disabled="unlinking" @click="unlink">{{ t('profile.oidcUnlink') }}</SbButton>
+      </template>
+    </SbDialog>
 
     <SbDialog :open="unsent !== null" :title="t('profile.unsentTitle')" @close="unsent = null">
       <p>{{ t('profile.unsent', { n: unsent ?? 0 }, unsent ?? 0) }}</p>

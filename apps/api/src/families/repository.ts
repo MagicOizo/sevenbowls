@@ -334,6 +334,29 @@ export async function findActiveFamilyBySlug(
   return row ? toPublicFamily(row) : null;
 }
 
+/** What a sign-in through a provider needs of a family (Slice 26). */
+export interface FamilySignInTarget {
+  id: string;
+  slug: string;
+  signInMethod: FamilySignInMethod;
+}
+
+/** The active family with this slug or ID, for a provider sign-in; null otherwise. */
+export async function findActiveFamilySignIn(
+  db: Queryable,
+  by: { slug: string } | { id: string },
+): Promise<FamilySignInTarget | null> {
+  const [column, value] = 'slug' in by ? ['slug', by.slug] : ['id', by.id];
+  const result = await db.query<{ id: string; slug: string; sign_in_method: string }>(
+    `SELECT id, slug, sign_in_method FROM families WHERE ${column} = $1 AND status = 'active'`,
+    [value],
+  );
+  const row = result.rows[0];
+  return row
+    ? { id: row.id, slug: row.slug, signInMethod: signInMethodOf(row.sign_in_method) }
+    : null;
+}
+
 /** The default family when it is active, for the public `/`; null otherwise. */
 export async function findActiveDefaultFamily(db: Queryable): Promise<PublicFamily | null> {
   const result = await db.query<PublicFamilyRow>(
@@ -352,6 +375,7 @@ interface MemberRow {
   display_name: string;
   role_id: string;
   status: AdminFamilyMember['status'];
+  oidc_linked: boolean;
 }
 
 function familyRole(roleId: string): FamilyRole {
@@ -365,8 +389,10 @@ function familyRole(roleId: string): FamilyRole {
 /** The users of a family: name, address, role, status — nothing they made. */
 export async function listMembers(db: Queryable, familyId: string): Promise<AdminFamilyMember[]> {
   const result = await db.query<MemberRow>(
-    `SELECT id, email, display_name, role_id, status FROM users
-      WHERE family_id = $1 ORDER BY lower(display_name), id`,
+    `SELECT u.id, u.email, u.display_name, u.role_id, u.status,
+            EXISTS (SELECT 1 FROM oidc_identities o WHERE o.user_id = u.id) AS oidc_linked
+       FROM users u
+      WHERE u.family_id = $1 ORDER BY lower(u.display_name), u.id`,
     [familyId],
   );
   return result.rows.map((row) => ({
@@ -375,6 +401,7 @@ export async function listMembers(db: Queryable, familyId: string): Promise<Admi
     displayName: row.display_name,
     role: familyRole(row.role_id),
     status: row.status,
+    oidcLinked: row.oidc_linked,
   }));
 }
 

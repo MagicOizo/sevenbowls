@@ -27,6 +27,7 @@ const LIST: FamilyMemberList = {
       displayName: 'Anna Müller',
       role: 'family_admin',
       status: 'active',
+      oidcLinked: false,
     },
     {
       id: 'uAAAAAAAAAAB',
@@ -34,6 +35,7 @@ const LIST: FamilyMemberList = {
       displayName: 'Ben',
       role: 'member',
       status: 'active',
+      oidcLinked: true,
     },
     {
       id: 'uAAAAAAAAAAC',
@@ -41,6 +43,7 @@ const LIST: FamilyMemberList = {
       displayName: 'Cleo',
       role: 'child',
       status: 'disabled',
+      oidcLinked: false,
     },
     {
       id: 'uAAAAAAAAAAD',
@@ -48,6 +51,7 @@ const LIST: FamilyMemberList = {
       displayName: 'Dora',
       role: 'member',
       status: 'pending',
+      oidcLinked: false,
     },
   ],
   invitations: [
@@ -144,8 +148,11 @@ describe('the family page', () => {
     expect(labels(itemOf(wrapper, 'Ben'))).toEqual([
       'Rolle von Ben ändern',
       'Ben deaktivieren',
+      'Single-Sign-on-Verknüpfung lösen: Ben',
       'Ben entfernen',
     ]);
+    expect(itemOf(wrapper, 'Ben').text()).toContain('Single Sign-on verknüpft');
+    expect(itemOf(wrapper, 'Cleo').text()).not.toContain('Single Sign-on');
     expect(itemOf(wrapper, 'Cleo').text()).toContain('Deaktiviert');
     expect(labels(itemOf(wrapper, 'Cleo'))).toEqual([
       'Rolle von Cleo ändern',
@@ -262,6 +269,23 @@ describe('the family page', () => {
     expect(calls.at(-1)).toMatchObject({
       method: 'POST',
       path: '/api/v1/family/members/uAAAAAAAAAAB/disable',
+    });
+    wrapper.unmount();
+  });
+
+  test('unlinking a member from the provider asks first (Slice 26)', async () => {
+    const calls = stubMembers();
+    const wrapper = await mountFamily();
+    await itemOf(wrapper, 'Ben')
+      .get('button[aria-label="Single-Sign-on-Verknüpfung lösen: Ben"]')
+      .trigger('click');
+    expect(wrapper.get('dialog').text()).toContain('Verknüpfung lösen?');
+    expect(calls.some((c) => c.path.endsWith('/oidc'))).toBe(false);
+    await wrapper.get('dialog form').trigger('submit');
+    await flushPromises();
+    expect(calls.at(-1)).toMatchObject({
+      method: 'DELETE',
+      path: '/api/v1/family/members/uAAAAAAAAAAB/oidc',
     });
     wrapper.unmount();
   });

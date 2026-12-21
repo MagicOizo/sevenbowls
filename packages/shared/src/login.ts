@@ -37,6 +37,8 @@ export interface FamilyLoginInfo {
   locale: Locale;
   /** Whether mail is set up, so a code can be sent; without it only passkeys. */
   mailSignIn: boolean;
+  /** The provider button (Slice 26): only its label, nothing about the provider; null for none. */
+  oidc: { label: string | null } | null;
 }
 
 /** What the invitation page shows before the invitation is accepted. */
@@ -48,6 +50,8 @@ export interface InvitationInfo {
   locale: Locale;
   email: string;
   displayName: string;
+  /** Whether the invitation can also be accepted through the family's provider (Slice 26). */
+  oidc: { label: string | null } | null;
 }
 
 /** The longest display name of a user (CHECK of `users.display_name`). */
@@ -60,6 +64,8 @@ export interface SessionUser {
   displayName: string;
   role: Role;
   locale: string | null;
+  /** Whether the account is linked to an identity at a sign-in provider (Slice 26). */
+  oidcLinked: boolean;
 }
 
 /** The family of the session. */

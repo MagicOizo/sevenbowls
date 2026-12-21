@@ -1,7 +1,10 @@
 <script setup lang="ts">
+import { OIDC_ERROR_PARAM } from '@sevenbowls/shared';
 import { onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useRoute, useRouter } from 'vue-router';
 
+import { oidcLoginFailureKey } from '../lib/oidc-login-text';
 import { fetchRegistrationAvailable } from '../lib/registration';
 import { REGISTER_PATH } from '../router/paths';
 
@@ -11,12 +14,21 @@ import { REGISTER_PATH } from '../router/paths';
  * default on the instance. It asks for the family's link — the app keeps no
  * list of families, and offers no field to try slugs in. Where the instance
  * offers self-registration (Slice 10), it links there; that is the only way
- * in to it (decided 2026-12-18).
+ * in to it (decided 2026-12-18). A way back from a sign-in provider that
+ * failed before any family was known ends here, and says why (Slice 26).
  */
 const { t } = useI18n();
+const route = useRoute();
+const router = useRouter();
 const registration = ref(false);
+const message = ref<string | null>(null);
 
 onMounted(async () => {
+  const code = route.query[OIDC_ERROR_PARAM];
+  if (code !== undefined) {
+    message.value = t(oidcLoginFailureKey(code));
+    void router.replace({ query: {} });
+  }
   registration.value = await fetchRegistrationAvailable();
 });
 </script>
@@ -24,6 +36,7 @@ onMounted(async () => {
 <template>
   <section class="sb-welcome">
     <h1 tabindex="-1">{{ t('welcome.title') }}</h1>
+    <p v-if="message" class="sb-welcome__error" role="alert">{{ message }}</p>
     <p>{{ t('welcome.text') }}</p>
     <p class="sb-welcome__muted">{{ t('welcome.invited') }}</p>
     <p v-if="registration" class="sb-welcome__register">
@@ -52,6 +65,13 @@ h1:focus {
 
 p {
   margin: 0;
+}
+
+.sb-welcome__error {
+  padding: 0.75rem 1rem;
+  color: var(--sb-color-error-fg);
+  background-color: var(--sb-color-error-bg);
+  border-radius: var(--sb-radius-m);
 }
 
 .sb-welcome__muted {

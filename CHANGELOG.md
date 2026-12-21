@@ -6,6 +6,29 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.7.0-slice.4 — 2026-12-21
+
+Family members can sign in through the central sign-in provider.
+
+- **A second button on a family's sign-in page** ("Sign in with …", the label the server admin
+  set) for every family on "As set up by the operator" once the central provider is switched on.
+  Code and passkey stay as they are.
+- **The first sign-in links** a member by the e-mail address the provider confirms
+  (`email_verified`); from then on the identifier at the provider counts, whatever either address
+  says later. No account is ever created: a member comes by invitation or registration, as before.
+- **Invitations can be accepted through the provider:** the invitation page offers the same
+  button, and the identity that comes back is linked to exactly the invited person, even when the
+  provider knows them by another address. The app starts right away.
+- If a sign-in through the provider does not work, the sign-in page says why: provider switched
+  off or unreachable, no or unconfirmed address, no account with it, the account already linked to
+  another identity, an invitation no longer valid, and so on.
+- **Unlinking:** a family admin sees who is linked in the member list and can unlink a member;
+  everyone can unlink themself in their profile. The next sign-in through the provider links again
+  by address — the repair when an account at the provider was made anew.
+
+**Upgrading from 0.7.0-slice.3:** nothing to do. The redirect URI for the families' client at the
+provider is `<PUBLIC_URL>/api/v1/auth/oidc/callback`, as shown under Settings.
+
 ## 0.7.0-slice.3 — 2026-12-21
 
 A central sign-in provider for families, and each family chooses whether it uses it. Signing in

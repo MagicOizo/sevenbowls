@@ -29,6 +29,7 @@
         "no_account": "There is no server admin account for this e-mail address here. Accounts come only by invitation.",
         "identity_conflict": "This account is already linked to another identity at the sign-in provider. Sign in with a passkey and unlink it in the list of server admins.",
         "account_inactive": "This account is disabled or not set up yet. Redeem your setup link first.",
+        "invitation_invalid": "This invitation is no longer valid.",
         "rate_limited": "Too many sign-in attempts in a short time. Wait a few minutes, then try again.",
         "failed": "Signing in through the sign-in provider did not work. Please try again."
       }
@@ -100,7 +101,7 @@
         },
         "signInNote": {
           "admin": "While sign-in is allowed, the sign-in page shows a second button. The first sign-in links an admin account by the e-mail address the provider reports as verified; after that, the identity at the provider counts. Accounts come only by invitation, and only admins who have set up their account get in.",
-          "family": "The button on the families' sign-in page comes with one of the next updates. Accounts are created only by invitation or registration here too, never by the provider."
+          "family": "Once allowed, the sign-in page of every family on “As set up by the operator” shows another button, and so does the invitation page. The first sign-in links a member by the e-mail address the provider reports as confirmed; whoever accepts an invitation through the provider is linked to exactly that invitation. From then on the identifier at the provider counts. Accounts are created only by invitation or registration, never by the provider."
         },
         "enabled": "Allow sign-in through the provider",
         "redirectUri": "Redirect URI",

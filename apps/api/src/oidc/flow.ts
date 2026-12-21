@@ -8,7 +8,7 @@ import type { ProviderSettings } from './connection-test.js';
 /**
  * The sign-in flow through a provider (package OIDC, Slice 24; eunomia's
  * oidc-blueprint.md §2): authorization code with PKCE, state and nonce.
- * Shared by the admin route now and the families' later (Slice 26).
+ * Shared by the admin routes and the families' (Slice 26).
  */
 
 /** The scopes asked for: `email` links the first time, `profile` puts it into the ID token at some providers. */
@@ -28,6 +28,10 @@ export interface FlowState {
   state: string;
   nonce: string;
   verifier: string;
+  /** The family a member signs in to (Slice 26); absent for admins. */
+  family?: string;
+  /** The invitation taken to the provider, by ID, never its token (Slice 26). */
+  invitation?: string;
 }
 
 /**
@@ -44,6 +48,8 @@ export async function signFlowState(key: Uint8Array, flow: FlowState): Promise<s
     st: flow.state,
     nc: flow.nonce,
     pv: flow.verifier,
+    ...(flow.family !== undefined ? { fam: flow.family } : {}),
+    ...(flow.invitation !== undefined ? { inv: flow.invitation } : {}),
   })
     .setProtectedHeader({ alg: ALGORITHM })
     .setIssuer(FLOW_ISSUER)
@@ -66,10 +72,19 @@ export async function verifyFlowState(
       audience: FLOW_AUDIENCE,
       algorithms: [ALGORITHM],
     });
-    const { use, cfg, st, nc, pv } = payload;
+    const { use, cfg, st, nc, pv, fam, inv } = payload;
     if (use !== FLOW_USE || cfg !== config) return null;
     if (typeof st !== 'string' || typeof nc !== 'string' || typeof pv !== 'string') return null;
-    return { config, state: st, nonce: nc, verifier: pv };
+    if (fam !== undefined && typeof fam !== 'string') return null;
+    if (inv !== undefined && typeof inv !== 'string') return null;
+    return {
+      config,
+      state: st,
+      nonce: nc,
+      verifier: pv,
+      ...(fam !== undefined ? { family: fam } : {}),
+      ...(inv !== undefined ? { invitation: inv } : {}),
+    };
   } catch {
     return null;
   }
@@ -130,8 +145,10 @@ export async function beginSignIn(
   configuration: client.Configuration,
   config: OidcConfigName,
   redirectUri: string,
+  carry: Pick<FlowState, 'family' | 'invitation'> = {},
 ): Promise<{ url: URL; flow: FlowState }> {
   const flow: FlowState = {
+    ...carry,
     config,
     state: client.randomState(),
     nonce: client.randomNonce(),

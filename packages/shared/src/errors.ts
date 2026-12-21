@@ -30,6 +30,11 @@ export const ERROR_CODES = {
    * or secret is missing; `details.missing` names them, comma-separated (Slice 23).
    */
   OIDC_CONFIG_INCOMPLETE: 'oidc_config_incomplete',
+  /**
+   * A family's sign-in through its provider cannot start (Slice 26);
+   * `details.reason` is one of OIDC_LOGIN_FAILURES, the same as on the way back.
+   */
+  OIDC_SIGN_IN_FAILED: 'oidc_sign_in_failed',
   /** The mail server refused or did not answer; `details.response` has its words. */
   MAIL_SEND_FAILED: 'mail_send_failed',
   /** The slug is malformed or reserved; `details.problem` says which. */

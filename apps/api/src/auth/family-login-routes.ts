@@ -12,6 +12,7 @@ import { z } from 'zod';
 
 import { withTransaction } from '../db/transaction.js';
 import { acceptInvitation, findAcceptableInvitation } from '../families/invitations.js';
+import { findActiveFamilySignIn } from '../families/repository.js';
 import { ApiError } from '../lib/api-error.js';
 import {
   type FamilySignInFailure,
@@ -24,6 +25,8 @@ import {
 } from '../lib/audit.js';
 import { createMailer } from '../mail/mailer.js';
 import { parseBody } from '../passkeys/shared.js';
+import { familyOidcButton } from '../settings/oidc.js';
+import { readSettings } from '../settings/repository.js';
 import type { ApiDeps } from './deps.js';
 import {
   checkLoginCode,
@@ -207,6 +210,8 @@ export function addFamilyLoginRoutes(router: Router, deps: ApiDeps): void {
     const { token } = parseBody(tokenSchema, req.body);
     const invitation = await findAcceptableInvitation(pool, token);
     if (!invitation) throw fail(req, 'invitation', 'invitation_invalid', null);
+    const family = await findActiveFamilySignIn(pool, { id: invitation.familyId });
+    const { settings } = await readSettings(pool, config.configEncryptionKey);
     const info: InvitationInfo = {
       familyName: invitation.familyName,
       familySlug: invitation.familySlug,
@@ -214,6 +219,7 @@ export function addFamilyLoginRoutes(router: Router, deps: ApiDeps): void {
       locale: invitation.locale,
       email: invitation.email,
       displayName: invitation.displayName,
+      oidc: family === null ? null : familyOidcButton(settings, family.signInMethod),
     };
     res.set('Cache-Control', 'no-store');
     res.json(info);

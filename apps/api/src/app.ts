@@ -1,7 +1,12 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { ERROR_CODES, type ErrorBody, OIDC_ERROR_PARAM } from '@sevenbowls/shared';
+import {
+  ERROR_CODES,
+  type ErrorBody,
+  FAMILY_OIDC_CALLBACK_PATH,
+  OIDC_ERROR_PARAM,
+} from '@sevenbowls/shared';
 import express, { type Express, type Request, type Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
@@ -14,6 +19,7 @@ import type { Audience } from './auth/tokens.js';
 import type { RateLimit } from './config/env.js';
 import { errorHandler, notFoundHandler, sendNotFound } from './lib/error-handler.js';
 import { maintenanceGate } from './lib/maintenance.js';
+import { createOidcProviders } from './oidc/providers.js';
 import { versionRouter } from './routes/version.js';
 
 /**
@@ -48,6 +54,7 @@ const FAMILY_CEREMONY_PATHS = [
   '/api/v1/auth/code',
   '/api/v1/auth/passkey',
   '/api/v1/auth/invitation',
+  '/api/v1/auth/oidc',
 ];
 
 /**
@@ -180,6 +187,12 @@ function limiter({ max, windowMs }: RateLimit, skip?: (req: Request) => boolean)
         res.redirect(302, `/admin/?${OIDC_ERROR_PARAM}=rate_limited`);
         return;
       }
+      // The family provider's way back is a navigation too; its start is a fetch (Slice 26).
+      if (req.originalUrl.startsWith(FAMILY_OIDC_CALLBACK_PATH)) {
+        res.set('Cache-Control', 'no-store');
+        res.redirect(302, `/?${OIDC_ERROR_PARAM}=rate_limited`);
+        return;
+      }
       res.status(429).json(body);
     },
     ...(skip ? { skip } : {}),
@@ -265,7 +278,13 @@ export function createApp(options: AppOptions = {}): Express {
     // few times (each reload is a refresh) would lock an admin out of signing in.
     app.use(ADMIN_CEREMONY_PATHS, limiter(limits.adminAuth));
     app.use(ADMIN_SESSION_PATHS, limiter(limits.auth));
-    for (const mount of API_MOUNTS) app.use(mount.path, mount.create(api));
+    // One discovery cache for both routers: saving the settings under
+    // /admin/ empties it for the families' sign-in too (Slice 26).
+    const routerDeps: ApiDeps = {
+      ...api,
+      oidcProviders: api.oidcProviders ?? createOidcProviders(api),
+    };
+    for (const mount of API_MOUNTS) app.use(mount.path, mount.create(routerDeps));
   }
 
   // In production the built SPA is served by this same server (one origin, so

@@ -1,5 +1,6 @@
 import type { RequestHandler, Response, Router } from 'express';
 
+import { hasOidcIdentity } from '../oidc/identities.js';
 import type { ApiDeps } from './deps.js';
 import { clearRefreshCookie, readRefreshCookie, setRefreshCookie } from './http.js';
 import { getAuthUser } from './middleware.js';
@@ -24,6 +25,7 @@ export async function describeUser(
       displayName: user.displayName,
       role: user.role,
       locale: user.locale,
+      oidcLinked: await hasOidcIdentity(deps.pool, user.id),
     },
     family:
       user.family === null

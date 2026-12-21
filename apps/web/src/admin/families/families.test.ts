@@ -48,6 +48,7 @@ function detail(overrides: Partial<AdminFamily> = {}): AdminFamilyDetail {
         displayName: INVITATION.displayName,
         role: 'family_admin',
         status: 'pending',
+        oidcLinked: false,
       },
     ],
     invitations: [INVITATION],

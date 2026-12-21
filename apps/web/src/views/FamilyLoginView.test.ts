@@ -209,6 +209,88 @@ describe('signing in to a family', () => {
       wrapper.unmount();
     });
 
+    test('a family with a provider gets its button, which goes there (Slice 26)', async () => {
+      const assign = vi.fn();
+      vi.stubGlobal('location', { ...window.location, assign });
+      const calls = stubFamilyApi({
+        active: ['mueller'],
+        oidc: { label: 'Authentik' },
+        handler: (call) =>
+          call.path === '/api/v1/auth/oidc/start'
+            ? Response.json({ url: 'https://login.example.com/authorize?x=1' })
+            : undefined,
+      });
+      const { wrapper } = await mountAt('/f/mueller/login');
+      const button = wrapper.findAll('button').find((b) => b.text() === 'Mit Authentik anmelden');
+      await button!.trigger('click');
+      await flushPromises();
+      expect(sentTo(calls, '/api/v1/auth/oidc/start')).toEqual({ slug: 'mueller' });
+      expect(assign).toHaveBeenCalledWith('https://login.example.com/authorize?x=1');
+      wrapper.unmount();
+    });
+
+    test('without a label the button says single sign-on; none without a provider', async () => {
+      stubFamilyApi({ active: ['mueller'], oidc: { label: null } });
+      const first = await mountAt('/f/mueller/login');
+      expect(first.wrapper.text()).toContain('Mit Single Sign-on anmelden');
+      first.wrapper.unmount();
+      stubFamilyApi({ active: ['mueller'] });
+      const second = await mountAt('/f/mueller/login');
+      expect(second.wrapper.text()).not.toContain('Single Sign-on');
+      second.wrapper.unmount();
+    });
+
+    test('a refused start says why, on the page', async () => {
+      stubFamilyApi({
+        active: ['mueller'],
+        oidc: { label: null },
+        handler: (call) =>
+          call.path === '/api/v1/auth/oidc/start'
+            ? Response.json(
+                {
+                  error: {
+                    code: 'oidc_sign_in_failed',
+                    message: 'x',
+                    details: { reason: 'provider_unreachable' },
+                  },
+                },
+                { status: 400 },
+              )
+            : undefined,
+      });
+      const { wrapper } = await mountAt('/f/mueller/login');
+      const button = wrapper.findAll('button').find((b) => b.text().includes('Single Sign-on'));
+      await button!.trigger('click');
+      await flushPromises();
+      expect(wrapper.get('[role="alert"]').text()).toContain('nicht erreichbar');
+      expect(button!.attributes('disabled')).toBeUndefined();
+      wrapper.unmount();
+    });
+
+    test('the way back with an error says it once and drops it from the address', async () => {
+      stubFamilyApi({ active: ['mueller'], oidc: { label: null } });
+      const { router, wrapper } = await mountAt('/f/mueller/login?oidc_error=identity_conflict');
+      await flushPromises();
+      expect(wrapper.get('[role="alert"]').text()).toContain('anderen Identität');
+      expect(router.currentRoute.value.query).toEqual({});
+      wrapper.unmount();
+    });
+
+    test('an error at `/` goes on to the sign-in page, or to the welcome page', async () => {
+      stubFamilyApi({ defaultFamily: 'mueller', active: ['mueller'] });
+      const withFamily = await mountAt('/?oidc_error=flow_invalid');
+      expect(withFamily.router.currentRoute.value.path).toBe('/f/mueller/login');
+      expect(withFamily.wrapper.get('[role="alert"]').text()).toContain('zu lange gedauert');
+      withFamily.wrapper.unmount();
+      document.body.innerHTML = '';
+
+      stubFamilyApi();
+      const without = await mountAt('/?oidc_error=made_up');
+      expect(without.router.currentRoute.value.path).toBe('/welcome');
+      expect(without.wrapper.get('[role="alert"]').text()).toContain('hat nicht geklappt');
+      without.wrapper.unmount();
+    });
+
     test('an unknown slug says so', async () => {
       stubFamilyApi({ active: [] });
       const { wrapper } = await mountAt('/f/nobody/login');
@@ -300,6 +382,33 @@ describe('signing in to a family', () => {
       wrapper.unmount();
     });
 
+    test('with a provider, the invitation can be accepted there (Slice 26)', async () => {
+      const calls = stubFamilyApi({
+        handler: (call) => {
+          if (call.path === '/api/v1/auth/invitation/info') {
+            return Response.json({ ...INFO, oidc: { label: 'Authentik' } });
+          }
+          if (call.path === '/api/v1/auth/oidc/start') {
+            return Response.json({ url: 'https://login.example.com/authorize' });
+          }
+          return undefined;
+        },
+      });
+      openWithFragment('/f/mueller/invite#invite-token');
+      const { wrapper } = await mountAt('/f/mueller/invite');
+      expect(wrapper.text()).toContain('andere E-Mail-Adresse');
+      // Only now: the page has read its token from the real address.
+      const assign = vi.fn();
+      vi.stubGlobal('location', { ...window.location, assign });
+      const button = wrapper.findAll('button').find((b) => b.text() === 'Mit Authentik annehmen');
+      await button!.trigger('click');
+      await flushPromises();
+      expect(sentTo(calls, '/api/v1/auth/oidc/start')).toEqual({ invitation: 'invite-token' });
+      expect(assign).toHaveBeenCalledWith('https://login.example.com/authorize');
+      expect(sentTo(calls, '/api/v1/auth/invitation/accept')).toBeUndefined();
+      wrapper.unmount();
+    });
+
     test('an invalid or keyless link says so', async () => {
       stubFamilyApi({
         handler: (call) =>
@@ -374,6 +483,40 @@ describe('signing in to a family', () => {
       expect(calls.some((call) => call.path === '/api/v1/auth/logout')).toBe(true);
       expect(router.currentRoute.value.path).toBe('/f/mueller/login');
       expect(session.value).toBeNull();
+      wrapper.unmount();
+    });
+  });
+
+  describe('the profile and single sign-on (Slice 26)', () => {
+    test('a linked member sees it and can unlink after asking', async () => {
+      const linked = { ...TEST_SESSION, user: { ...TEST_SESSION.user, oidcLinked: true } };
+      const calls = stubFamilyApi({
+        session: linked,
+        active: ['mueller'],
+        handler: (call) =>
+          call.path === '/api/v1/me/oidc' ? Response.json(TEST_SESSION) : undefined,
+      });
+      const { wrapper } = await mountAt('/profile');
+      expect(wrapper.text()).toContain('mit einem Anmeldedienst verknüpft');
+      const open = wrapper.findAll('button').find((b) => b.text() === 'Verknüpfung lösen');
+      await open!.trigger('click');
+      expect(calls.some((call) => call.path === '/api/v1/me/oidc')).toBe(false);
+      await flushPromises();
+      const confirm = wrapper
+        .findAll('button')
+        .filter((b) => b.text() === 'Verknüpfung lösen')
+        .at(-1);
+      await confirm!.trigger('click');
+      await flushPromises();
+      expect(calls.at(-1)).toMatchObject({ method: 'DELETE', path: '/api/v1/me/oidc' });
+      expect(wrapper.text()).not.toContain('mit einem Anmeldedienst verknüpft');
+      wrapper.unmount();
+    });
+
+    test('without a link, the profile says nothing about it', async () => {
+      stubFamilyApi({ session: TEST_SESSION, active: ['mueller'] });
+      const { wrapper } = await mountAt('/profile');
+      expect(wrapper.text()).not.toContain('Single Sign-on');
       wrapper.unmount();
     });
   });

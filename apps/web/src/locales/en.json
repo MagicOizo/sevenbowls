@@ -334,7 +334,25 @@
     "signIn": "Sign in",
     "resend": "Send a new code",
     "otherAddress": "Other address",
-    "linkWorking": "Signing in with the link from the mail …"
+    "linkWorking": "Signing in with the link from the mail …",
+    "oidc": "Sign in with single sign-on",
+    "oidcLabel": "Sign in with {label}",
+    "oidcWorking": "On to the sign-in provider …",
+    "oidcFailure": {
+      "disabled": "Signing in through the sign-in provider is not set up for this family right now. Sign in with a passkey or a code.",
+      "flow_invalid": "Signing in took too long or was started in another tab. Please try again.",
+      "provider_refused": "The sign-in provider refused the sign-in.",
+      "provider_unreachable": "The sign-in provider cannot be reached right now. Sign in with a passkey or a code, or try again later.",
+      "exchange_failed": "The sign-in provider's answer could not be verified. Please try again.",
+      "email_missing": "The sign-in provider sent no e-mail address, so no account can be matched. Sign in once with a passkey or a code, or accept your invitation through the sign-in provider.",
+      "email_unverified": "The sign-in provider does not confirm your e-mail address, so it is not linked to an account.",
+      "no_account": "There is no account with this e-mail address in this family. Accounts come only by invitation.",
+      "identity_conflict": "This account is already linked to another identity at the sign-in provider. Sign in with a passkey or a code and unlink it in your profile, or ask your family admin to.",
+      "account_inactive": "This account is disabled, or its invitation has not been accepted yet. Open the link from your invitation first.",
+      "invitation_invalid": "This invitation is no longer valid: it was accepted, withdrawn or has run out.",
+      "rate_limited": "Too many sign-in attempts in a short time. Wait a few minutes, then try again.",
+      "failed": "Signing in through the sign-in provider did not work. Please try again."
+    }
   },
   "invite": {
     "intro": "Hello {name}, you are invited to {family} on Sevenbowls.",
@@ -348,7 +366,10 @@
     "offerText": "With a passkey you sign in by fingerprint, face or device PIN from now on — no waiting for a mail. You can also create one later in your profile.",
     "createPasskey": "Create a passkey",
     "creating": "Creating the passkey …",
-    "later": "Later"
+    "later": "Later",
+    "acceptOidc": "Accept with single sign-on",
+    "acceptOidcLabel": "Accept with {label}",
+    "oidcHint": "Through the sign-in provider you link your account there to this invitation, even if it has another e-mail address. From then on you sign in that way too."
   },
   "welcome": {
     "page": "Welcome",
@@ -432,7 +453,12 @@
     "language": "Language",
     "languageDevice": "Like this device",
     "languageHint": "Sevenbowls shows itself in this language on all your devices and writes your mails in it. “Like this device” follows the switch below, else your family's language, else the browser.",
-    "saved": "Saved."
+    "saved": "Saved.",
+    "oidcTitle": "Single sign-on",
+    "oidcLinked": "Your account is linked to a sign-in provider: signing in there signs you in here too. Passkeys and codes by mail still work.",
+    "oidcUnlink": "Unlink",
+    "oidcUnlinkTitle": "Unlink?",
+    "oidcUnlinkConfirm": "The link to the sign-in provider is removed. When you sign in there again, your account is linked again by its e-mail address. Passkeys and current sessions stay."
   },
   "errors": {
     "passkey": {
@@ -572,7 +598,12 @@
     "withdrawConfirm": "Withdraw the invitation to {name}? The link stops working.",
     "save": "Save",
     "cancel": "Cancel",
-    "done": "Done"
+    "done": "Done",
+    "oidcLinked": "Single sign-on linked",
+    "unlink": "Unlink",
+    "unlinkLabel": "Unlink single sign-on: {name}",
+    "unlinkTitle": "Unlink?",
+    "unlinkConfirm": "The link between {name} and the sign-in provider is removed. The next sign-in there links the account again by its e-mail address. Passkeys and current sessions stay."
   },
   "familySettings": {
     "title": "Look",

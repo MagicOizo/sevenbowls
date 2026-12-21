@@ -67,6 +67,10 @@ const FAMILY_ANONYMOUS: Record<string, string> = {
     'the invitation page names family and person before any session exists; needs the token',
   'POST /api/v1/auth/invitation/accept':
     'accepting an invitation is what creates the account and its first session; needs the token',
+  'POST /api/v1/auth/oidc/start':
+    "starts a sign-in through the family's provider (slug or invitation token); answers with the provider's address, flow state in a signed cookie (Slice 26)",
+  'GET /api/v1/auth/oidc/callback':
+    'the way back from the provider, authenticated by the flow cookie and the code exchange; only active members linked, with a verified address, or through their invitation pass (Slice 26)',
   'POST /api/v1/auth/passkey/options':
     'starts a sign-in: a challenge, no account named (discoverable passkeys)',
   'POST /api/v1/auth/passkey/verify':

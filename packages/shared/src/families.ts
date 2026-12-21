@@ -156,6 +156,8 @@ export interface AdminFamilyMember {
   displayName: string;
   role: FamilyRole;
   status: 'pending' | 'active' | 'disabled';
+  /** Whether the member is linked to an identity at a sign-in provider (Slice 26). */
+  oidcLinked: boolean;
 }
 
 /** An invitation still open. The token is never part of it. */

@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { faKey } from '@fortawesome/free-solid-svg-icons';
+import { faArrowRightToBracket, faKey } from '@fortawesome/free-solid-svg-icons';
 import { type InvitationInfo, isFamilyTheme } from '@sevenbowls/shared';
-import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 
@@ -10,7 +10,14 @@ import { errorText, isCancelled } from '../lib/error-text';
 import { pageTheme } from '../lib/family-theme';
 import { applyFamilyLocale } from '../lib/locale';
 import { passkeysSupported } from '../lib/passkeys';
-import { ApiError, acceptInvitation, addPasskey, readInvitation } from '../lib/session';
+import { oidcLoginFailureKey } from '../lib/oidc-login-text';
+import {
+  ApiError,
+  acceptInvitation,
+  addPasskey,
+  readInvitation,
+  startOidcSignIn,
+} from '../lib/session';
 import { START_PATH } from '../router/paths';
 
 /**
@@ -19,7 +26,9 @@ import { START_PATH } from '../router/paths';
  * family comes from the token, not from the slug in the path, so a link stays
  * good after the family's slug changed (Slice 6). Accepting signs in; then,
  * once and only here, the page offers a passkey (decided 2026-12-18) — later
- * the profile is the place for it.
+ * the profile is the place for it. When the family has a sign-in provider,
+ * the invitation can also be accepted there (Slice 26): the identity that
+ * comes back is linked to exactly this person, and the app starts at once.
  */
 const { t } = useI18n();
 const router = useRouter();
@@ -28,6 +37,8 @@ type State = 'loading' | 'noToken' | 'invalid' | 'unavailable' | 'ready' | 'offe
 const state = ref<State>('loading');
 const info = ref<InvitationInfo | null>(null);
 const working = ref(false);
+/** Set while the browser is on its way to the provider. */
+const leaving = ref(false);
 const message = ref<string | null>(null);
 const quiet = ref(false);
 const heading = ref<HTMLElement | null>(null);
@@ -64,6 +75,7 @@ async function lookUp(): Promise<void> {
 
 // Signed in, the session's family carries the same theme on.
 onBeforeUnmount(() => {
+  window.removeEventListener('pageshow', restored);
   pageTheme.value = null;
 });
 
@@ -89,6 +101,42 @@ async function accept(): Promise<void> {
     working.value = false;
   }
 }
+
+const oidcLabel = computed(() => {
+  const oidc = info.value?.oidc;
+  if (!oidc) return null;
+  return oidc.label === null
+    ? t('invite.acceptOidc')
+    : t('invite.acceptOidcLabel', { label: oidc.label });
+});
+
+async function acceptWithOidc(): Promise<void> {
+  message.value = null;
+  working.value = true;
+  try {
+    await startOidcSignIn({ invitation: token });
+    leaving.value = true;
+  } catch (error) {
+    if (error instanceof ApiError && error.code === 'oidc_sign_in_failed') {
+      if (error.details.reason === 'invitation_invalid') {
+        state.value = 'invalid';
+        return;
+      }
+      message.value = t(oidcLoginFailureKey(error.details.reason));
+    } else {
+      message.value = errorText(t, error);
+    }
+  } finally {
+    working.value = false;
+  }
+}
+
+/** Back from the provider by the browser's back button: the page comes from its cache. */
+function restored(event: PageTransitionEvent): void {
+  if (event.persisted) leaving.value = false;
+}
+
+onMounted(() => window.addEventListener('pageshow', restored));
 
 async function createPasskey(): Promise<void> {
   message.value = null;
@@ -124,9 +172,21 @@ async function createPasskey(): Promise<void> {
       <h1 tabindex="-1">{{ t('family.inviteTitle', { name: info.familyName }) }}</h1>
       <p>{{ t('invite.intro', { name: info.displayName, family: info.familyName }) }}</p>
       <p class="sb-invite__account">{{ t('invite.account', { email: info.email }) }}</p>
-      <SbButton class="sb-invite__wide" :disabled="working" @click="accept">
+      <SbButton class="sb-invite__wide" :disabled="working || leaving" @click="accept">
         {{ working ? t('invite.accepting') : t('invite.accept') }}
       </SbButton>
+      <template v-if="oidcLabel">
+        <SbButton
+          class="sb-invite__wide"
+          variant="secondary"
+          :icon="faArrowRightToBracket"
+          :disabled="working || leaving"
+          @click="acceptWithOidc"
+        >
+          {{ leaving ? t('login.oidcWorking') : oidcLabel }}
+        </SbButton>
+        <p class="sb-invite__hint">{{ t('invite.oidcHint') }}</p>
+      </template>
     </template>
     <template v-else-if="state === 'offer'">
       <h1 ref="heading" tabindex="-1">{{ t('invite.offerTitle') }}</h1>
@@ -191,7 +251,12 @@ p {
   border-radius: var(--sb-radius-m);
 }
 
-.sb-invite__note {
+.sb-invite__note,
+.sb-invite__hint {
   color: var(--sb-color-text-muted);
+}
+
+.sb-invite__hint {
+  font-size: 0.875rem;
 }
 </style>

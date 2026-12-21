@@ -131,6 +131,8 @@ export interface OidcTestAnswer {
  *  - `no_account`: nobody here has that address (no account is ever created);
  *  - `identity_conflict`: the account found is linked to another identity;
  *  - `account_inactive`: the account is disabled or not yet set up;
+ *  - `invitation_invalid`: the invitation taken to the provider was accepted,
+ *    withdrawn or ran out meanwhile (families only, Slice 26);
  *  - `rate_limited`: too many sign-ins from this address for now.
  */
 export const OIDC_LOGIN_FAILURES = [
@@ -144,6 +146,7 @@ export const OIDC_LOGIN_FAILURES = [
   'no_account',
   'identity_conflict',
   'account_inactive',
+  'invitation_invalid',
   'rate_limited',
   'failed',
 ] as const;
@@ -164,4 +167,16 @@ export const OIDC_ERROR_PARAM = 'oidc_error';
  */
 export interface SignInOptions {
   oidc: { label: string | null } | null;
+}
+
+/**
+ * Where a family's sign-in through a provider starts (Slice 26): a POST with
+ * `{ slug }` or `{ invitation }` — a fetch, not a link, so an invitation's
+ * token never stands in a URL — answering with the provider's address.
+ */
+export const FAMILY_OIDC_START_PATH = '/api/v1/auth/oidc/start';
+
+/** What `POST /api/v1/auth/oidc/start` answers: where the page sends the browser. */
+export interface OidcStartAnswer {
+  url: string;
 }

@@ -8,7 +8,7 @@ import {
   type RouteRecordRaw,
 } from 'vue-router';
 
-import type { LegalPage } from '@sevenbowls/shared';
+import { type LegalPage, OIDC_ERROR_PARAM } from '@sevenbowls/shared';
 
 import AppLayout from '../layouts/AppLayout.vue';
 import AuthLayout from '../layouts/AuthLayout.vue';
@@ -165,9 +165,21 @@ async function signInTarget(redirect?: string): Promise<RouteLocationRaw> {
 /** The first page with a session: the week plan, and without the server the one area that works. */
 const homeTarget = (): string => (startedOffline.value ? areaPath('shopping') : START_PATH);
 
-/** `/`: the app with a session, else a sign-in. */
-async function startTarget(): Promise<RouteLocationRaw> {
-  return (await ensureSession()) ? homeTarget() : signInTarget();
+/**
+ * `/`: the app with a session, else a sign-in. The way back from a family's
+ * provider ends here too (Slice 26): a failure it could not place in a
+ * family carries `?oidc_error=`, which goes on to the sign-in page.
+ */
+async function startTarget(to: RouteLocationNormalized): Promise<RouteLocationRaw> {
+  if (await ensureSession()) return homeTarget();
+  const target = await signInTarget();
+  const error = to.query[OIDC_ERROR_PARAM];
+  if (typeof error !== 'string') return target;
+  const location = typeof target === 'string' ? { path: target } : target;
+  return {
+    ...location,
+    query: { ...('query' in location ? location.query : {}), [OIDC_ERROR_PARAM]: error },
+  };
 }
 
 /**
