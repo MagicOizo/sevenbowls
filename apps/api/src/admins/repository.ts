@@ -8,7 +8,8 @@ import { generateId } from '../lib/ids.js';
 /**
  * Server admins as the admin list shows them (Slice 7): accounts without a
  * family. What it says of an admin is who they are and how they sign in —
- * how many passkeys, when last — never the keys.
+ * how many passkeys, whether a provider identity is linked (Slice 24), when
+ * last — never the keys.
  */
 
 /** `UNIQUE NULLS NOT DISTINCT (family_id, email)`: among admins, an address once. */
@@ -21,6 +22,7 @@ interface AdminRow {
   status: AdminAccount['status'];
   created_at: Date;
   passkeys: number;
+  oidc_linked: boolean;
   last_sign_in_at: Date | null;
   link_expires_at: Date | null;
 }
@@ -28,7 +30,11 @@ interface AdminRow {
 const ADMIN_SELECT = `
   SELECT u.id, u.email, u.display_name, u.status, u.created_at,
          (SELECT count(*)::int FROM passkeys k WHERE k.user_id = u.id) AS passkeys,
-         (SELECT max(k.last_used_at) FROM passkeys k WHERE k.user_id = u.id) AS last_sign_in_at,
+         EXISTS (SELECT 1 FROM oidc_identities o WHERE o.user_id = u.id) AS oidc_linked,
+         GREATEST(
+           (SELECT max(k.last_used_at) FROM passkeys k WHERE k.user_id = u.id),
+           (SELECT max(o.last_used_at) FROM oidc_identities o WHERE o.user_id = u.id)
+         ) AS last_sign_in_at,
          (SELECT max(t.expires_at) FROM admin_setup_tokens t
            WHERE t.user_id = u.id AND t.used_at IS NULL AND t.kind <> 'recovery'
              AND t.expires_at > now()) AS link_expires_at
@@ -42,6 +48,7 @@ function toAccount(row: AdminRow): AdminAccount {
     displayName: row.display_name,
     status: row.status,
     passkeys: row.passkeys,
+    oidcLinked: row.oidc_linked,
     lastSignInAt: row.last_sign_in_at?.toISOString() ?? null,
     createdAt: row.created_at.toISOString(),
     linkExpiresAt: row.status === 'pending' ? (row.link_expires_at?.toISOString() ?? null) : null,

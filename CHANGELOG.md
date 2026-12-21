@@ -6,6 +6,31 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.7.0-slice.2 — 2026-12-21
+
+Server admins can sign in through their OpenID Connect provider.
+
+- **A second button on the admin sign-in page** appears once the provider is switched on, with the
+  label set in Settings or "Sign in with single sign-on". The browser goes to the provider and comes
+  back signed in; the session is an ordinary admin session (at most 8 hours, ends with the browser).
+- **The first sign-in links the account by its e-mail address**, and only an address the provider
+  marks as verified (`email_verified`). After that the identity at the provider counts, so a changed
+  address on either side does not matter. No account is ever created: server admins still come only
+  by invitation, and an admin who has not redeemed their setup link yet, or is disabled, is refused.
+- An account that is already linked to another identity at the provider is refused, never taken
+  over — this happens when an account there was deleted and made again with the same address.
+  **Unlink** in the list of server admins repairs it; the next sign-in links again by address. The
+  list shows which admins are linked, and the last sign-in counts both ways in.
+- When signing in does not work, the sign-in page says why in one sentence, for example no account
+  with that address or a provider that cannot be reached. Details go to the server log
+  (`OIDC_SIGN_IN_FAILED`).
+- Passkeys stay: every server admin keeps them as a way in, whatever the provider does.
+
+**Upgrading from 0.7.0-slice.1:** migration 020 runs on start. Enter
+`<PUBLIC_URL>/admin/api/v1/auth/oidc/callback` as the redirect URI at the provider (Settings shows
+it), and let the provider include `email` and `email_verified` in the ID token (scopes `openid profile
+email`).
+
 ## 0.7.0-slice.1 — 2026-12-21
 
 The start of sign-in through an OpenID Connect provider: server admins can set one up and test it.

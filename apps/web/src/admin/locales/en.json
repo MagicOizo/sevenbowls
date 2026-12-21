@@ -14,8 +14,24 @@
       "signedOutTitle": "Sign in",
       "signIn": "Sign in with a passkey",
       "signingIn": "Waiting for the passkey …",
+      "signInOidc": "Sign in with single sign-on",
+      "signInOidcLabel": "Sign in with {label}",
       "failed": "Signing in did not work. Choose a passkey that was created for this admin area.",
-      "signOut": "Sign out"
+      "signOut": "Sign out",
+      "oidcFailure": {
+        "disabled": "Signing in through the sign-in provider is switched off. Sign in with a passkey.",
+        "flow_invalid": "Signing in took too long or was started in another tab. Please try again.",
+        "provider_refused": "The sign-in provider refused the sign-in.",
+        "provider_unreachable": "The sign-in provider cannot be reached right now. Sign in with a passkey or try again later.",
+        "exchange_failed": "The sign-in provider's answer could not be verified. Try again; if that does not help, check the server log.",
+        "email_missing": "The sign-in provider sent no e-mail address, so no account can be matched.",
+        "email_unverified": "The sign-in provider does not confirm your e-mail address, so it is not linked to an account.",
+        "no_account": "There is no server admin account for this e-mail address here. Accounts come only by invitation.",
+        "identity_conflict": "This account is already linked to another identity at the sign-in provider. Sign in with a passkey and unlink it in the list of server admins.",
+        "account_inactive": "This account is disabled or not set up yet. Redeem your setup link first.",
+        "rate_limited": "Too many sign-in attempts in a short time. Wait a few minutes, then try again.",
+        "failed": "Signing in through the sign-in provider did not work. Please try again."
+      }
     },
     "settings": {
       "intro": "What is set here applies to the whole instance.",
@@ -80,7 +96,7 @@
         "intro": {
           "admin": "Besides their passkey, server admins can sign in through an OpenID Connect provider such as Authentik or Keycloak. The passkey always remains a way in. Create a client at the provider for admins only, apart from the one for families."
         },
-        "pending": "The sign-in button follows with the next preview. The connection can already be set up and tested.",
+        "signInNote": "While sign-in is allowed, the sign-in page shows a second button. The first sign-in links an admin account by the e-mail address the provider reports as verified; after that, the identity at the provider counts. Accounts come only by invitation, and only admins who have set up their account get in.",
         "enabled": "Allow sign-in through the provider",
         "redirectUri": "Redirect URI",
         "redirectUriHint": "Enter exactly this address at the provider. It follows from PUBLIC_URL.",
@@ -382,6 +398,7 @@
       "email": "E-mail",
       "status": "Status",
       "passkeys": "Passkeys",
+      "oidcLinked": "Single sign-on linked",
       "lastSignIn": "Last sign-in",
       "never": "never",
       "actions": "Actions",
@@ -415,6 +432,10 @@
       "withdrawLabel": "Withdraw invitation: {name}",
       "withdrawTitle": "Withdraw invitation?",
       "withdrawConfirm": "The invitation to {name} is removed, and the link stops working.",
+      "unlink": "Unlink",
+      "unlinkLabel": "Unlink single sign-on: {name}",
+      "unlinkTitle": "Unlink?",
+      "unlinkConfirm": "The link between {name} and the sign-in provider is removed. The next sign-in there links the account again by its e-mail address. Passkeys and current sessions stay.",
       "cancel": "Cancel",
       "done": "Done",
       "required": "Please fill in.",

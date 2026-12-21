@@ -3,6 +3,7 @@ import type {
   FamilyStatus,
   MailPurpose,
   OidcConfigName,
+  OidcLoginFailure,
   OidcTestFailure,
   Permission,
   SettingKey,
@@ -239,11 +240,13 @@ export function auditAdminSetupCompleted(fields: {
   });
 }
 
-/** A server admin signed in with a passkey. */
-export function auditAdminSignedIn(fields: { user: string; passkey: string; ip: SourceIp }): void {
+/** A server admin signed in with a passkey, or through the admin provider (Slice 24). */
+export function auditAdminSignedIn(
+  fields: { user: string; ip: SourceIp } & ({ passkey: string } | { method: 'oidc' }),
+): void {
   logEvent('info', 'ADMIN_SIGNED_IN', {
     user: fields.user,
-    passkey: fields.passkey,
+    ...('passkey' in fields ? { method: 'passkey', passkey: fields.passkey } : { method: 'oidc' }),
     ip: fields.ip,
   });
 }
@@ -910,6 +913,51 @@ export function auditOidcTested(fields: {
     issuer: fields.issuer,
     error: fields.error,
     detail: fields.detail ?? undefined,
+    ip: fields.ip,
+  });
+}
+
+/**
+ * A sign-in through a provider ended without a session (Slice 24). `detail`
+ * holds the technical words when the reason alone says too little (an
+ * exchange that failed, a provider's own error); never a token.
+ */
+export function auditOidcSignInFailed(fields: {
+  config: OidcConfigName;
+  reason: OidcLoginFailure;
+  user: string | null;
+  detail: string | null;
+  ip: SourceIp;
+}): void {
+  logEvent('warn', 'OIDC_SIGN_IN_FAILED', {
+    config: fields.config,
+    reason: fields.reason,
+    user: fields.user ?? 'unknown',
+    ...(fields.detail === null ? {} : { detail: fields.detail }),
+    ip: fields.ip,
+  });
+}
+
+/** A sign-in linked an account to its identity at a provider, by its address (Slice 24). */
+export function auditOidcLinked(fields: {
+  config: OidcConfigName;
+  user: string;
+  issuer: string;
+  ip: SourceIp;
+}): void {
+  logEvent('warn', 'OIDC_LINKED', {
+    config: fields.config,
+    user: fields.user,
+    issuer: fields.issuer,
+    ip: fields.ip,
+  });
+}
+
+/** A server admin unlinked an account from its provider identity (Slice 24). */
+export function auditOidcUnlinked(fields: { user: string; target: string; ip: SourceIp }): void {
+  logEvent('warn', 'OIDC_UNLINKED', {
+    user: fields.user,
+    target: fields.target,
     ip: fields.ip,
   });
 }

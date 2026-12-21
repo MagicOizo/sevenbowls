@@ -14,8 +14,24 @@
       "signedOutTitle": "Anmelden",
       "signIn": "Mit Passkey anmelden",
       "signingIn": "Warte auf den Passkey …",
+      "signInOidc": "Mit Single Sign-on anmelden",
+      "signInOidcLabel": "Mit {label} anmelden",
       "failed": "Die Anmeldung hat nicht geklappt. Wähle einen Passkey, der für diesen Admin-Bereich angelegt wurde.",
-      "signOut": "Abmelden"
+      "signOut": "Abmelden",
+      "oidcFailure": {
+        "disabled": "Die Anmeldung über den Anmeldedienst ist abgeschaltet. Melde dich mit einem Passkey an.",
+        "flow_invalid": "Die Anmeldung hat zu lange gedauert oder wurde in einem anderen Tab begonnen. Versuche es noch einmal.",
+        "provider_refused": "Der Anmeldedienst hat die Anmeldung abgelehnt.",
+        "provider_unreachable": "Der Anmeldedienst ist gerade nicht erreichbar. Melde dich mit einem Passkey an oder versuche es später.",
+        "exchange_failed": "Die Antwort des Anmeldedienstes ließ sich nicht prüfen. Versuche es noch einmal; hilft das nicht, sieh im Server-Log nach.",
+        "email_missing": "Der Anmeldedienst hat keine E-Mail-Adresse mitgeschickt, daher lässt sich kein Konto zuordnen.",
+        "email_unverified": "Der Anmeldedienst bestätigt deine E-Mail-Adresse nicht, daher wird sie nicht mit einem Konto verknüpft.",
+        "no_account": "Für diese E-Mail-Adresse gibt es hier kein Server-Admin-Konto. Konten entstehen nur per Einladung.",
+        "identity_conflict": "Dieses Konto ist schon mit einer anderen Identität beim Anmeldedienst verknüpft. Melde dich mit einem Passkey an und löse die Verknüpfung in der Liste der Server-Admins.",
+        "account_inactive": "Dieses Konto ist gesperrt oder noch nicht eingerichtet. Löse zuerst deinen Einrichtungslink ein.",
+        "rate_limited": "Zu viele Anmeldeversuche in kurzer Zeit. Warte ein paar Minuten und versuche es dann noch einmal.",
+        "failed": "Die Anmeldung über den Anmeldedienst hat nicht geklappt. Versuche es noch einmal."
+      }
     },
     "settings": {
       "intro": "Was hier steht, gilt für die ganze Instanz.",
@@ -80,7 +96,7 @@
         "intro": {
           "admin": "Server-Admins können sich zusätzlich zum Passkey über einen OpenID-Connect-Anbieter anmelden, etwa Authentik oder Keycloak. Der Passkey bleibt immer ein Weg hinein. Lege beim Anbieter einen eigenen Client nur für Admins an, getrennt von dem für Familien."
         },
-        "pending": "Der Knopf zur Anmeldung folgt mit der nächsten Vorschau. Die Verbindung lässt sich schon jetzt einrichten und prüfen.",
+        "signInNote": "Ist die Anmeldung erlaubt, zeigt die Anmeldeseite einen zweiten Knopf. Die erste Anmeldung verknüpft ein Admin-Konto über die E-Mail-Adresse, die der Anbieter als bestätigt meldet; danach zählt die Kennung beim Anbieter. Konten entstehen nur per Einladung, und nur eingerichtete Admins kommen hinein.",
         "enabled": "Anmeldung über den Anbieter erlauben",
         "redirectUri": "Redirect-URI",
         "redirectUriHint": "Trage genau diese Adresse beim Anbieter ein. Sie folgt aus PUBLIC_URL.",
@@ -382,6 +398,7 @@
       "email": "E-Mail",
       "status": "Status",
       "passkeys": "Passkeys",
+      "oidcLinked": "Single Sign-on verknüpft",
       "lastSignIn": "Letzte Anmeldung",
       "never": "noch nie",
       "actions": "Aktionen",
@@ -415,6 +432,10 @@
       "withdrawLabel": "Einladung zurückziehen: {name}",
       "withdrawTitle": "Einladung zurückziehen?",
       "withdrawConfirm": "Die Einladung an {name} wird entfernt, der Link funktioniert nicht mehr.",
+      "unlink": "Verknüpfung lösen",
+      "unlinkLabel": "Single-Sign-on-Verknüpfung lösen: {name}",
+      "unlinkTitle": "Verknüpfung lösen?",
+      "unlinkConfirm": "Die Verknüpfung von {name} mit dem Anmeldedienst wird gelöst. Die nächste Anmeldung dort verknüpft das Konto wieder über die E-Mail-Adresse. Passkeys und laufende Sitzungen bleiben.",
       "cancel": "Abbrechen",
       "done": "Fertig",
       "required": "Bitte ausfüllen.",

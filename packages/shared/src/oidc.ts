@@ -113,3 +113,54 @@ export interface OidcConfigView {
 export interface OidcTestAnswer {
   status: OidcTestStatus;
 }
+
+/**
+ * Why a sign-in through a provider did not end in a session (Slice 24). The
+ * callback is a navigation, not a fetch, so it answers with a redirect to the
+ * sign-in page carrying one of these as `?oidc_error=`; the page turns it
+ * into a sentence. Everything outside this list becomes `failed`, its detail
+ * stays in the log.
+ *  - `disabled`: the provider is switched off or incomplete;
+ *  - `flow_invalid`: the flow cookie is missing, expired or does not match;
+ *  - `provider_refused`: the provider answered with an error (e.g. access denied);
+ *  - `provider_unreachable`: discovery failed;
+ *  - `exchange_failed`: the code could not be exchanged or the ID token was invalid;
+ *  - `email_missing`: no address in the ID token, so a first link is impossible;
+ *  - `email_unverified`: the provider does not vouch for the address;
+ *  - `no_account`: nobody here has that address (no account is ever created);
+ *  - `identity_conflict`: the account found is linked to another identity;
+ *  - `account_inactive`: the account is disabled or not yet set up;
+ *  - `rate_limited`: too many sign-ins from this address for now.
+ */
+export const OIDC_LOGIN_FAILURES = [
+  'disabled',
+  'flow_invalid',
+  'provider_refused',
+  'provider_unreachable',
+  'exchange_failed',
+  'email_missing',
+  'email_unverified',
+  'no_account',
+  'identity_conflict',
+  'account_inactive',
+  'rate_limited',
+  'failed',
+] as const;
+
+export type OidcLoginFailure = (typeof OIDC_LOGIN_FAILURES)[number];
+
+export function isOidcLoginFailure(value: unknown): value is OidcLoginFailure {
+  return typeof value === 'string' && (OIDC_LOGIN_FAILURES as readonly string[]).includes(value);
+}
+
+/** The query parameter that carries an {@link OidcLoginFailure} back to the sign-in page. */
+export const OIDC_ERROR_PARAM = 'oidc_error';
+
+/**
+ * What a sign-in page may know before anyone signs in: whether there is a
+ * provider button, and its label (null: the default wording). Nothing about
+ * the provider itself.
+ */
+export interface SignInOptions {
+  oidc: { label: string | null } | null;
+}

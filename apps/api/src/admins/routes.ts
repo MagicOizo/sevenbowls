@@ -15,11 +15,12 @@ import { createRequireAuth, createRequirePermission, getAuthUser } from '../auth
 import { revokeUserRefreshTokens } from '../auth/repository.js';
 import { withTransaction } from '../db/transaction.js';
 import { ApiError, badRequest, notFound } from '../lib/api-error.js';
-import { auditAdminInvited, auditAdminStatusChanged } from '../lib/audit.js';
+import { auditAdminInvited, auditAdminStatusChanged, auditOidcUnlinked } from '../lib/audit.js';
 import { isEntityId } from '../lib/ids.js';
 import { deliveryOf } from '../mail/delivery.js';
 import { createMailer } from '../mail/mailer.js';
 import { adminInvitationMail } from '../mail/templates.js';
+import { unlinkOidcIdentities } from '../oidc/identities.js';
 import {
   deletePendingAdmin,
   deleteSetupLinks,
@@ -205,5 +206,23 @@ export function addAdminAccountRoutes(router: Router, deps: ApiDeps): void {
       ip: req.ip,
     });
     res.status(204).end();
+  });
+
+  /**
+   * Unlinks an admin's provider identity (Slice 24): the repair when the
+   * account at the provider was replaced and sign-in reports a conflict. The
+   * next sign-in links again by address. Allowed for one's own account too —
+   * a server admin always keeps their passkeys, so nobody is locked out.
+   */
+  router.delete('/admins/:id/oidc', ...guards, async (req, res) => {
+    const id = adminIdOf(req);
+    const user = getAuthUser(res);
+    const removed = await withTransaction(pool, async (client) => {
+      await getAdmin(client, id, { lock: true });
+      return unlinkOidcIdentities(client, id);
+    });
+    if (removed > 0) auditOidcUnlinked({ user: user.id, target: id, ip: req.ip });
+    res.set('Cache-Control', 'no-store');
+    res.json(await getAdmin(pool, id));
   });
 }

@@ -36,6 +36,12 @@ const ADMIN_WITHOUT_PERMISSION: Record<string, string> = {
     'starts a sign-in: a challenge, no account named (discoverable passkeys)',
   'POST /admin/api/v1/auth/passkey/verify':
     'the sign-in itself, authenticated by the passkey signature; only active server admins pass',
+  'GET /admin/api/v1/auth/options':
+    'the sign-in page asks whether there is a provider button and its label; nothing about the provider (Slice 24)',
+  'GET /admin/api/v1/auth/oidc/start':
+    'sends the browser to the admin provider with state, nonce and PKCE in a signed cookie (Slice 24)',
+  'GET /admin/api/v1/auth/oidc/callback':
+    'the way back from the provider, authenticated by the flow cookie and the code exchange; only active, linked or verified-address server admins pass (Slice 24)',
 };
 
 /** Family routes reachable without signing in, each with why. */

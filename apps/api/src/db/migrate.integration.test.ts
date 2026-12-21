@@ -18,6 +18,7 @@ const EXPECTED_TABLES = [
   'invitations',
   'login_codes',
   'meal_slots',
+  'oidc_identities',
   'passkeys',
   'permissions',
   'plan_entries',

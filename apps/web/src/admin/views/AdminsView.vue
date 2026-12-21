@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {
+  faLinkSlash,
   faPaperPlane,
   faUserCheck,
   faUserPlus,
@@ -30,7 +31,9 @@ import { adminPageName } from '../router';
  * The server admins of the instance (Slice 7): invite one — the link leads
  * straight to a passkey —, send the link again, withdraw an invitation,
  * disable and enable. Nobody can disable themselves, so an active admin is
- * always left.
+ * always left. Since Slice 24 an identity at the admins' provider can be
+ * unlinked, also one's own: the repair when sign-in reports a conflict, and
+ * harmless, since every admin keeps their passkeys.
  */
 const { t, locale } = useI18n();
 const localeGroup = useId();
@@ -42,7 +45,8 @@ const pageError = ref<string | null>(null);
 type Dialog =
   | { kind: 'invite' }
   | { kind: 'result'; answer: AdminInvitationAnswer; resent: boolean }
-  | { kind: 'disable' | 'withdraw'; admin: AdminAccount };
+  | { kind: Confirmation; admin: AdminAccount };
+type Confirmation = 'disable' | 'withdraw' | 'unlink';
 const dialog = ref<Dialog | null>(null);
 const form = ref<AdminInvitationInput>(emptyForm());
 const errors = ref<{ email?: string; displayName?: string }>({});
@@ -80,7 +84,7 @@ function openInvite(): void {
   dialog.value = { kind: 'invite' };
 }
 
-function openConfirm(kind: 'disable' | 'withdraw', admin: AdminAccount): void {
+function openConfirm(kind: Confirmation, admin: AdminAccount): void {
   dialogError.value = null;
   dialog.value = { kind, admin };
 }
@@ -146,12 +150,14 @@ async function enable(admin: AdminAccount): Promise<void> {
 
 async function confirm(): Promise<void> {
   const current = dialog.value;
-  if (current === null || (current.kind !== 'disable' && current.kind !== 'withdraw')) return;
+  if (current === null || current.kind === 'invite' || current.kind === 'result') return;
   dialogError.value = null;
   working.value = true;
   try {
     if (current.kind === 'disable') {
       await adminApi<AdminAccount>(`/admins/${current.admin.id}/disable`, { method: 'POST' });
+    } else if (current.kind === 'unlink') {
+      await adminApi<AdminAccount>(`/admins/${current.admin.id}/oidc`, { method: 'DELETE' });
     } else {
       await adminApi<void>(`/admins/${current.admin.id}`, { method: 'DELETE' });
     }
@@ -169,9 +175,33 @@ function dialogTitle(current: Dialog): string {
   if (current.kind === 'result') {
     return current.resent ? t('admin.admins.resentTitle') : t('admin.admins.invitedTitle');
   }
-  return current.kind === 'disable'
-    ? t('admin.admins.disableTitle')
-    : t('admin.admins.withdrawTitle');
+  return confirmText(current.kind).title;
+}
+
+/** The texts of a confirmation, spelt out so every key stays visible. */
+function confirmText(
+  kind: Confirmation,
+  name = '',
+): { title: string; action: string; body: string } {
+  if (kind === 'disable') {
+    return {
+      title: t('admin.admins.disableTitle'),
+      action: t('admin.admins.disable'),
+      body: t('admin.admins.disableConfirm', { name }),
+    };
+  }
+  if (kind === 'unlink') {
+    return {
+      title: t('admin.admins.unlinkTitle'),
+      action: t('admin.admins.unlink'),
+      body: t('admin.admins.unlinkConfirm', { name }),
+    };
+  }
+  return {
+    title: t('admin.admins.withdrawTitle'),
+    action: t('admin.admins.withdraw'),
+    body: t('admin.admins.withdrawConfirm', { name }),
+  };
 }
 </script>
 
@@ -221,7 +251,13 @@ function dialogTitle(current: Dialog): string {
               }}
             </span>
           </td>
-          <td>{{ admin.passkeys }}</td>
+          <td>
+            {{ admin.passkeys }}
+            <span v-if="admin.oidcLinked" class="sb-admins__muted">
+              <br />
+              {{ t('admin.admins.oidcLinked') }}
+            </span>
+          </td>
           <td>{{ when(admin.lastSignInAt) }}</td>
           <td class="sb-admins__actions">
             <template v-if="admin.status === 'pending'">
@@ -259,6 +295,15 @@ function dialogTitle(current: Dialog): string {
               :aria-label="t('admin.admins.enableLabel', { name: admin.displayName })"
               :title="t('admin.admins.enable')"
               @click="enable(admin)"
+            />
+            <SbButton
+              v-if="admin.oidcLinked"
+              variant="ghost"
+              :icon="faLinkSlash"
+              icon-only
+              :aria-label="t('admin.admins.unlinkLabel', { name: admin.displayName })"
+              :title="t('admin.admins.unlink')"
+              @click="openConfirm('unlink', admin)"
             />
           </td>
         </tr>
@@ -306,11 +351,7 @@ function dialogTitle(current: Dialog): string {
       </form>
       <template v-else-if="dialog">
         <p>
-          {{
-            dialog.kind === 'disable'
-              ? t('admin.admins.disableConfirm', { name: dialog.admin.displayName })
-              : t('admin.admins.withdrawConfirm', { name: dialog.admin.displayName })
-          }}
+          {{ confirmText(dialog.kind, dialog.admin.displayName).body }}
         </p>
         <p v-if="dialogError" class="sb-admins__error" role="alert">{{ dialogError }}</p>
       </template>
@@ -331,7 +372,7 @@ function dialogTitle(current: Dialog): string {
             {{ t('admin.admins.cancel') }}
           </SbButton>
           <SbButton :disabled="working" @click="confirm">
-            {{ dialog.kind === 'disable' ? t('admin.admins.disable') : t('admin.admins.withdraw') }}
+            {{ confirmText(dialog.kind).action }}
           </SbButton>
         </template>
       </template>

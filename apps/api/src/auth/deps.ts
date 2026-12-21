@@ -2,6 +2,7 @@ import type { AppConfig } from '../config/env.js';
 import type { Pool } from '../db/pool.js';
 import type { SafeFetch } from '../lib/safe-fetch.js';
 import type { ConnectionTestDeps } from '../oidc/connection-test.js';
+import type { OidcLibrary } from '../oidc/flow.js';
 import type { FileServices } from '../files/service.js';
 import type { LiveHub } from '../live/hub.js';
 import type { MailTransport, MailTransportOptions } from '../mail/mailer.js';
@@ -24,8 +25,9 @@ export interface ApiDeps {
   /** Replaces the guarded fetch of the recipe import; for tests, whose pages are on loopback. */
   fetchRemote?: SafeFetch;
   /**
-   * Replaces openid-client's discovery and the guarded fetch of the sign-in
-   * providers (Slice 23); for tests, which reach no provider.
+   * Replaces openid-client's discovery and code exchange and the guarded
+   * fetch of the sign-in providers (Slices 23, 24); for tests, which reach no
+   * provider.
    */
-  oidc?: Partial<ConnectionTestDeps>;
+  oidc?: Partial<ConnectionTestDeps & OidcLibrary>;
 }

@@ -49,6 +49,9 @@ export interface AdminAccount {
   displayName: string;
   status: 'pending' | 'active' | 'disabled';
   passkeys: number;
+  /** Whether a sign-in provider identity is linked (Slice 24). */
+  oidcLinked: boolean;
+  /** The last sign-in, by passkey or through the provider. */
   lastSignInAt: string | null;
   createdAt: string;
   /** For a pending admin: until when the open link works, or null when it ran out. */

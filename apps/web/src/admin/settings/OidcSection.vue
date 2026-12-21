@@ -205,7 +205,7 @@ function selectAll(event: FocusEvent): void {
       </SbBadge>
     </div>
     <p class="sb-oidc__intro">{{ t(`admin.settings.oidc.intro.${config}`) }}</p>
-    <p class="sb-oidc__pending">{{ t('admin.settings.oidc.pending') }}</p>
+    <p class="sb-oidc__note">{{ t('admin.settings.oidc.signInNote') }}</p>
 
     <form class="sb-oidc__form" novalidate @submit.prevent="save">
       <SbToggle v-model="form.enabled" :label="t('admin.settings.oidc.enabled')" />
@@ -384,7 +384,7 @@ p {
   font-size: 0.875rem;
 }
 
-.sb-oidc__pending {
+.sb-oidc__note {
   padding: 0.75rem 1rem;
   background-color: var(--sb-color-primary-soft);
   border-radius: var(--sb-radius-m);

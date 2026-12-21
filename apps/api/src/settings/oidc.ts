@@ -53,6 +53,35 @@ export function missingOidcFields(
   return OIDC_REQUIRED_FIELDS.filter((field) => settings[keys[field]] === null);
 }
 
+/** A provider that is switched on and complete, as the sign-in route uses it. */
+export interface EnabledOidcProvider {
+  issuer: string;
+  clientId: string;
+  /** Decrypted; for openid-client only. */
+  clientSecret: string;
+  /** The button's label; null means the default wording. */
+  label: string | null;
+}
+
+/**
+ * The provider of a configuration when it takes sign-ins (Slice 24): switched
+ * on, with issuer, client ID and secret. The PATCH refuses to switch on an
+ * incomplete one, but a row edited by hand must not open a broken way in.
+ */
+export function enabledOidcProvider(
+  settings: ResolvedSettings,
+  name: OidcConfigName,
+): EnabledOidcProvider | null {
+  const keys = oidcKeys(name);
+  const issuer = settings[keys.issuer];
+  const clientId = settings[keys.clientId];
+  const clientSecret = settings[keys.clientSecret];
+  if (settings[keys.enabled] !== true) return null;
+  if (issuer === null || clientId === null || clientSecret === null) return null;
+  const label = settings[keys.buttonLabel];
+  return { issuer, clientId, clientSecret, label: label === null || label === '' ? null : label };
+}
+
 /** The status of the last test as stored, or null; a row edited by hand reads as none. */
 export function oidcTestStatusFrom(
   settings: ResolvedSettings,

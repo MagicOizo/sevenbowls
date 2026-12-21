@@ -24,6 +24,7 @@ import { missingLegalPages, readLegal } from '../legal/routes.js';
 import { createMailer, mailConfigProblem, mailStatusFrom } from '../mail/mailer.js';
 import { testMail } from '../mail/templates.js';
 import { testOidcConnection } from '../oidc/connection-test.js';
+import type { ProviderCache } from '../oidc/flow.js';
 import { registrationProblems } from '../registration/availability.js';
 import { SETTING_KEYS, isReadonlyKey, isSecretKey, validateIncoming } from './registry.js';
 import {
@@ -84,7 +85,11 @@ export function snapshotOf(
  * Slice 5). Every route signs in as admin and checks `admin.settings`
  * (invariant I-5, auth/route-guards.test.ts).
  */
-export function addSettingsRoutes(router: Router, deps: ApiDeps): void {
+export function addSettingsRoutes(
+  router: Router,
+  deps: ApiDeps,
+  providers?: Pick<ProviderCache, 'invalidate'>,
+): void {
   const { pool, config } = deps;
   const guards = [
     createRequireAuth(pool, deps.keys, 'admin'),
@@ -123,6 +128,8 @@ export function addSettingsRoutes(router: Router, deps: ApiDeps): void {
       also: voidedOidcStatus,
       check: assertOidcConfigurations,
     });
+    // A corrected issuer must count for the next sign-in, not after a restart.
+    providers?.invalidate();
 
     const changed = [...updates.entries()];
     if (changed.length > 0) {

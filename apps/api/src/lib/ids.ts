@@ -39,6 +39,8 @@ export const ENTITY_PREFIX = {
   shoppingList: 'l',
   /** An item of a shopping list ("Position"). */
   shoppingItem: 'p',
+  /** An account's identity at a sign-in provider (OIDC). */
+  oidcIdentity: 'o',
 } as const;
 
 export type EntityName = keyof typeof ENTITY_PREFIX;

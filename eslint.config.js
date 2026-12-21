@@ -93,6 +93,9 @@ export default tseslint.config(
             // a missing field by name, the sentence for a test's cause
             // (admin/settings/oidc-test-text.ts, typed against the codes).
             '/^admin\\.settings\\.oidc\\.(title|intro|fields|failure)\\./',
+            // Why a sign-in through the provider came back without a session
+            // (Slice 24, admin/account/oidc-login-text.ts, typed against the codes).
+            '/^admin\\.session\\.oidcFailure\\./',
             // The families pages (admin/families): a status, role or user
             // status by name, an action's texts, the sentence for an error code.
             '/^admin\\.families\\.(status|userStatus|roles|statusIntro|actions|errors)\\./',

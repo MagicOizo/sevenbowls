@@ -43,6 +43,7 @@ const ME: AdminAccount = {
   displayName: TEST_ADMIN.displayName,
   status: 'active',
   passkeys: 1,
+  oidcLinked: false,
   lastSignInAt: '2026-12-18T08:00:00Z',
   createdAt: '2026-12-17T08:00:00Z',
   linkExpiresAt: null,
@@ -145,6 +146,56 @@ describe('admin passkeys and accounts', () => {
     expect(wrapper.find('[role="alert"]').exists()).toBe(false);
     expect(wrapper.get('[role="status"]').text()).toContain('Abgebrochen');
     wrapper.unmount();
+  });
+
+  test('with the provider switched on, a second button leads there (Slice 24)', async () => {
+    stubApi({
+      signedIn: false,
+      handler: (call) =>
+        call.path === '/admin/api/v1/auth/options'
+          ? json({ oidc: { label: 'Authentik' } })
+          : undefined,
+    });
+    const wrapper = await mountAdmin('/families');
+    const link = wrapper.get('a[href="/admin/api/v1/auth/oidc/start"]');
+    expect(link.text()).toBe('Mit Authentik anmelden');
+    expect(await axeViolations(document.body)).toEqual([]);
+    wrapper.unmount();
+
+    stubApi({
+      signedIn: false,
+      handler: (call) =>
+        call.path === '/admin/api/v1/auth/options' ? json({ oidc: { label: null } }) : undefined,
+    });
+    const plain = await mountAdmin('/families');
+    expect(plain.get('a[href="/admin/api/v1/auth/oidc/start"]').text()).toBe(
+      'Mit Single Sign-on anmelden',
+    );
+    plain.unmount();
+
+    stubApi({
+      signedIn: false,
+      handler: (call) =>
+        call.path === '/admin/api/v1/auth/options' ? json({ oidc: null }) : undefined,
+    });
+    const off = await mountAdmin('/families');
+    expect(off.find('a[href="/admin/api/v1/auth/oidc/start"]').exists()).toBe(false);
+    off.unmount();
+  });
+
+  test('coming back with an error code: one sentence, and the code leaves the address', async () => {
+    stubApi({ signedIn: false });
+    const wrapper = await mountAdmin('/families?oidc_error=identity_conflict&x=1');
+    expect(wrapper.get('[role="alert"]').text()).toContain('schon mit einer anderen Identität');
+    expect(window.location.search).toBe('?x=1');
+    wrapper.unmount();
+
+    // A code the page does not know gets the general sentence.
+    const unknown = await mountAdmin('/families?oidc_error=something_new');
+    expect(unknown.get('[role="alert"]').text()).toBe(
+      'Die Anmeldung über den Anmeldedienst hat nicht geklappt. Versuche es noch einmal.',
+    );
+    unknown.unmount();
   });
 
   test('a setup link: the token leaves the address bar, a passkey is made, the admin is in', async () => {
@@ -365,6 +416,43 @@ describe('admin passkeys and accounts', () => {
     expect(calls.some((call) => call.path === `/admin/api/v1/admins/${PEER.id}/disable`)).toBe(
       true,
     );
+    wrapper.unmount();
+  });
+
+  test('the admins page shows a linked provider identity and unlinks it (Slice 24)', async () => {
+    const linked: AdminAccount = { ...PEER, oidcLinked: true };
+    const calls: Call[] = stubApi({
+      signedIn: true,
+      handler: (call) => {
+        if (call.path === '/admin/api/v1/admins' && call.method === 'GET') {
+          return json({ admins: [ME, linked] });
+        }
+        if (call.path === `/admin/api/v1/admins/${PEER.id}/oidc`) {
+          return json({ ...PEER, oidcLinked: false });
+        }
+        return undefined;
+      },
+    });
+    const wrapper = await mountAdmin('/admins');
+    expect(wrapper.text()).toContain('Single Sign-on verknüpft');
+    // Only where something is linked.
+    expect(
+      wrapper
+        .find(`button[aria-label="Single-Sign-on-Verknüpfung lösen: ${ME.displayName}"]`)
+        .exists(),
+    ).toBe(false);
+    expect(await axeViolations(document.body)).toEqual([]);
+    await wrapper
+      .get(`button[aria-label="Single-Sign-on-Verknüpfung lösen: ${PEER.displayName}"]`)
+      .trigger('click');
+    await flushPromises();
+    expect(document.querySelector('dialog')?.textContent).toContain(
+      `Die Verknüpfung von ${PEER.displayName} mit dem Anmeldedienst wird gelöst.`,
+    );
+    await button(wrapper, 'Verknüpfung lösen').trigger('click');
+    await flushPromises();
+    const unlink = calls.find((call) => call.path === `/admin/api/v1/admins/${PEER.id}/oidc`);
+    expect(unlink?.method).toBe('DELETE');
     wrapper.unmount();
   });
 });

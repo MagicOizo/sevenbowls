@@ -505,7 +505,8 @@
       "invitation": "per Einladung",
       "setup": "per Einrichtungslink",
       "recovery": "per Wiederherstellungslink",
-      "registration": "per Registrierung"
+      "registration": "per Registrierung",
+      "oidc": "per Single Sign-on"
     },
     "signOut": "Abmelden",
     "signOutDevice": "Gerät abmelden",

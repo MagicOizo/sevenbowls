@@ -122,7 +122,8 @@ Vorgang um), Datumsfelder als `DATE`, Zeitstempel als `timestamptz`.
 - `passkeys`, `login_codes` (seit Slice 8: Code mit der Zeilen-ID als Salz gehasht, dazu der Hash
   des Link-Tokens, 10 Minuten, Versuchszähler), `refresh_tokens`, `invitations`
   (seit Slice 6: Token-Hash, Ablauf, angenommen/widerrufen, zu einem `pending`-Nutzer, der Familie
-  und Rolle trägt), `oidc_identities`
+  und Rolle trägt), `oidc_identities` (seit Slice 24: Konto ↔ `issuer` + `sub`, eindeutig je
+  Familie bzw. unter den Server-Admins und höchstens eine Identität je Konto und Issuer)
 - `system_settings` — SMTP, zentrale Anmeldemethode, Selbstregistrierung an/aus und Tagesgrenze
   (Slice 10), Standard-Familie (`families.defaultId`, Slice 6), der OIDC-Anbieter der Server-Admins
   samt Status der letzten Verbindungsprüfung (`oidc.admin…`, Slice 23)
@@ -1068,6 +1069,41 @@ Admin-Anmeldung per OIDC geht damit nur aus dem freigegebenen Netz, das ist gewo
   Client-ID, Secret wie das Mail-Passwort, Beschriftung; „Verbindung prüfen“ gesperrt bei
   ungespeicherten Änderungen oder fehlenden Feldern; Sätze je Ursache in `oidc-test-text.ts` (eine
   Tabelle über `OidcTestFailure`). Bis Slice 24 sagt ein Satz, dass der Knopf folgt.
+
+### Slice 24 — Admin-Login per OIDC (umgesetzt 2026-12-21, `0.7.0-slice.2`)
+
+**Entscheidungen des Autors (2026-12-21):** ein **pending** Admin (Einrichtungslink nicht
+eingelöst) wird abgewiesen, jeder Admin hat also immer einen Passkey; die Erstverknüpfung über die
+Adresse verlangt **`email_verified: true`**; „Verknüpfung lösen“ darf jeder Admin für jeden, auch
+für sich (die Passkeys bleiben).
+
+- **Tabelle** `oidc_identities` (Migration 020, Präfix `o`): `user_id`, `family_id` (vom Nutzer
+  übernommen, NULL für Admins), `issuer`, `subject`, `last_used_at`; `UNIQUE NULLS NOT DISTINCT
+  (family_id, issuer, subject)` — dieselbe Person kann Admin und Familienmitglied sein, mit gleichem
+  `sub` — und `UNIQUE (user_id, issuer)`. Instanzweit im RLS-Inventar (bei der Anmeldung gelesen,
+  bevor eine Familie gesetzt ist). `refresh_tokens.sign_in_method` kennt `oidc`.
+- **Kern** `oidc/flow.ts` (für Slice 26): Flow-Zustand (state, nonce, PKCE-Verifier) als JWT mit
+  dem Schlüssel der Welt, eigener Audience und `use: 'oidc-flow'`, 10 Minuten, Cookie
+  `sb_admin_oidc` (`lax`, Pfad `/admin/api/v1/auth/oidc`); Discovery-Cache je Router, beim Speichern
+  der Einstellungen geleert, Fehlschläge nicht gemerkt; Callback-URL für den Tausch aus `PUBLIC_URL`
+  mit der Query des Requests. Scopes `openid profile email`. openid-clients `discovery` und
+  `authorizationCodeGrant` sind über `deps.oidc` ersetzbar.
+- **Kontoauflösung** `oidc/identities.ts`: erst `(issuer, sub)`, sonst Adresse (nur bestätigt), ein
+  per Adresse gefundenes Konto mit anderer Identität → Konflikt statt Überschreiben
+  (`ON CONFLICT DO NOTHING`); inaktive Konten werden weder verknüpft noch berührt.
+- **Routen** `oidc/admin-routes.ts`: `GET /admin/api/v1/auth/options` (`{ oidc: { label } | null }`,
+  nichts über den Anbieter), `GET …/auth/oidc/start` und `…/callback`. Erfolg setzt nur das
+  Refresh-Cookie und leitet auf `/admin/`; Fehler leiten auf `/admin/?oidc_error=<code>`
+  (`OIDC_LOGIN_FAILURES` in `shared/oidc.ts`), Einzelheiten im Audit `OIDC_SIGN_IN_FAILED`. Dazu
+  `OIDC_LINKED`, `OIDC_UNLINKED`, `ADMIN_SIGNED_IN` mit `method`. Start/Callback unter dem strengen
+  Admin-Limit (darüber ebenfalls ein Redirect, Code `rate_limited`, statt einer JSON-Seite), die
+  Optionen unter dem Auth-Limit.
+- **Admin-Liste:** `AdminAccount.oidcLinked`, `lastSignInAt` aus Passkeys und Identitäten;
+  `DELETE /admin/api/v1/admins/:id/oidc` (`admin.users`).
+- **Ansicht:** zweiter Knopf auf der Anmeldeseite (ein Link, „Mit {label} anmelden“), Satz je
+  Fehlercode (`admin/account/oidc-login-text.ts`), der Code verschwindet aus der Adresse; in der
+  Admin-Liste „Single Sign-on verknüpft“ und „Verknüpfung lösen“; die Einstellungsseite erklärt
+  den Knopf und die Verknüpfung.
 
 ## Paket Betriebsreife (→ 0.8.0)
 

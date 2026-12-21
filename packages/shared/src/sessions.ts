@@ -6,7 +6,8 @@
 
 /**
  * How a session began. `setup` and `recovery` are the admin's setup links;
- * `registration` is the confirmation of a self-registered family (Slice 10).
+ * `registration` is the confirmation of a self-registered family (Slice 10);
+ * `oidc` a sign-in provider (Slice 24).
  */
 export const SIGN_IN_METHODS = [
   'code',
@@ -16,6 +17,7 @@ export const SIGN_IN_METHODS = [
   'setup',
   'recovery',
   'registration',
+  'oidc',
 ] as const;
 
 export type SignInMethod = (typeof SIGN_IN_METHODS)[number];

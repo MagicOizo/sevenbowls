@@ -31,6 +31,8 @@ export const INSTANCE_TABLES: Readonly<Record<string, string>> = {
     'sign-in codes (hashed) by mail, checked before any family is set; the family comes from the user',
   registrations:
     'self-registrations awaiting their code; the family does not exist until the code is confirmed',
+  oidc_identities:
+    'identities at a sign-in provider, looked up at sign-in before any family is set; family_id only keeps them unique per family',
   system_settings: 'the configuration of the whole instance (mail, later sign-in), no family data',
 };
 

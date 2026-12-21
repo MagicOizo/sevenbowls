@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { ERROR_CODES, type ErrorBody } from '@sevenbowls/shared';
+import { ERROR_CODES, type ErrorBody, OIDC_ERROR_PARAM } from '@sevenbowls/shared';
 import express, { type Express, type Request, type Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
@@ -70,10 +70,18 @@ const FILES_PATH = '/api/v1/files/';
 const IMPORT_PATHS = ['/api/v1/recipe-import', '/api/v1/dishes/:id/image/import'];
 
 /** The admin sign-in and setup-link endpoints, under the strict admin rate limit. */
-const ADMIN_CEREMONY_PATHS = ['/admin/api/v1/auth/passkey', '/admin/api/v1/auth/setup'];
+const ADMIN_CEREMONY_PATHS = [
+  '/admin/api/v1/auth/passkey',
+  '/admin/api/v1/auth/setup',
+  '/admin/api/v1/auth/oidc',
+];
 
 /** The admin session endpoints, under the ordinary auth limit (and counted apart from the family's). */
-const ADMIN_SESSION_PATHS = ['/admin/api/v1/auth/refresh', '/admin/api/v1/auth/logout'];
+const ADMIN_SESSION_PATHS = [
+  '/admin/api/v1/auth/refresh',
+  '/admin/api/v1/auth/logout',
+  '/admin/api/v1/auth/options',
+];
 
 /** The system settings route, which takes a larger body than the rest. */
 const SETTINGS_PATH = '/admin/api/v1/settings';
@@ -146,7 +154,15 @@ export const API_MOUNTS: ReadonlyArray<{
  */
 const IPV6_SUBNET = 56;
 
-/** A rate limiter that answers 429 with the error envelope. */
+/** The admin provider's sign-in routes: navigations, not fetches (Slice 24). */
+const ADMIN_OIDC_PATH = '/admin/api/v1/auth/oidc/';
+
+/**
+ * A rate limiter that answers 429 with the error envelope — except on the
+ * provider's sign-in routes, where a browser navigates and would show that
+ * envelope as a page: there it goes back to the sign-in page with a code, like
+ * every other failure of that way.
+ */
 function limiter({ max, windowMs }: RateLimit, skip?: (req: Request) => boolean) {
   const body: ErrorBody = {
     error: { code: ERROR_CODES.RATE_LIMITED, message: 'Too many requests, try again later' },
@@ -158,6 +174,14 @@ function limiter({ max, windowMs }: RateLimit, skip?: (req: Request) => boolean)
     standardHeaders: true,
     legacyHeaders: false,
     message: body,
+    handler: (req, res) => {
+      if (req.originalUrl.startsWith(ADMIN_OIDC_PATH)) {
+        res.set('Cache-Control', 'no-store');
+        res.redirect(302, `/admin/?${OIDC_ERROR_PARAM}=rate_limited`);
+        return;
+      }
+      res.status(429).json(body);
+    },
     ...(skip ? { skip } : {}),
   });
 }

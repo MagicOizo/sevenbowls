@@ -505,7 +505,8 @@
       "invitation": "by invitation",
       "setup": "by setup link",
       "recovery": "by recovery link",
-      "registration": "by registration"
+      "registration": "by registration",
+      "oidc": "by single sign-on"
     },
     "signOut": "Sign out",
     "signOutDevice": "Sign out device",

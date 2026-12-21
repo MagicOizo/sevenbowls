@@ -4,6 +4,7 @@ import {
   type ErrorCode,
   type ErrorDetails,
   type SetupLinkInfo,
+  type SignInOptions,
 } from '@sevenbowls/shared';
 import type {
   PublicKeyCredentialCreationOptionsJSON,
@@ -172,6 +173,26 @@ export async function signInWithPasskey(): Promise<void> {
     }),
   );
 }
+
+/** Whether the sign-in page offers the provider's button (Slice 24); null when it cannot tell. */
+export async function readSignInOptions(): Promise<SignInOptions | null> {
+  try {
+    const response = await fetch(`${BASE}/auth/options`, {
+      headers: { Accept: 'application/json' },
+      credentials: 'same-origin',
+    });
+    return response.ok ? ((await response.json()) as SignInOptions) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Where the provider's button leads: a navigation, not a fetch — the browser
+ * goes to the provider and comes back to the admin page, signed in or with
+ * `?oidc_error=`.
+ */
+export const OIDC_START_URL = `${BASE}/auth/oidc/start`;
 
 /** What a setup link is for, before anything happens. */
 export function readSetupLink(token: string): Promise<SetupLinkInfo> {
