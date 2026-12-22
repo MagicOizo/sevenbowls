@@ -83,9 +83,21 @@ export const AUDIT_EVENTS = [
   'MAIL_NOT_CONFIGURED',
   'OIDC_TEST_OK',
   'OIDC_TEST_FAILED',
+  'OIDC_SIGN_IN_FAILED',
+  'OIDC_LINKED',
+  'OIDC_UNLINKED',
+  'FAMILY_OIDC_CHANGED',
+  'FAMILY_OIDC_REMOVED',
+  'FAMILY_OIDC_SECRET_UNREADABLE',
 ] as const;
 
 export type AuditEvent = (typeof AUDIT_EVENTS)[number];
+
+/**
+ * Which provider an OIDC line is about: one of the system settings'
+ * configurations, or a family's own (`own`, Slice 27; the line names the family).
+ */
+export type OidcAuditConfig = OidcConfigName | 'own';
 
 /** The client address as `req.ip` resolves it through `trust proxy`; may be undefined. */
 export type SourceIp = string | undefined;
@@ -893,7 +905,9 @@ export function auditTrashPurged(fields: {
  */
 export function auditOidcTested(fields: {
   user: string;
-  config: OidcConfigName;
+  config: OidcAuditConfig;
+  /** The family whose own provider a family admin tested (Slice 27). */
+  family?: string;
   issuer: string;
   error: OidcTestFailure | null;
   detail: string | null;
@@ -903,6 +917,7 @@ export function auditOidcTested(fields: {
     logEvent('info', 'OIDC_TEST_OK', {
       user: fields.user,
       config: fields.config,
+      ...(fields.family !== undefined ? { family: fields.family } : {}),
       issuer: fields.issuer,
       ip: fields.ip,
     });
@@ -911,6 +926,7 @@ export function auditOidcTested(fields: {
   logEvent('warn', 'OIDC_TEST_FAILED', {
     user: fields.user,
     config: fields.config,
+    ...(fields.family !== undefined ? { family: fields.family } : {}),
     issuer: fields.issuer,
     error: fields.error,
     detail: fields.detail ?? undefined,
@@ -924,7 +940,7 @@ export function auditOidcTested(fields: {
  * exchange that failed, a provider's own error); never a token.
  */
 export function auditOidcSignInFailed(fields: {
-  config: OidcConfigName;
+  config: OidcAuditConfig;
   /** The family a member tried to sign in to, when known (Slice 26). */
   family?: string | null;
   reason: OidcLoginFailure;
@@ -944,7 +960,7 @@ export function auditOidcSignInFailed(fields: {
 
 /** A sign-in linked an account to its identity at a provider, by its address (Slice 24). */
 export function auditOidcLinked(fields: {
-  config: OidcConfigName;
+  config: OidcAuditConfig;
   user: string;
   /** The member's family (Slice 26); absent for admins. */
   family?: string;
@@ -980,4 +996,47 @@ export function auditOidcUnlinked(fields: {
     ...(fields.family !== undefined ? { family: fields.family } : {}),
     ip: fields.ip,
   });
+}
+
+/**
+ * A family admin entered or changed the family's own provider (Slice 27).
+ * Field names only, and the issuer — an address the server will fetch, which
+ * an operator needs to see; never the client ID or the secret (rule 2).
+ */
+export function auditFamilyOidcChanged(fields: {
+  user: string;
+  family: string;
+  changed: string[];
+  issuer: string | null;
+  ip: SourceIp;
+}): void {
+  logEvent('warn', 'FAMILY_OIDC_CHANGED', {
+    user: fields.user,
+    family: fields.family,
+    changed: fields.changed.join(','),
+    ...(fields.issuer !== null ? { issuer: fields.issuer } : {}),
+    ip: fields.ip,
+  });
+}
+
+/** A family admin removed the family's own provider (Slice 27). */
+export function auditFamilyOidcRemoved(fields: {
+  user: string;
+  family: string;
+  ip: SourceIp;
+}): void {
+  logEvent('warn', 'FAMILY_OIDC_REMOVED', {
+    user: fields.user,
+    family: fields.family,
+    ip: fields.ip,
+  });
+}
+
+/**
+ * The secret of a family's own provider does not decrypt (Slice 27):
+ * `CONFIG_ENCRYPTION_KEY` changed. The provider then takes no sign-ins until
+ * its family admin enters the secret again.
+ */
+export function auditFamilyOidcSecretUnreadable(fields: { family: string }): void {
+  logEvent('error', 'FAMILY_OIDC_SECRET_UNREADABLE', { family: fields.family });
 }

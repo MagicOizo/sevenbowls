@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import type { SettingsSnapshot } from '@sevenbowls/shared';
-import { ref, watch } from 'vue';
+import type { SettingKey, SettingsSnapshot } from '@sevenbowls/shared';
+import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import SbButton from '../../design-system/components/SbButton.vue';
@@ -9,15 +9,28 @@ import { adminApi } from '../api';
 import { errorText } from './error-text';
 
 /**
- * The recipe import on the settings page (Notes/sevenbowls-plan.md §2.6,
- * Slice 14): whether the server may open addresses in private networks for
- * it. Off by default; the warning says what switching it on means.
+ * Whether the server may open addresses in private networks for something
+ * a family chose, on the settings page. Off by default; the warning says
+ * what switching it on means. `import`: the recipe import
+ * (Notes/sevenbowls-plan.md §2.6, Slice 14); `familyOidc`: the families' own
+ * sign-in providers (Slice 27).
  */
-const props = defineProps<{ snapshot: SettingsSnapshot }>();
+const props = withDefaults(
+  defineProps<{ snapshot: SettingsSnapshot; area?: 'import' | 'familyOidc' }>(),
+  { area: 'import' },
+);
 const emit = defineEmits<{ saved: [snapshot: SettingsSnapshot] }>();
 const { t } = useI18n();
 
-const stored = (): boolean => props.snapshot.values['import.privateNetworks'] === true;
+const SETTING = {
+  import: 'import.privateNetworks',
+  familyOidc: 'oidc.familyPrivateNetworks',
+} as const satisfies Record<string, SettingKey>;
+const setting = computed(() => SETTING[props.area]);
+const text = (name: string): string => t(`admin.settings.${props.area}.${name}`);
+const titleId = computed(() => `${props.area}-networks-title`);
+
+const stored = (): boolean => props.snapshot.values[setting.value] === true;
 const allowed = ref(stored());
 const formError = ref<string | null>(null);
 const savedNotice = ref(false);
@@ -35,7 +48,7 @@ async function save(): Promise<void> {
   try {
     const snapshot = await adminApi<SettingsSnapshot>('/settings', {
       method: 'PATCH',
-      body: { values: { 'import.privateNetworks': allowed.value } },
+      body: { values: { [setting.value]: allowed.value } },
     });
     emit('saved', snapshot);
     savedNotice.value = true;
@@ -48,12 +61,12 @@ async function save(): Promise<void> {
 </script>
 
 <template>
-  <section class="sb-import-settings" aria-labelledby="import-title">
-    <h2 id="import-title">{{ t('admin.settings.import.title') }}</h2>
-    <p class="sb-import-settings__intro">{{ t('admin.settings.import.intro') }}</p>
+  <section class="sb-import-settings" :aria-labelledby="titleId">
+    <h2 :id="titleId">{{ text('title') }}</h2>
+    <p class="sb-import-settings__intro">{{ text('intro') }}</p>
     <form class="sb-import-settings__form" novalidate @submit.prevent="save">
-      <SbToggle v-model="allowed" :label="t('admin.settings.import.privateNetworks')" />
-      <p class="sb-import-settings__intro">{{ t('admin.settings.import.warning') }}</p>
+      <SbToggle v-model="allowed" :label="text('privateNetworks')" />
+      <p class="sb-import-settings__intro">{{ text('warning') }}</p>
       <div class="sb-import-settings__actions">
         <SbButton type="submit" :disabled="saving">
           {{ saving ? t('admin.settings.saving') : t('admin.settings.save') }}

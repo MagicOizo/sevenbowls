@@ -53,6 +53,7 @@ export const SETTING_KEYS = [
   'oidc.familyLastTestResult',
   'oidc.familyLastTestError',
   'oidc.familyLastTestDetail',
+  'oidc.familyPrivateNetworks',
 ] as const;
 
 export type SettingKey = (typeof SETTING_KEYS)[number];

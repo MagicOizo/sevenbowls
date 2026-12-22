@@ -1,5 +1,7 @@
 import {
   type FamilyMemberList,
+  type FamilyOidcInput,
+  type FamilyOidcView,
   type FamilySettings,
   ROLE_PERMISSIONS,
   ROLES,
@@ -70,11 +72,34 @@ const LIST: FamilyMemberList = {
 
 const json = (body: unknown, status = 200): Response => Response.json(body, { status });
 
+/** The family's own provider as the stub keeps it (Slice 27). */
+function ownView(changes: Partial<FamilyOidcView> = {}): FamilyOidcView {
+  return {
+    redirectUri: 'https://sevenbowls.example/api/v1/auth/oidc/callback',
+    issuer: null,
+    clientId: null,
+    secretSet: false,
+    buttonLabel: null,
+    missing: ['issuer', 'clientId', 'clientSecret'],
+    lastTest: null,
+    inUse: false,
+    ...changes,
+  };
+}
+
 /** The family API with the member routes on top. */
 function stubMembers(
   sessionDescription: SessionDescription = TEST_SESSION,
   centralOidc: FamilySettings['centralOidc'] = null,
+  own: { view: FamilyOidcView; method: FamilySettings['signInMethod'] } = {
+    view: ownView(),
+    method: 'central',
+  },
 ): Call[] {
+  const button = (): FamilySettings['ownOidc'] =>
+    own.view.lastTest?.result === 'ok' || own.method === 'oidc'
+      ? { label: own.view.buttonLabel }
+      : null;
   return stubFamilyApi({
     session: sessionDescription,
     handler: (call) => {
@@ -91,13 +116,39 @@ function stubMembers(
       }
       if (call.path.startsWith('/api/v1/family/members/')) return json(LIST);
       if (call.path === '/api/v1/family/settings') {
+        const body = (call.body ?? {}) as Partial<FamilySettings>;
+        if (body.signInMethod) own.method = body.signInMethod;
         const settings: FamilySettings = {
           theme: 'paprika',
           locale: 'de',
-          signInMethod: 'central',
+          signInMethod: own.method,
           centralOidc,
+          ownOidc: button(),
         };
-        return json({ ...settings, ...(call.body as object) });
+        return json({ ...settings, ...body, signInMethod: own.method });
+      }
+      if (call.path === '/api/v1/family/oidc') {
+        if (call.method === 'PUT') {
+          const body = call.body as FamilyOidcInput;
+          own.view = ownView({
+            issuer: body.issuer || null,
+            clientId: body.clientId || null,
+            secretSet: own.view.secretSet || body.clientSecret !== undefined,
+            buttonLabel: body.buttonLabel || null,
+          });
+          own.view.missing = (['issuer', 'clientId', 'clientSecret'] as const).filter((field) =>
+            field === 'clientSecret' ? !own.view.secretSet : own.view[field] === null,
+          );
+        }
+        if (call.method === 'DELETE') own.view = ownView();
+        return json({ ...own.view, inUse: own.method === 'oidc' });
+      }
+      if (call.path === '/api/v1/family/oidc/test') {
+        own.view = {
+          ...own.view,
+          lastTest: { at: '2026-12-22T10:00:00.000Z', result: 'ok', error: null, detail: null },
+        };
+        return json({ status: own.view.lastTest });
       }
       return undefined;
     },
@@ -239,13 +290,125 @@ describe('the family page', () => {
     expect(section.text()).toContain('Code und Passkey, dazu „Home login“.');
     await section.get('input[value="local"]').setValue(true);
     await flushPromises();
-    expect(calls.at(-1)).toMatchObject({
-      method: 'PATCH',
+    expect(calls.filter((call) => call.method === 'PATCH').at(-1)).toMatchObject({
       path: '/api/v1/family/settings',
       body: { signInMethod: 'local' },
     });
     expect(section.text()).toContain('Eure Familie meldet sich jetzt nur mit Code und Passkey an.');
     expect(await axeViolations(wrapper.element)).toEqual([]);
+    wrapper.unmount();
+  });
+
+  test('the own provider: entered, tested, then chosen; in use its fields are fixed (Slice 27)', async () => {
+    const calls = stubMembers();
+    const wrapper = await mountFamily();
+    const section = wrapper.get('section[aria-labelledby="sign-in-title"]');
+    const own = () => section.get<HTMLInputElement>('input[value="oidc"]');
+    // Not selectable before a green test, and the card says what to do.
+    expect(own().element.disabled).toBe(true);
+    expect(section.text()).toContain('Richtet unten zuerst euren Anbieter ein');
+
+    const form = section.get('section[aria-labelledby="own-oidc-title"]');
+    expect(form.get<HTMLInputElement>('input[readonly]').element.value).toBe(
+      'https://sevenbowls.example/api/v1/auth/oidc/callback',
+    );
+    const fields = form.findAll('input:not([readonly])');
+    await fields[0]!.setValue('https://id.mueller.example/realms/home/');
+    await fields[1]!.setValue('kitchen');
+    await form.get('input[type="password"]').setValue('s3cret');
+    await form.get('input[type="password"]').trigger('input');
+    // Unsaved: no test yet.
+    const testButton = () =>
+      form.findAll('button').find((button) => button.text() === 'Verbindung prüfen')!;
+    expect(testButton().attributes('disabled')).toBeDefined();
+    await form.get('form').trigger('submit');
+    await flushPromises();
+    expect(calls.find((call) => call.method === 'PUT')).toMatchObject({
+      path: '/api/v1/family/oidc',
+      body: {
+        issuer: 'https://id.mueller.example/realms/home/',
+        clientId: 'kitchen',
+        clientSecret: 's3cret',
+        buttonLabel: '',
+      },
+    });
+    expect(form.text()).toContain('Gespeichert.');
+
+    await testButton().trigger('click');
+    await flushPromises();
+    expect(form.text()).toContain('In Ordnung, geprüft am');
+    expect(own().element.disabled).toBe(false);
+    expect(section.text()).toContain('Code und Passkey, dazu euer eigener Anbieter.');
+
+    await own().setValue(true);
+    await flushPromises();
+    expect(calls.filter((call) => call.method === 'PATCH').at(-1)?.body).toEqual({
+      signInMethod: 'oidc',
+    });
+    expect(section.text()).toContain('zusätzlich über euren eigenen Anbieter an');
+    expect(form.text()).toContain('Eure Familie meldet sich gerade mit diesem Anbieter an.');
+    expect(form.findAll('input[readonly]').length).toBeGreaterThanOrEqual(3);
+    expect(form.findAll('button').some((button) => button.text() === 'Anbieter entfernen')).toBe(
+      false,
+    );
+    expect(await axeViolations(wrapper.element)).toEqual([]);
+    wrapper.unmount();
+  });
+
+  test('the own provider can be removed after a question', async () => {
+    const calls = stubMembers(TEST_SESSION, null, {
+      view: ownView({
+        issuer: 'https://id.mueller.example/',
+        clientId: 'kitchen',
+        secretSet: true,
+        missing: [],
+      }),
+      method: 'local',
+    });
+    const wrapper = await mountFamily();
+    const form = wrapper.get('section[aria-labelledby="own-oidc-title"]');
+    await form
+      .findAll('button')
+      .find((button) => button.text() === 'Anbieter entfernen')!
+      .trigger('click');
+    await flushPromises();
+    const dialog = wrapper.get('dialog');
+    expect(dialog.text()).toContain('Issuer-URL, Client-ID, Secret und Prüfung werden gelöscht.');
+    await dialog
+      .findAll('button')
+      .find((button) => button.text() === 'Anbieter entfernen')!
+      .trigger('click');
+    await flushPromises();
+    expect(
+      calls.some((call) => call.method === 'DELETE' && call.path === '/api/v1/family/oidc'),
+    ).toBe(true);
+    expect(form.text()).toContain('Noch nicht geprüft.');
+    wrapper.unmount();
+  });
+
+  test('a red test names its cause in words for the family', async () => {
+    stubMembers(TEST_SESSION, null, {
+      view: ownView({
+        issuer: 'https://127.0.0.1/',
+        clientId: 'kitchen',
+        secretSet: true,
+        missing: [],
+        lastTest: {
+          at: '2026-12-22T10:00:00.000Z',
+          result: 'error',
+          error: 'address_blocked',
+          detail: '127.0.0.1: blocked',
+        },
+      }),
+      method: 'central',
+    });
+    const wrapper = await mountFamily();
+    const form = wrapper.get('section[aria-labelledby="own-oidc-title"]');
+    expect(form.text()).toContain('Prüfung fehlgeschlagen');
+    expect(form.text()).toContain(
+      'muss der Betreiber erst für eigene Anbieter der Familien freigeben',
+    );
+    expect(form.text()).toContain('127.0.0.1: blocked');
     wrapper.unmount();
   });
 
@@ -280,7 +443,7 @@ describe('the family page', () => {
       .get('button[aria-label="Single-Sign-on-Verknüpfung lösen: Ben"]')
       .trigger('click');
     expect(wrapper.get('dialog').text()).toContain('Verknüpfung lösen?');
-    expect(calls.some((c) => c.path.endsWith('/oidc'))).toBe(false);
+    expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
     await wrapper.get('dialog form').trigger('submit');
     await flushPromises();
     expect(calls.at(-1)).toMatchObject({

@@ -43,6 +43,7 @@ onMounted(load);
       <MailSection :snapshot="snapshot" @saved="snapshot = $event" />
       <OidcSection config="admin" :snapshot="snapshot" @saved="snapshot = $event" />
       <OidcSection config="family" :snapshot="snapshot" @saved="snapshot = $event" />
+      <ImportSection area="familyOidc" :snapshot="snapshot" @saved="snapshot = $event" />
       <LegalSection :snapshot="snapshot" @saved="snapshot = $event" />
       <RegistrationSection :snapshot="snapshot" @saved="snapshot = $event" />
       <ImportSection :snapshot="snapshot" @saved="snapshot = $event" />

@@ -35,6 +35,13 @@ export const ERROR_CODES = {
    * `details.reason` is one of OIDC_LOGIN_FAILURES, the same as on the way back.
    */
   OIDC_SIGN_IN_FAILED: 'oidc_sign_in_failed',
+  /**
+   * A family on its own provider cannot change that provider's issuer, client
+   * ID or secret, nor remove it: another method first (Slice 27).
+   */
+  OIDC_PROVIDER_IN_USE: 'oidc_provider_in_use',
+  /** A family's own provider is chosen before it is complete and tested green (Slice 27). */
+  OIDC_NOT_TESTED: 'oidc_not_tested',
   /** The mail server refused or did not answer; `details.response` has its words. */
   MAIL_SEND_FAILED: 'mail_send_failed',
   /** The slug is malformed or reserved; `details.problem` says which. */

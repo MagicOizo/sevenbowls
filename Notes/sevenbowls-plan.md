@@ -115,8 +115,10 @@ Vorgang um), Datumsfelder als `DATE`, Zeitstempel als `timestamptz`.
 
 **Instanzweite Tabellen** (ohne RLS, nur die Anmelde- und Verwaltungsschicht liest sie):
 
-- `families` — Kennung (Pfad-Slug, eindeutig), Name, Status, Theme (seit Slice 9), Sprache (seit Slice 11a), Anmeldemethode (`sign_in_method`, seit Slice 25: `central` / `local`, ab Slice 27 auch eigenes OIDC),
-  OIDC-Konfiguration (Secret verschlüsselt), Aufbewahrungsfrist, `deletedAt`
+- `families` — Kennung (Pfad-Slug, eindeutig), Name, Status, Theme (seit Slice 9), Sprache (seit Slice 11a), Anmeldemethode (`sign_in_method`, seit Slice 25: `central` / `local`, seit Slice 27 auch `oidc`),
+  Aufbewahrungsfrist, `deletedAt`
+- `family_oidc_providers` (seit Slice 27) — der eigene Anbieter einer Familie, höchstens einer:
+  Issuer, Client-ID, Secret (verschlüsselt), Beschriftung, Status der letzten Prüfung
 - `users` — `family_id` (NULL für Server-Admins), E-Mail (eindeutig **je Familie** bzw. unter den
   Server-Admins), Anzeigename, Rolle, Sprache, Status
 - `passkeys`, `login_codes` (seit Slice 8: Code mit der Zeilen-ID als Salz gehasht, dazu der Hash
@@ -127,7 +129,8 @@ Vorgang um), Datumsfelder als `DATE`, Zeitstempel als `timestamptz`.
 - `system_settings` — SMTP, zentrale Anmeldemethode, Selbstregistrierung an/aus und Tagesgrenze
   (Slice 10), Standard-Familie (`families.defaultId`, Slice 6), der OIDC-Anbieter der Server-Admins
   samt Status der letzten Verbindungsprüfung (`oidc.admin…`, Slice 23), der zentrale Anbieter der
-  Familien ebenso (`oidc.family…`, Slice 25)
+  Familien ebenso (`oidc.family…`, Slice 25), private Netze für eigene Anbieter der Familien
+  (`oidc.familyPrivateNetworks`, Slice 27)
 - `registrations` (seit Slice 10) — unbestätigte Selbstregistrierungen: Familienname, Kennung, Name,
   Adresse, Sprache, Code- und Link-Hash wie `login_codes`; `families.origin` (`admin`/`self`)
 
@@ -1170,6 +1173,46 @@ Code und Passkey bleiben bis Slice 28 offen, niemand sperrt sich aus.
   Einladungsseite mit einem Satz zur abweichenden Adresse; Sätze je Code in
   `lib/oidc-login-text.ts`; Mitgliederliste und Profil zeigen die Verknüpfung und lösen sie nach
   Rückfrage.
+
+### Slice 27 — eigenes OIDC je Familie (umgesetzt 2026-12-22, `0.7.0-slice.5`)
+
+**Entscheidungen des Autors (2026-12-22):** steht die Familie auf `oidc`, bleiben Issuer, Client-ID
+und Secret **so, wie sie geprüft wurden** (Ändern und Entfernen erst nach einem Wechsel der
+Methode, die Beschriftung jederzeit); private Netze öffnet **ein Schalter für die ganze Instanz**;
+die Erstverknüpfung läuft **wie beim zentralen Anbieter über die bestätigte Adresse**, nur in der
+Familie, und das README sagt, dass der Betreiber des Anbieters sich so als jedes Mitglied anmelden
+kann; der Server-Admin sieht **Methode und Issuer**, nie Client-ID oder Secret.
+
+- **Tabelle** `family_oidc_providers` (Migration 022, Schlüssel `family_id`, ON DELETE CASCADE),
+  instanzweit im RLS-Inventar wie `oidc_identities`; die Routen erreichen nur die Zeile der eigenen
+  Familie aus der Sitzung. Der CHECK von `families.sign_in_method` kennt `oidc`
+  (`FAMILY_SIGN_IN_METHODS` = `central`, `oidc`, `local`). Repository `oidc/family-providers.ts`,
+  Secret mit `lib/secret-box.ts`; ein nicht lesbares Secret zählt als fehlend
+  (`FAMILY_OIDC_SECRET_UNREADABLE`).
+- **Eine Antwort** bleibt `familyOidcProvider(settings, method, own)`; `ownOidcProvider` verlangt
+  zum **Wählen** eine grüne Prüfung (`tested: true`), eine Familie **auf** `oidc` nicht noch einmal:
+  ihre Felder sind seit der Prüfung fest, und eine spätere rote Prüfung (ein Ausfall) nimmt ihr den
+  Knopf nicht. `providerOfFamily` liest den eigenen Anbieter nur auf `oidc`.
+- **Routen** `GET`/`PUT`/`DELETE /api/v1/family/oidc` und `POST /api/v1/family/oidc/test`
+  (`family.settings`), Antwort `FamilyOidcView` (Redirect-URI, Werte ohne Secret, `secretSet`,
+  `missing`, `lastTest`, `inUse`). Ändern unter Sperre der Familienzeile (`lockFamilyForSignIn`,
+  dieselbe Sperre nimmt `PATCH /family/settings` beim Wählen von `oidc`): auf `oidc` 409
+  `oidc_provider_in_use`, Wählen ohne grüne Prüfung 409 `oidc_not_tested`. Die Prüfung speichert
+  nur, wenn Issuer, Client-ID und (verschlüsseltes) Secret noch dieselben sind; sie steht unter
+  dem Import-Limit (sie lässt den Server Adressen abrufen, die eine Familie wählt).
+- **Reichweite** `ProviderReach` im Discovery-Cache (`operator` | `family` | `family-private`, Teil des
+  Schlüssels): Anbieter der Server-Admins dürfen private Netze immer, eigene der Familien nur mit
+  `oidc.familyPrivateNetworks`. `deps.oidc.familyFetch` ersetzt den fetch in Tests.
+- **Audit** `FAMILY_OIDC_CHANGED` (Felder und Issuer), `FAMILY_OIDC_REMOVED`, `OIDC_TEST_OK/FAILED`
+  und die Anmelde-Zeilen mit `config=own`; DEV.md listet dazu die fehlenden `OIDC_SIGN_IN_FAILED`,
+  `OIDC_LINKED`, `OIDC_UNLINKED`.
+- **Ansicht:** dritte Karte „Eigener Anbieter“ im Abschnitt „Anmeldung“, wählbar erst nach grüner
+  Prüfung; darunter `views/family/OwnOidcForm.vue` (Redirect-URI kopieren, Felder, Secret wie beim
+  Admin, Prüfen, Entfernen nach Rückfrage; auf `oidc` die drei Felder schreibgeschützt,
+  `SbTextField` kennt dafür `readonly`). Die Sätze je Prüfursache stehen für beide Apps in
+  `lib/oidc-test-text.ts`, ein Test hält beide Gruppen an `OIDC_TEST_FAILURES`. Im Admin-Bereich ein
+  zweiter Schalter für private Netze (`ImportSection` mit `area="familyOidc"`) und Methode samt
+  Issuer in Liste und Ansicht der Familie. README: Abschnitt „Sign-in through a provider (OIDC)“.
 
 ## Paket Betriebsreife (→ 0.8.0)
 

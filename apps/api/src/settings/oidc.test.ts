@@ -4,11 +4,13 @@ import { describe, test } from 'node:test';
 import { ERROR_CODES, type SettingKey, type SettingValue } from '@sevenbowls/shared';
 
 import { ApiError } from '../lib/api-error.js';
+import type { StoredFamilyProvider } from '../oidc/family-providers.js';
 import { type ResolvedSettings, SETTING_KEYS, fallbackOf } from './registry.js';
 import {
   assertOidcConfigurations,
   familyOidcProvider,
   missingOidcFields,
+  ownOidcProvider,
   oidcTestStatusFrom,
   oidcViews,
   voidedOidcStatus,
@@ -151,23 +153,70 @@ describe('the sign-in provider in the system settings', () => {
 
   test('which provider a family gets besides code and passkey', () => {
     const on = settingsWith({ ...FAMILY, 'oidc.familyEnabled': true });
-    assert.deepEqual(familyOidcProvider(on, 'central'), {
+    assert.deepEqual(familyOidcProvider(on, 'central', null), {
       issuer: FAMILY['oidc.familyIssuer'],
       clientId: FAMILY['oidc.familyClientId'],
       clientSecret: FAMILY['oidc.familyClientSecret'],
       label: null,
     });
     assert.equal(
-      familyOidcProvider(settingsWith({ ...on, 'oidc.familyButtonLabel': 'Home' }), 'central')
+      familyOidcProvider(settingsWith({ ...on, 'oidc.familyButtonLabel': 'Home' }), 'central', null)
         ?.label,
       'Home',
     );
-    assert.equal(familyOidcProvider(on, 'local'), null);
+    assert.equal(familyOidcProvider(on, 'local', null), null);
     // Switched off, or only the admins' provider on: none.
-    assert.equal(familyOidcProvider(settingsWith(FAMILY), 'central'), null);
+    assert.equal(familyOidcProvider(settingsWith(FAMILY), 'central', null), null);
     assert.equal(
-      familyOidcProvider(settingsWith({ ...COMPLETE, 'oidc.adminEnabled': true }), 'central'),
+      familyOidcProvider(settingsWith({ ...COMPLETE, 'oidc.adminEnabled': true }), 'central', null),
       null,
+    );
+  });
+
+  test("a family's own provider: complete and tested to be chosen, complete while in use (Slice 27)", () => {
+    const own: StoredFamilyProvider = {
+      issuer: 'https://id.family.example/',
+      clientId: 'kitchen',
+      clientSecret: 'secret',
+      secretUnreadable: false,
+      buttonLabel: null,
+      lastTest: { at: '2026-12-22T10:00:00.000Z', result: 'ok', error: null, detail: null },
+    };
+    const none = settingsWith({});
+    assert.deepEqual(familyOidcProvider(none, 'oidc', own), {
+      issuer: own.issuer,
+      clientId: own.clientId,
+      clientSecret: own.clientSecret,
+      label: null,
+      reach: 'family',
+    });
+    // Private networks only by the server admin's setting.
+    assert.equal(
+      familyOidcProvider(settingsWith({ 'oidc.familyPrivateNetworks': true }), 'oidc', own)?.reach,
+      'family-private',
+    );
+    // The central provider does not stand in for the own one, nor the other way round.
+    const centralOn = settingsWith({ ...FAMILY, 'oidc.familyEnabled': true });
+    assert.equal(familyOidcProvider(centralOn, 'oidc', null), null);
+    assert.equal(familyOidcProvider(none, 'central', own), null);
+    assert.equal(familyOidcProvider(none, 'local', own), null);
+
+    const red = { ...own, lastTest: { ...own.lastTest!, result: 'error' as const } };
+    const untested = { ...own, lastTest: null };
+    // Choosing it needs a green test; a family on it keeps its button after a red one.
+    assert.equal(ownOidcProvider(none, untested, { tested: true }), null);
+    assert.equal(ownOidcProvider(none, red, { tested: true }), null);
+    assert.notEqual(ownOidcProvider(none, own, { tested: true }), null);
+    assert.notEqual(familyOidcProvider(none, 'oidc', red), null);
+    // Incomplete or an unreadable secret: no way in at all.
+    assert.equal(familyOidcProvider(none, 'oidc', { ...own, clientId: null }), null);
+    assert.equal(
+      familyOidcProvider(none, 'oidc', { ...own, clientSecret: null, secretUnreadable: true }),
+      null,
+    );
+    assert.equal(
+      familyOidcProvider(none, 'oidc', { ...own, buttonLabel: 'Our login' })?.label,
+      'Our login',
     );
   });
 });

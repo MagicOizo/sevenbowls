@@ -29,4 +29,22 @@ describe('ImportSection', () => {
     });
     expect(wrapper.text()).toContain('Gespeichert.');
   });
+
+  test("the families' own providers have a switch of their own (Slice 27)", async () => {
+    const calls = stubApi({
+      signedIn: true,
+      handler: (call) => (call.method === 'PATCH' ? Response.json(snapshot()) : undefined),
+    });
+    await refreshSession();
+    const wrapper = mount(ImportSection, {
+      props: { snapshot: snapshot(), area: 'familyOidc' },
+    });
+    expect(wrapper.text()).toContain('Eigene Anbieter der Familien');
+    await wrapper.get<HTMLInputElement>('input[type="checkbox"]').setValue(true);
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+    expect(calls.find((call) => call.method === 'PATCH')?.body).toEqual({
+      values: { 'oidc.familyPrivateNetworks': true },
+    });
+  });
 });

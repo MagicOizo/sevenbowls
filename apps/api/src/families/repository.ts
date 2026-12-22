@@ -46,6 +46,7 @@ interface FamilyRow {
   origin: FamilyOrigin;
   locale: string;
   sign_in_method: string;
+  own_oidc_issuer: string | null;
   is_default: boolean;
   created_at: Date;
   deleted_at: Date | null;
@@ -53,6 +54,7 @@ interface FamilyRow {
 
 const FAMILY_COLUMNS = `
   f.id, f.slug, f.name, f.status, f.origin, f.locale, f.sign_in_method, f.created_at, f.deleted_at,
+  (SELECT p.issuer FROM family_oidc_providers p WHERE p.family_id = f.id) AS own_oidc_issuer,
   (f.id = (SELECT value FROM system_settings WHERE key = '${DEFAULT_FAMILY_KEY}')) IS TRUE AS is_default`;
 
 function toFamily(row: FamilyRow): AdminFamily {
@@ -64,6 +66,7 @@ function toFamily(row: FamilyRow): AdminFamily {
     origin: row.origin,
     locale: localeOf(row.locale),
     signInMethod: signInMethodOf(row.sign_in_method),
+    ownOidcIssuer: row.own_oidc_issuer,
     isDefault: row.is_default,
     createdAt: row.created_at.toISOString(),
     deletedAt: row.deleted_at?.toISOString() ?? null,
@@ -298,7 +301,7 @@ export function localeOf(value: string | null): Locale {
 }
 
 /**
- * A family's sign-in method as stored; the CHECK of migration 021 keeps it to
+ * A family's sign-in method as stored; the CHECK of migration 022 keeps it to
  * the known ones. Anything else reads as `local`, which offers no provider.
  */
 export function signInMethodOf(value: string): FamilySignInMethod {

@@ -349,6 +349,7 @@ describe('family members', () => {
       locale: 'de',
       signInMethod: 'central',
       centralOidc: null,
+      ownOidc: null,
     });
     assert.equal((await admin.patch('/family/settings', { theme: 'lila' })).status, 400);
     assert.equal((await admin.patch('/family/settings', {})).status, 400);
@@ -360,6 +361,7 @@ describe('family members', () => {
       locale: 'de',
       signInMethod: 'central',
       centralOidc: null,
+      ownOidc: null,
     });
 
     const me = (await (await as(USERS.child.id)).get('/me')).body as SessionDescription;
@@ -381,6 +383,7 @@ describe('family members', () => {
       locale: 'en',
       signInMethod: 'central',
       centralOidc: null,
+      ownOidc: null,
     });
     const me = (await (await as(USERS.child.id)).get('/me')).body as SessionDescription;
     assert.equal(me.family?.locale, 'en');
@@ -394,7 +397,11 @@ describe('family members', () => {
   test("the sign-in method is the family admin's choice; the central button only by label", async (t) => {
     if (!pool || !owner) return t.skip('no test database');
     const admin = await as(USERS.familyAdmin.id);
-    assert.equal((await admin.patch('/family/settings', { signInMethod: 'oidc' })).status, 400);
+    assert.equal((await admin.patch('/family/settings', { signInMethod: 'own' })).status, 400);
+    // Its own provider only once it passed a test (oidc/family-provider.integration.test.ts).
+    const untested = await admin.patch('/family/settings', { signInMethod: 'oidc' });
+    assert.equal(untested.status, 409);
+    assert.equal(untested.body.error.code, 'oidc_not_tested');
     const local = await admin.patch('/family/settings', { signInMethod: 'local' });
     assert.equal(local.status, 200);
     assert.equal((local.body as FamilySettings).signInMethod, 'local');
@@ -435,7 +442,7 @@ describe('family members', () => {
     }
   });
 
-  test('the CHECK of migration 021 knows exactly the shared sign-in methods', async (t) => {
+  test('the CHECK of migration 022 knows exactly the shared sign-in methods', async (t) => {
     if (!owner) return t.skip('no test database');
     const result = await owner.query<{ definition: string }>(
       `SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint

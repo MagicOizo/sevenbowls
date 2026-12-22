@@ -230,6 +230,13 @@ export const SETTINGS = {
   'import.privateNetworks': { type: 'bool', fallback: false },
   ...oidcSettings('admin'),
   ...oidcSettings('family'),
+  /**
+   * Whether a family's own provider (Slice 27), entered by its family admin,
+   * may live in a private network. Off: on a hosted instance a family could
+   * otherwise make the server talk to its neighbours. The providers a server
+   * admin enters reach private networks always.
+   */
+  'oidc.familyPrivateNetworks': { type: 'bool', fallback: false },
 } as const satisfies Record<SettingKey, SettingDefinition>;
 
 /** The value a `type` resolves to. */

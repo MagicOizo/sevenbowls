@@ -17,6 +17,8 @@ import {
 
 import type { Queryable } from '../db/pool.js';
 import { ApiError } from '../lib/api-error.js';
+import type { StoredFamilyProvider } from '../oidc/family-providers.js';
+import type { ProviderReach } from '../oidc/flow.js';
 import type { ResolvedSettings } from './registry.js';
 
 /**
@@ -64,6 +66,8 @@ export interface EnabledOidcProvider {
   clientSecret: string;
   /** The button's label; null means the default wording. */
   label: string | null;
+  /** Which networks its fetch may reach (oidc/flow.ts); left out, an operator's. */
+  reach?: ProviderReach;
 }
 
 /**
@@ -86,19 +90,48 @@ export function enabledOidcProvider(
 }
 
 /**
- * The provider a family signs in with besides code and passkey (Slice 25):
- * on `central` the central one, when it is switched on and complete; on
- * `local` none. The one answer to "which button does this family get?" — the
- * family's settings page, its sign-in and invitation pages and the sign-in
- * routes (Slice 26) all ask it.
+ * A family's own provider as a way in (Slice 27): complete, its secret
+ * readable. With `tested`, also its last test green — what choosing `oidc`
+ * requires (decided 2026-12-21). A family already on `oidc` does not need it
+ * again: issuer, client ID and secret cannot change while it is in use, so
+ * what it signs in with passed a test, and a later red test (an outage) must
+ * not take its button away. Private networks only by the setting.
+ */
+export function ownOidcProvider(
+  settings: ResolvedSettings,
+  own: StoredFamilyProvider | null,
+  options: { tested: boolean },
+): EnabledOidcProvider | null {
+  if (own === null) return null;
+  if (options.tested && own.lastTest?.result !== 'ok') return null;
+  const { issuer, clientId, clientSecret } = own;
+  if (issuer === null || clientId === null || clientSecret === null) return null;
+  return {
+    issuer,
+    clientId,
+    clientSecret,
+    label: own.buttonLabel === null || own.buttonLabel === '' ? null : own.buttonLabel,
+    reach: settings['oidc.familyPrivateNetworks'] ? 'family-private' : 'family',
+  };
+}
+
+/**
+ * The provider a family signs in with besides code and passkey (Slices 25,
+ * 27): on `central` the central one, when it is switched on and complete; on
+ * `oidc` its own (`ownOidcProvider`); on `local` none. The one answer to
+ * "which button does this family get?" — the family's settings page, its
+ * sign-in and invitation pages and the sign-in routes all ask it.
  */
 export function familyOidcProvider(
   settings: ResolvedSettings,
   method: FamilySignInMethod,
+  own: StoredFamilyProvider | null,
 ): EnabledOidcProvider | null {
   switch (method) {
     case 'central':
       return enabledOidcProvider(settings, 'family');
+    case 'oidc':
+      return ownOidcProvider(settings, own, { tested: false });
     case 'local':
       return null;
   }
@@ -108,11 +141,9 @@ export function familyOidcProvider(
  * What a page shown before sign-in may say about a family's provider: that
  * there is a button, and its label (Slice 26). Nothing else.
  */
-export function familyOidcButton(
-  settings: ResolvedSettings,
-  method: FamilySignInMethod,
+export function oidcButtonOf(
+  provider: EnabledOidcProvider | null,
 ): { label: string | null } | null {
-  const provider = familyOidcProvider(settings, method);
   return provider === null ? null : { label: provider.label };
 }
 

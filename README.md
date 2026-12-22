@@ -180,7 +180,7 @@ Behind the proxy, the app has a fence of its own (in `.env`):
 The client address comes from the proxy only if `TRUST_PROXY` fits your setup (see "Behind a
 reverse proxy"); trust a sender that is not your proxy, and a client can pass this fence.
 
-Server admins sign in with a passkey (or later through OIDC), never with a mail code: a key kept by
+Server admins sign in with a passkey (or through OIDC, see below), never with a mail code: a key kept by
 the device, a password manager or a security key, unlocked with PIN, fingerprint or face. The
 sign-in asks for no address, so it tells nobody which admins exist. The first admin is created from
 the host — there is no setup page that the first visitor of a fresh instance could claim:
@@ -224,6 +224,31 @@ rules:
 The log carries `MAIL_SENT` / `MAIL_SEND_FAILED` with user IDs and error codes, never addresses;
 the settings page shows the server's full answer to the last mail.
 
+### Sign-in through a provider (OIDC)
+
+Besides passkeys and mail codes, people can sign in through an OpenID Connect provider such as
+Authentik or Keycloak. Code and passkey stay open throughout; server admins always keep their
+passkeys. Accounts are never created by a provider: people come by invitation or registration, and
+the first sign-in links an account by the address the provider confirms (`email_verified`), or to
+exactly the invited person when they accept an invitation through the provider. There are three
+places to set one up, each with a "Test connection" that checks discovery, an asymmetric signing
+algorithm and a published signing key:
+
+- **Server admins** — `/admin/settings`, redirect URI `<PUBLIC_URL>/admin/api/v1/auth/oidc/callback`.
+  Give it a client of its own at the provider, for an admin group only.
+- **Families, central** — `/admin/settings`, redirect URI `<PUBLIC_URL>/api/v1/auth/oidc/callback`,
+  offered to every family whose family admin chose "As set up by the operator".
+- **A family's own provider** — entered by that family's admin on its family page, with the same
+  redirect URI as the central one. It can be chosen only after a green test, and while the family
+  signs in with it, issuer, client ID and secret cannot change; the way back to another method is
+  always open. Whoever runs a family's provider can sign in as any member of that family whose
+  address they enter there, never into another family.
+
+Secrets are stored encrypted with `CONFIG_ENCRYPTION_KEY`. A family's own provider is fetched like a
+recipe page (see below): public addresses only, unless `/admin/settings` allows private networks
+for the families' own providers, a switch of its own; providers a server admin enters may always
+live in a private network. A certificate from your own authority goes in via `NODE_EXTRA_CA_CERTS`.
+
 ### Imprint and privacy policy
 
 An instance reachable from the internet needs an imprint and a privacy policy. Keep both at
@@ -241,8 +266,9 @@ addresses and this site.
 
 ### Recipe import
 
-Members can take a recipe over by its link; the server then fetches that page and its picture. These
-are the only connections the app opens to addresses its users choose. It connects to public
+Members can take a recipe over by its link; the server then fetches that page and its picture. With a
+family's own sign-in provider (above), these are the only connections the app opens to addresses its
+users choose. It connects to public
 addresses on ports 80 and 443 only, checks every address after resolving the name and again on each
 redirect, sends no cookies, and stops after 10 seconds or 3 MB (a picture: 15 MB).
 

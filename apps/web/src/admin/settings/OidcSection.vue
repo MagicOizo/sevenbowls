@@ -19,7 +19,7 @@ import SbTextField from '../../design-system/components/SbTextField.vue';
 import SbToggle from '../../design-system/components/SbToggle.vue';
 import { AdminApiError, adminApi } from '../api';
 import { errorText } from './error-text';
-import { oidcFailureKey } from './oidc-test-text';
+import { oidcFailureKey } from '../../lib/oidc-test-text';
 
 /**
  * A sign-in provider on the settings page (package OIDC, Slice 23; after
@@ -336,7 +336,9 @@ function selectAll(event: FocusEvent): void {
                 : t('admin.settings.oidc.lastTestError', { at: lastTestTime })
             }}
           </p>
-          <p v-if="lastTest.result === 'error'">{{ t(oidcFailureKey(lastTest.error)) }}</p>
+          <p v-if="lastTest.result === 'error'">
+            {{ t(oidcFailureKey('admin.settings.oidc.failure', lastTest.error)) }}
+          </p>
           <p v-if="lastTest.detail" class="sb-oidc__detail">
             <span>{{ t('admin.settings.oidc.detail') }}</span>
             <code>{{ lastTest.detail }}</code>

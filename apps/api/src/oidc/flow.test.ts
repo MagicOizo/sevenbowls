@@ -112,7 +112,7 @@ describe('the provider cache (Slice 24)', () => {
   test('asks the provider once, again after invalidate or for another provider', async () => {
     const configuration = new client.Configuration(METADATA, SETTINGS.clientId, 'x');
     const { discovery, calls } = counting(async () => configuration);
-    const cache = createProviderCache({ fetch: noFetch, discovery });
+    const cache = createProviderCache({ fetchFor: () => noFetch, discovery });
     assert.equal(await cache.get(SETTINGS), configuration);
     await cache.get(SETTINGS);
     assert.equal(calls.length, 1);
@@ -127,6 +127,32 @@ describe('the provider cache (Slice 24)', () => {
     assert.equal(calls.length, 3);
   });
 
+  test('fetches with the reach of whoever entered the provider, one entry per reach (Slice 27)', async () => {
+    const configuration = new client.Configuration(METADATA, SETTINGS.clientId, 'x');
+    const { discovery, calls } = counting(async () => configuration);
+    const fetches = new Map<string, typeof noFetch>();
+    const fetchFor = (reach: string): typeof noFetch => {
+      let fetch = fetches.get(reach);
+      if (fetch === undefined) {
+        fetch = async () => noFetch();
+        fetches.set(reach, fetch);
+      }
+      return fetch;
+    };
+    const cache = createProviderCache({ fetchFor, discovery });
+    await cache.get(SETTINGS);
+    await cache.get({ ...SETTINGS, reach: 'family' });
+    await cache.get({ ...SETTINGS, reach: 'family' });
+    await cache.get({ ...SETTINGS, reach: 'family-private' });
+    assert.equal(calls.length, 3);
+    const used = calls.map((call) => (call[4] as Record<symbol, unknown>)[client.customFetch]);
+    assert.deepEqual(used, [
+      fetches.get('operator'),
+      fetches.get('family'),
+      fetches.get('family-private'),
+    ]);
+  });
+
   test('does not remember a failure', async () => {
     let fail = true;
     const configuration = new client.Configuration(METADATA, SETTINGS.clientId, 'x');
@@ -134,7 +160,7 @@ describe('the provider cache (Slice 24)', () => {
       if (fail) throw new Error('ECONNREFUSED');
       return configuration;
     });
-    const cache = createProviderCache({ fetch: noFetch, discovery });
+    const cache = createProviderCache({ fetchFor: () => noFetch, discovery });
     await assert.rejects(cache.get(SETTINGS), /ECONNREFUSED/);
     fail = false;
     assert.equal(await cache.get(SETTINGS), configuration);

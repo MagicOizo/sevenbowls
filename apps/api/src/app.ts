@@ -71,10 +71,17 @@ const REGISTRATION_PATH = '/api/v1/registration';
 const FILES_PATH = '/api/v1/files/';
 
 /**
- * The recipe import (Slice 14): the two routes that make the server fetch
- * something from elsewhere share one limit, beside the global one.
+ * The recipe import (Slice 14) and the test of a family's own provider
+ * (Slice 27): the routes that make the server fetch something from elsewhere
+ * share one limit, beside the global one.
  */
-const IMPORT_PATHS = ['/api/v1/recipe-import', '/api/v1/dishes/:id/image/import'];
+const IMPORT_PATHS = [
+  '/api/v1/recipe-import',
+  '/api/v1/dishes/:id/image/import',
+  // The test of a family's own provider (Slice 27) makes the server open
+  // addresses a family chose, just like an import.
+  '/api/v1/family/oidc/test',
+];
 
 /** The admin sign-in and setup-link endpoints, under the strict admin rate limit. */
 const ADMIN_CEREMONY_PATHS = [

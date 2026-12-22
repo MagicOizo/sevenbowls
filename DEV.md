@@ -243,8 +243,14 @@ machine, and the Dockerfile deletes it from the image.
 | `MAIL_SENT`                        | info      | the mail server took a mail (purpose, user ID, server)                     |
 | `MAIL_SEND_FAILED`                 | error     | the mail server refused or did not answer (codes, no address)              |
 | `MAIL_NOT_CONFIGURED`              | warn      | a mail was due, but mail is off or incomplete; nothing was attempted       |
-| `OIDC_TEST_OK`                     | info      | a server admin tested a sign-in provider; it answered as it should         |
+| `OIDC_TEST_OK`                     | info      | an admin tested a sign-in provider (`config`, `family`); it answered right |
 | `OIDC_TEST_FAILED`                 | warn      | that test failed (configuration, issuer, cause code, technical detail)     |
+| `OIDC_SIGN_IN_FAILED`              | warn      | a sign-in through a provider ended without a session, with the reason      |
+| `OIDC_LINKED`                      | warn      | a sign-in linked an account to its identity at a provider (`by`)           |
+| `OIDC_UNLINKED`                    | warn      | an account was unlinked from its provider identity                         |
+| `FAMILY_OIDC_CHANGED`              | warn      | a family admin entered or changed the family's own provider (fields only)  |
+| `FAMILY_OIDC_REMOVED`              | warn      | a family admin removed the family's own provider                           |
+| `FAMILY_OIDC_SECRET_UNREADABLE`    | error     | a family provider's secret does not decrypt: `CONFIG_ENCRYPTION_KEY`       |
 
 `lib/log.test.ts` fails when an event is missing from this table.
 

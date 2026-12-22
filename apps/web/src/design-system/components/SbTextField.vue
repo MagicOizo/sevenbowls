@@ -15,6 +15,8 @@ const props = withDefaults(
     /** A sample or the value that applies when the field stays empty — never instead of the label. */
     placeholder?: string;
     inputmode?: 'text' | 'numeric' | 'email' | 'url';
+    /** Shown and selectable, not editable: a value that is fixed for now (and says why nearby). */
+    readonly?: boolean;
   }>(),
   {
     error: undefined,
@@ -24,6 +26,7 @@ const props = withDefaults(
     required: false,
     placeholder: undefined,
     inputmode: undefined,
+    readonly: false,
   },
 );
 
@@ -55,6 +58,7 @@ function onInput(event: Event): void {
       :required="required"
       :placeholder="placeholder"
       :inputmode="inputmode"
+      :readonly="readonly"
       :value="modelValue"
       :aria-invalid="hasError || undefined"
       :aria-describedby="describedBy"
@@ -93,6 +97,12 @@ function onInput(event: Event): void {
   /* The muted text colour holds AA on the surface; the browser's grey does not. */
   color: var(--sb-color-text-muted);
   opacity: 1;
+}
+
+/* Fixed for now: the page background and a dashed border tell it from a field to type in. */
+.sb-text-field__input[readonly] {
+  border-style: dashed;
+  background-color: var(--sb-color-bg);
 }
 
 .sb-text-field__input[aria-invalid='true'] {

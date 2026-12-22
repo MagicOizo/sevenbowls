@@ -6,6 +6,34 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.7.0-slice.5 — 2026-12-22
+
+A family can sign in through a sign-in provider of its own.
+
+- **"Your own provider"** is a third choice under Sign-in on the family page. The family admin
+  enters issuer URL, client ID, secret and an optional button label there, copies the redirect URI
+  (`<PUBLIC_URL>/api/v1/auth/oidc/callback`, the same as the central provider's) and tests the
+  connection. The choice can be made only once the test is green.
+- **While the family signs in with it,** issuer, client ID and secret stay as they were tested; to
+  change or remove the provider, the family admin first chooses another method. That way back is
+  always open, and code and passkey keep working throughout. A later failed test is reported but
+  does not take the button away, so a short outage locks nobody out.
+- **Sign-in and invitations work as with the central provider:** the first sign-in links a member
+  by the address the provider confirms, an invitation accepted through it links exactly the invited
+  person, and identities never cross into another family.
+- **The server only fetches public addresses for a family's own provider.** A new switch under
+  Settings ("The families' own providers") opens private networks for a home lab; providers a server
+  admin enters may always live in a private network. The connection test counts against the import
+  limit (`RATE_LIMIT_IMPORT_MAX`).
+- **The server admin sees** the method and the provider's issuer in the family list and view, never
+  its client ID or secret.
+- The audit trail gains `FAMILY_OIDC_CHANGED`, `FAMILY_OIDC_REMOVED` and
+  `FAMILY_OIDC_SECRET_UNREADABLE`; OIDC lines about a family's own provider carry `config=own`. DEV.md
+  now also lists `OIDC_SIGN_IN_FAILED`, `OIDC_LINKED` and `OIDC_UNLINKED`.
+- The README has a section on signing in through a provider.
+
+**Upgrading from 0.7.0-slice.4:** nothing to do; migration 022 runs by itself.
+
 ## 0.7.0-slice.4 — 2026-12-21
 
 Family members can sign in through the central sign-in provider.

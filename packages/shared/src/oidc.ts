@@ -9,7 +9,7 @@
  * The configurations in the system settings. `admin`: the server admins' own
  * provider, apart from the families' (§2.5.1); `family`: the central provider
  * for every family on the sign-in method `central` (Slice 25). A family's own
- * provider (Slice 27) lives with the family, not here.
+ * provider (Slice 27) lives with the family (`family_oidc_providers`), not here.
  */
 export const OIDC_CONFIGS = ['admin', 'family'] as const;
 
@@ -110,9 +110,34 @@ export interface OidcConfigView {
   lastTest: OidcTestStatus | null;
 }
 
-/** The answer of `POST /admin/api/v1/settings/oidc/<config>/test`. */
+/** The answer of `POST /admin/api/v1/settings/oidc/<config>/test` and `POST /api/v1/family/oidc/test`. */
 export interface OidcTestAnswer {
   status: OidcTestStatus;
+}
+
+/**
+ * A family's own provider as its family admins see it (Slice 27), from
+ * `GET`/`PUT /api/v1/family/oidc`. The secret never leaves the server: only
+ * whether one is stored.
+ */
+export interface FamilyOidcView extends OidcConfigView {
+  issuer: string | null;
+  clientId: string | null;
+  secretSet: boolean;
+  buttonLabel: string | null;
+  /** The family signs in with it now: issuer, client ID and secret are fixed until it chooses another method. */
+  inUse: boolean;
+}
+
+/**
+ * What `PUT /api/v1/family/oidc` takes. The secret: left out keeps the stored
+ * one, a string replaces it. Empty issuer, client ID or label clear them.
+ */
+export interface FamilyOidcInput {
+  issuer: string;
+  clientId: string;
+  clientSecret?: string;
+  buttonLabel: string;
 }
 
 /**

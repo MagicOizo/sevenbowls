@@ -101,10 +101,11 @@ export function suggestFamilySlug(name: string): string {
  * How the members of a family sign in besides code and passkey (Slice 25),
  * chosen by the family admin: `central` offers the central provider the
  * server admin set up, when it is switched on; `local` never offers a
- * provider. Code and passkey stay open either way until Slice 28; a family's
- * own provider (`oidc`) follows in Slice 27. Values of `families.sign_in_method`.
+ * provider; `oidc` offers the family's own provider (Slice 27), chosen only
+ * once it passed a connection test. Code and passkey stay open either way
+ * until Slice 28. Values of `families.sign_in_method`.
  */
-export const FAMILY_SIGN_IN_METHODS = ['central', 'local'] as const;
+export const FAMILY_SIGN_IN_METHODS = ['central', 'oidc', 'local'] as const;
 
 export type FamilySignInMethod = (typeof FAMILY_SIGN_IN_METHODS)[number];
 
@@ -135,6 +136,8 @@ export interface AdminFamily {
   locale: Locale;
   /** How its members sign in besides code and passkey (Slice 25); the family admin chooses. */
   signInMethod: FamilySignInMethod;
+  /** The issuer of the family's own provider, when one is entered (Slice 27); nothing else of it. */
+  ownOidcIssuer: string | null;
   /** Whether `/` leads to this family (the home-lab default). */
   isDefault: boolean;
   createdAt: string;
@@ -248,4 +251,10 @@ export interface FamilySettings {
    * provider itself.
    */
   centralOidc: { label: string | null } | null;
+  /**
+   * The family's own provider's button as `oidc` shows it (Slice 27): null
+   * until it is complete and passed a connection test — `oidc` can only be
+   * chosen then.
+   */
+  ownOidc: { label: string | null } | null;
 }

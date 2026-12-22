@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   FAMILY_SIGN_IN_METHODS,
+  type FamilyOidcView,
   type FamilySettings,
   type FamilySignInMethod,
   isFamilySignInMethod,
@@ -11,18 +12,22 @@ import { useI18n } from 'vue-i18n';
 import SbButton from '../../design-system/components/SbButton.vue';
 import { errorText } from '../../lib/error-text';
 import { api } from '../../lib/session';
+import OwnOidcForm from './OwnOidcForm.vue';
 
 /**
- * How the family signs in besides code and passkey (package OIDC, Slice 25),
- * for its family admins: the central provider the server admin set up, or
- * code and passkey only. Chosen at once, like the language. Code and passkey
- * stay open either way; the page says whether the central provider is on
- * now, its label and nothing else about it.
+ * How the family signs in besides code and passkey (package OIDC, Slices 25,
+ * 27), for its family admins: the central provider the server admin set up,
+ * the family's own, or code and passkey only. Chosen at once, like the
+ * language. Code and passkey stay open either way; the page says whether
+ * the central provider is on now, its label and nothing else about it. The
+ * family's own provider is set up in the form below the choice and can be
+ * chosen once its connection test is green.
  */
 const { t } = useI18n();
 const group = useId();
 
 const settings = ref<FamilySettings | null>(null);
+const ownView = ref<FamilyOidcView | null>(null);
 const loadFailed = ref(false);
 const saving = ref(false);
 const message = ref<string | null>(null);
@@ -31,22 +36,56 @@ const failed = ref(false);
 /** A proxy's page or a stray answer is a failure, not a choice. */
 function isSettings(answer: unknown): answer is FamilySettings {
   if (typeof answer !== 'object' || answer === null) return false;
-  const { signInMethod, centralOidc } = answer as Partial<FamilySettings>;
-  return (
-    isFamilySignInMethod(signInMethod) &&
-    (centralOidc === null || typeof centralOidc?.label === 'string' || centralOidc?.label === null)
-  );
+  const { signInMethod, centralOidc, ownOidc } = answer as Partial<FamilySettings>;
+  return isFamilySignInMethod(signInMethod) && isButton(centralOidc) && isButton(ownOidc);
+}
+
+function isButton(value: unknown): boolean {
+  if (value === null) return true;
+  const label = (value as { label?: unknown } | undefined)?.label;
+  return typeof label === 'string' || label === null;
+}
+
+function isOwnView(answer: unknown): answer is FamilyOidcView {
+  if (typeof answer !== 'object' || answer === null) return false;
+  const { redirectUri, missing, inUse } = answer as Partial<FamilyOidcView>;
+  return typeof redirectUri === 'string' && Array.isArray(missing) && typeof inUse === 'boolean';
+}
+
+async function fetchSettings(): Promise<void> {
+  const answer = await api<unknown>('/family/settings');
+  if (!isSettings(answer)) throw new Error('unexpected answer');
+  settings.value = answer;
+}
+
+async function fetchOwn(): Promise<void> {
+  const answer = await api<unknown>('/family/oidc');
+  if (!isOwnView(answer)) throw new Error('unexpected answer');
+  ownView.value = answer;
 }
 
 async function load(): Promise<void> {
   loadFailed.value = false;
   try {
-    const answer = await api<unknown>('/family/settings');
-    if (!isSettings(answer)) throw new Error('unexpected answer');
-    settings.value = answer;
+    await Promise.all([fetchSettings(), fetchOwn()]);
   } catch {
     loadFailed.value = true;
   }
+}
+
+/** The form saved, tested or removed: whether `oidc` can be chosen may have changed. */
+async function ownChanged(view: FamilyOidcView): Promise<void> {
+  ownView.value = view;
+  try {
+    await fetchSettings();
+  } catch {
+    // The choice keeps its last state; the next load corrects it.
+  }
+}
+
+/** `oidc` only once the own provider passed its test; the one in use stays chosen. */
+function selectable(current: FamilySettings, method: FamilySignInMethod): boolean {
+  return method !== 'oidc' || current.ownOidc !== null || current.signInMethod === 'oidc';
 }
 
 onMounted(load);
@@ -64,6 +103,8 @@ async function choose(next: FamilySignInMethod): Promise<void> {
     if (!isSettings(answer)) throw new Error('unexpected answer');
     settings.value = answer;
     message.value = t(`familySignIn.saved.${settings.value.signInMethod}`);
+    // In use or not decides what the provider's form may change.
+    await fetchOwn().catch(() => undefined);
   } catch (error) {
     failed.value = true;
     message.value = errorText(t, error);
@@ -72,12 +113,22 @@ async function choose(next: FamilySignInMethod): Promise<void> {
   }
 }
 
-/** The sentence under "as set up by the operator": what it means today. */
-function centralNow(current: FamilySettings): string {
-  if (current.centralOidc === null) return t('familySignIn.centralOff');
-  return current.centralOidc.label === null
-    ? t('familySignIn.centralOn')
-    : t('familySignIn.centralOnLabel', { label: current.centralOidc.label });
+/** The sentence under each choice: what it means today. */
+function note(current: FamilySettings, method: FamilySignInMethod): string {
+  switch (method) {
+    case 'central':
+      if (current.centralOidc === null) return t('familySignIn.centralOff');
+      return current.centralOidc.label === null
+        ? t('familySignIn.centralOn')
+        : t('familySignIn.centralOnLabel', { label: current.centralOidc.label });
+    case 'oidc':
+      if (current.ownOidc === null) return t('familySignIn.ownMissing');
+      return current.ownOidc.label === null
+        ? t('familySignIn.ownOn')
+        : t('familySignIn.ownOnLabel', { label: current.ownOidc.label });
+    case 'local':
+      return t('familySignIn.localNote');
+  }
 }
 </script>
 
@@ -98,20 +149,22 @@ function centralNow(current: FamilySettings): string {
           v-for="method in FAMILY_SIGN_IN_METHODS"
           :key="method"
           class="sb-sign-in__option"
-          :class="{ 'sb-sign-in__option--chosen': method === settings.signInMethod }"
+          :class="{
+            'sb-sign-in__option--chosen': method === settings.signInMethod,
+            'sb-sign-in__option--unavailable': !selectable(settings, method),
+          }"
         >
           <input
             type="radio"
             :name="group"
             :value="method"
             :checked="method === settings.signInMethod"
+            :disabled="!selectable(settings, method)"
             @change="choose(method)"
           />
           <span class="sb-sign-in__text">
             <strong>{{ t(`familySignIn.methods.${method}`) }}</strong>
-            <span class="sb-sign-in__muted">
-              {{ method === 'central' ? centralNow(settings) : t('familySignIn.localNote') }}
-            </span>
+            <span class="sb-sign-in__muted">{{ note(settings, method) }}</span>
           </span>
         </label>
       </fieldset>
@@ -122,6 +175,7 @@ function centralNow(current: FamilySettings): string {
       >
         {{ message }}
       </p>
+      <OwnOidcForm v-if="ownView" :view="ownView" @changed="ownChanged" />
     </template>
   </section>
 </template>
@@ -159,6 +213,14 @@ legend {
 .sb-sign-in__option--chosen {
   border-color: var(--sb-color-primary);
   box-shadow: 0 0 0 1px var(--sb-color-primary);
+}
+
+.sb-sign-in__option--unavailable {
+  cursor: default;
+}
+
+.sb-sign-in__option--unavailable strong {
+  color: var(--sb-color-text-muted);
 }
 
 .sb-sign-in__option input {

@@ -13,6 +13,7 @@ const EXPECTED_TABLES = [
   'dish_tags',
   'dishes',
   'families',
+  'family_oidc_providers',
   'files',
   'ingredients',
   'invitations',

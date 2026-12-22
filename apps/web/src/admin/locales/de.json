@@ -151,6 +151,12 @@
           "unknown": "Die Prüfung ist fehlgeschlagen."
         }
       },
+      "familyOidc": {
+        "title": "Eigene Anbieter der Familien",
+        "intro": "Familien-Admins können einen eigenen OpenID-Connect-Anbieter für ihre Familie eintragen. Diesen ruft der Server dann auf. Adressen in privaten Netzen öffnet er dabei nicht.",
+        "privateNetworks": "Auch Adressen in privaten Netzen erlauben",
+        "warning": "Nur für ein Heimnetz, in dem du allen Familien vertraust, etwa wenn eine Familie ihren Anbieter im LAN betreibt. Jeder Familien-Admin kann den Server damit Adressen in seinem Netz aufrufen lassen. Der Server selbst und Link-Local-Adressen bleiben immer gesperrt."
+      },
       "registration": {
         "title": "Selbstregistrierung",
         "intro": "Wer die Instanz findet, kann selbst eine Familie anlegen und wird ihr erster Familien-Admin – nach Bestätigung der Adresse per Code. Bei jeder neuen Familie bekommen alle Server-Admins eine Mail.",
@@ -351,12 +357,15 @@
         "title": "Anmeldung",
         "short": {
           "central": "Zentraler Anbieter",
+          "oidc": "Eigener Anbieter",
           "local": "Nur Code und Passkey"
         },
         "detail": {
           "central": "Code und Passkey, dazu der zentrale Anbieter für Familien, wenn er in den Einstellungen eingeschaltet ist.",
+          "oidc": "Code und Passkey, dazu der eigene Anbieter der Familie, den ihr Familien-Admin eingerichtet und geprüft hat.",
           "local": "Nur Code und Passkey; der zentrale Anbieter wird dieser Familie nicht angeboten."
         },
+        "ownIssuer": "Eigener Anbieter der Familie:",
         "chosenBy": "Das wählt der Familien-Admin in den Einstellungen der Familie."
       }
     },

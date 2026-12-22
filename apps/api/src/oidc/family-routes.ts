@@ -27,9 +27,9 @@ import {
   auditInvitationAccepted,
   auditOidcLinked,
   auditOidcSignInFailed,
+  type OidcAuditConfig,
 } from '../lib/audit.js';
 import { parseBody } from '../passkeys/shared.js';
-import { familyOidcProvider } from '../settings/oidc.js';
 import { readSettings } from '../settings/repository.js';
 import {
   FLOW_TTL_SECONDS,
@@ -39,6 +39,7 @@ import {
   signFlowState,
   verifyFlowState,
 } from './flow.js';
+import { providerOfFamily } from './family-providers.js';
 import { linkInvitedIdentity, resolveFamilyIdentity } from './identities.js';
 import { callbackUrl, detailOf, queryValue } from './route-helpers.js';
 
@@ -56,7 +57,8 @@ import { callbackUrl, detailOf, queryValue } from './route-helpers.js';
  *    code from OIDC_LOGIN_FAILURES, its details go to the log. Success sets
  *    only the refresh cookie and redirects to `/`, where the app signs in by
  *    the usual refresh.
- * Which provider a family gets is familyOidcProvider's one answer, asked at
+ * Which provider a family gets — the central one or, since Slice 27, its own
+ * — is familyOidcProvider's one answer, asked at
  * the start and again on the way back. An invitation taken to the provider
  * links the identity that comes back to exactly the invited member, whatever
  * address the provider holds (decided 2026-12-21). No permission on these
@@ -76,6 +78,11 @@ function flowCookieOptions(secure: boolean): CookieOptions {
   return { httpOnly: true, secure, sameSite: 'lax', path: FAMILY_FLOW_COOKIE.path };
 }
 
+/** Which provider an audit line is about: the central one, or the family's own (Slice 27). */
+function configOf(family: FamilySignInTarget | null): OidcAuditConfig {
+  return family?.signInMethod === 'oidc' ? 'own' : 'family';
+}
+
 /** Where a failed way back ends: the family's login page, or `/` when the family is unknown. */
 function failurePage(family: FamilySignInTarget | null, reason: OidcLoginFailure): string {
   const page = family === null ? '/' : `/f/${family.slug}/login`;
@@ -90,17 +97,21 @@ export function addFamilyOidcRoutes(router: Router, deps: ApiDeps, providers: Pr
 
   async function provider(family: FamilySignInTarget) {
     const { settings } = await readSettings(pool, config.configEncryptionKey);
-    return familyOidcProvider(settings, family.signInMethod);
+    return providerOfFamily(pool, config.configEncryptionKey, settings, family);
   }
 
   function audit(
     req: Request,
     reason: OidcLoginFailure,
-    details: { family?: string | null; user?: string | null; detail?: string | null },
+    details: {
+      family?: FamilySignInTarget | null;
+      user?: string | null;
+      detail?: string | null;
+    },
   ): void {
     auditOidcSignInFailed({
-      config: 'family',
-      family: details.family ?? null,
+      config: configOf(details.family ?? null),
+      family: details.family?.id ?? null,
       reason,
       user: details.user ?? null,
       detail: details.detail ?? null,
@@ -112,7 +123,7 @@ export function addFamilyOidcRoutes(router: Router, deps: ApiDeps, providers: Pr
   function refuse(
     req: Request,
     reason: OidcLoginFailure,
-    details: { family?: string | null; detail?: string | null } = {},
+    details: { family?: FamilySignInTarget | null; detail?: string | null } = {},
   ): ApiError {
     audit(req, reason, details);
     return new ApiError(
@@ -141,13 +152,13 @@ export function addFamilyOidcRoutes(router: Router, deps: ApiDeps, providers: Pr
     // as on the login page itself, which answers 404 for both.
     if (family === null) throw refuse(req, 'disabled');
     const enabled = await provider(family);
-    if (enabled === null) throw refuse(req, 'disabled', { family: family.id });
+    if (enabled === null) throw refuse(req, 'disabled', { family });
 
     let configuration;
     try {
       configuration = await providers.get(enabled);
     } catch (error) {
-      throw refuse(req, 'provider_unreachable', { family: family.id, detail: detailOf(error) });
+      throw refuse(req, 'provider_unreachable', { family, detail: detailOf(error) });
     }
     const { url, flow } = await beginSignIn(configuration, 'family', redirectUri, {
       family: family.id,
@@ -169,7 +180,7 @@ export function addFamilyOidcRoutes(router: Router, deps: ApiDeps, providers: Pr
       reason: OidcLoginFailure,
       details: { user?: string | null; detail?: string | null } = {},
     ): void {
-      audit(req, reason, { ...details, family: family?.id ?? null });
+      audit(req, reason, { ...details, family });
       res.set('Cache-Control', 'no-store');
       res.redirect(302, failurePage(family, reason));
     }
@@ -270,7 +281,7 @@ export function addFamilyOidcRoutes(router: Router, deps: ApiDeps, providers: Pr
       }
       if (outcome.linked) {
         auditOidcLinked({
-          config: 'family',
+          config: configOf(family),
           user: outcome.user.id,
           family: familyId,
           by: outcome.invitation === null ? 'address' : 'invitation',

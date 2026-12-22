@@ -97,6 +97,19 @@ export interface OidcLibrary {
 }
 
 /**
+ * Which networks a provider's fetch may reach, by who entered it (Slice 27):
+ * a server admin's (`operator`) reach private networks always; a family's own
+ * only when the setting `oidc.familyPrivateNetworks` is on
+ * (`family-private`), otherwise public addresses only (`family`).
+ */
+export type ProviderReach = 'operator' | 'family' | 'family-private';
+
+/** A provider as the cache looks it up; without `reach`, an operator's. */
+export interface CachedProviderSettings extends ProviderSettings {
+  reach?: ProviderReach;
+}
+
+/**
  * The providers' discovery documents for the sign-in route. Cached — every
  * click on the button would otherwise ask the provider first — but never for
  * the connection test, and thrown away whenever the settings are saved, so a
@@ -104,19 +117,27 @@ export interface OidcLibrary {
  * short outage must not stay broken until someone saves the form again.
  */
 export interface ProviderCache {
-  get(settings: ProviderSettings): Promise<client.Configuration>;
+  get(settings: CachedProviderSettings): Promise<client.Configuration>;
   invalidate(): void;
 }
 
 export function createProviderCache(deps: {
-  fetch: GuardedFetch;
+  fetchFor: (reach: ProviderReach) => GuardedFetch;
   discovery?: OidcLibrary['discovery'];
 }): ProviderCache {
   const discovery = deps.discovery ?? client.discovery;
   const entries = new Map<string, Promise<client.Configuration>>();
   return {
     get(settings) {
-      const key = JSON.stringify([settings.issuer, settings.clientId, settings.clientSecret]);
+      const reach = settings.reach ?? 'operator';
+      // The reach is part of the key: the same issuer entered by a family
+      // must not ride on a document fetched with an operator's reach.
+      const key = JSON.stringify([
+        reach,
+        settings.issuer,
+        settings.clientId,
+        settings.clientSecret,
+      ]);
       let entry = entries.get(key);
       if (entry === undefined) {
         entry = discovery(
@@ -125,7 +146,7 @@ export function createProviderCache(deps: {
           // A string here is the client secret (client_secret_post).
           settings.clientSecret,
           undefined,
-          { [client.customFetch]: deps.fetch, timeout: 10 },
+          { [client.customFetch]: deps.fetchFor(reach), timeout: 10 },
         );
         entries.set(key, entry);
         entry.catch(() => {

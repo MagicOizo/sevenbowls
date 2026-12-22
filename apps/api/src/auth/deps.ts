@@ -1,5 +1,6 @@
 import type { AppConfig } from '../config/env.js';
 import type { Pool } from '../db/pool.js';
+import type { GuardedFetch } from '../lib/guarded-fetch.js';
 import type { SafeFetch } from '../lib/safe-fetch.js';
 import type { ConnectionTestDeps } from '../oidc/connection-test.js';
 import type { OidcLibrary, ProviderCache } from '../oidc/flow.js';
@@ -27,9 +28,12 @@ export interface ApiDeps {
   /**
    * Replaces openid-client's discovery and code exchange and the guarded
    * fetch of the sign-in providers (Slices 23, 24); for tests, which reach no
-   * provider.
+   * provider. `familyFetch` replaces the fetch of a family's own provider
+   * (Slice 27), by whether private networks are open to it.
    */
-  oidc?: Partial<ConnectionTestDeps & OidcLibrary>;
+  oidc?: Partial<
+    ConnectionTestDeps & OidcLibrary & { familyFetch: (allowPrivate: boolean) => GuardedFetch }
+  >;
   /**
    * The providers' discovery cache, shared by the admin and the family
    * router (oidc/providers.ts); app.ts fills it in, one per router when left out.

@@ -40,9 +40,10 @@ test('a slug proposed from a name writes out umlauts and drops the rest', () => 
   assert.ok(isFamilySlug(long));
 });
 
-test('the sign-in methods: central and local until a family gets its own provider', () => {
-  assert.deepEqual([...FAMILY_SIGN_IN_METHODS], ['central', 'local']);
+test("the sign-in methods: central, the family's own provider and local", () => {
+  assert.deepEqual([...FAMILY_SIGN_IN_METHODS], ['central', 'oidc', 'local']);
   assert.ok(isFamilySignInMethod('local'));
-  assert.ok(!isFamilySignInMethod('oidc'));
+  assert.ok(isFamilySignInMethod('oidc'));
+  assert.ok(!isFamilySignInMethod('own'));
   assert.ok(!isFamilySignInMethod(null));
 });

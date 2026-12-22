@@ -151,6 +151,12 @@
           "unknown": "The test failed."
         }
       },
+      "familyOidc": {
+        "title": "The families' own providers",
+        "intro": "Family admins can enter an OpenID Connect provider of their own for their family. This server then calls it. It does not open addresses in private networks.",
+        "privateNetworks": "Also allow addresses in private networks",
+        "warning": "Only for a home network where you trust every family, e.g. when a family runs its provider in the LAN. Every family admin can then make the server call addresses in its network. The server itself and link-local addresses always stay blocked."
+      },
       "registration": {
         "title": "Self-registration",
         "intro": "Anyone who finds the instance can create a family and becomes its first family admin, once a code confirms the address. Every server admin gets a mail for each new family.",
@@ -351,12 +357,15 @@
         "title": "Sign-in",
         "short": {
           "central": "Central provider",
+          "oidc": "Own provider",
           "local": "Code and passkey only"
         },
         "detail": {
           "central": "Code and passkey, plus the central provider for families when it is switched on in the settings.",
+          "oidc": "Code and passkey, plus the family's own provider, set up and tested by its family admin.",
           "local": "Code and passkey only; the central provider is not offered to this family."
         },
+        "ownIssuer": "The family's own provider:",
         "chosenBy": "The family admin chooses this in the family's settings."
       }
     },

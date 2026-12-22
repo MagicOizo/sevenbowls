@@ -22,6 +22,7 @@ const FAMILY: AdminFamily = {
   origin: 'admin',
   locale: 'de',
   signInMethod: 'central',
+  ownOidcIssuer: null,
   isDefault: true,
   createdAt: '2026-12-17T10:00:00Z',
   deletedAt: null,
@@ -307,6 +308,20 @@ describe('admin families', () => {
     });
     expect(adminRouter.currentRoute.value.path).toBe('/families');
     wrapper.unmount();
+  });
+
+  test('a family on its own provider: the method and the issuer, nothing else (Slice 27)', async () => {
+    stubApi({
+      signedIn: true,
+      handler: (call) =>
+        call.path === `/admin/api/v1/families/${FAMILY.id}`
+          ? json(detail({ signInMethod: 'oidc', ownOidcIssuer: 'https://id.mueller.example/' }))
+          : undefined,
+    });
+    const wrapper = await mountAdmin(`/families/${FAMILY.id}`);
+    const section = wrapper.get('section[aria-labelledby="family-sign-in"]');
+    expect(section.text()).toContain('dazu der eigene Anbieter der Familie');
+    expect(section.get('code').text()).toBe('https://id.mueller.example/');
   });
 
   test('changing the slug warns about old links', async () => {

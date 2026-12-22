@@ -33,7 +33,8 @@ import {
 } from '../lib/audit.js';
 import { isEntityId } from '../lib/ids.js';
 import { createMailer, isMailReady } from '../mail/mailer.js';
-import { familyOidcButton } from '../settings/oidc.js';
+import { providerOfFamily } from '../oidc/family-providers.js';
+import { oidcButtonOf } from '../settings/oidc.js';
 import { readSettings } from '../settings/repository.js';
 import { deliverInvitation, invitationLink, issueInvitation } from './invitations.js';
 import {
@@ -477,7 +478,9 @@ export function addPublicFamilyRoutes(router: Router, deps: ApiDeps): void {
     const info: FamilyLoginInfo = {
       ...family,
       mailSignIn: await isMailReady(pool, deps.config),
-      oidc: familyOidcButton(settings, target.signInMethod),
+      oidc: oidcButtonOf(
+        await providerOfFamily(pool, deps.config.configEncryptionKey, settings, target),
+      ),
     };
     res.set('Cache-Control', 'no-store');
     res.json(info);

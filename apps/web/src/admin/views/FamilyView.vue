@@ -381,6 +381,10 @@ const confirmTitle = computed(() =>
       <section class="sb-family__section" aria-labelledby="family-sign-in">
         <h2 id="family-sign-in">{{ t('admin.families.signIn.title') }}</h2>
         <p>{{ t(`admin.families.signIn.detail.${family.signInMethod}`) }}</p>
+        <p v-if="family.ownOidcIssuer !== null" class="sb-family__issuer">
+          <span>{{ t('admin.families.signIn.ownIssuer') }}</span>
+          <code>{{ family.ownOidcIssuer }}</code>
+        </p>
         <p class="sb-family__muted">{{ t('admin.families.signIn.chosenBy') }}</p>
       </section>
 
@@ -592,6 +596,16 @@ const confirmTitle = computed(() =>
 </template>
 
 <style scoped>
+.sb-family__issuer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.sb-family__issuer code {
+  overflow-wrap: anywhere;
+}
+
 .sb-family {
   display: flex;
   flex-direction: column;

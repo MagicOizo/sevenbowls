@@ -40,9 +40,10 @@ import {
 } from '../lib/audit.js';
 import { isEntityId } from '../lib/ids.js';
 import { createMailer } from '../mail/mailer.js';
+import { lockFamilyForSignIn, readFamilyProvider } from '../oidc/family-providers.js';
 import { unlinkOidcIdentities } from '../oidc/identities.js';
 import { parseBody } from '../passkeys/shared.js';
-import { familyOidcProvider } from '../settings/oidc.js';
+import { enabledOidcProvider, oidcButtonOf, ownOidcProvider } from '../settings/oidc.js';
 import { readSettings } from '../settings/repository.js';
 import {
   burnLoginCodes,
@@ -348,14 +349,21 @@ export function addMemberRoutes(router: Router, deps: ApiDeps): void {
   });
 
   /**
-   * The settings with the central provider's button as `central` shows it
-   * (Slice 25): its label only, nothing about the provider.
+   * The settings with the buttons `central` and `oidc` would show (Slices 25,
+   * 27): their labels only, nothing about the providers.
    */
   const familySettings = async (familyId: string): Promise<FamilySettings> => {
     const stored = await readFamilySettings(pool, familyId);
     const { settings } = await readSettings(pool, config.configEncryptionKey);
-    const central = familyOidcProvider(settings, 'central');
-    return { ...stored, centralOidc: central ? { label: central.label } : null };
+    const own = await readFamilyProvider(pool, familyId, config.configEncryptionKey);
+    return {
+      ...stored,
+      centralOidc: oidcButtonOf(enabledOidcProvider(settings, 'family')),
+      // In use it needs no new test (settings/oidc.ts); to be chosen, it does.
+      ownOidc: oidcButtonOf(
+        ownOidcProvider(settings, own, { tested: stored.signInMethod !== 'oidc' }),
+      ),
+    };
   };
 
   router.get('/family/settings', ...settingsGuards, async (_req, res) => {
@@ -368,10 +376,27 @@ export function addMemberRoutes(router: Router, deps: ApiDeps): void {
     const body = parseBody(settingsSchema, req.body);
     const user = getAuthUser(res);
     const family = familyOf(user);
-    await writeFamilySettings(pool, family.id, {
-      ...(body.theme !== undefined ? { theme: body.theme } : {}),
-      ...(body.locale !== undefined ? { locale: body.locale } : {}),
-      ...(body.signInMethod !== undefined ? { signInMethod: body.signInMethod } : {}),
+    await withTransaction(pool, async (client) => {
+      // The family's own provider only once it passed a test (decided
+      // 2026-12-21), judged under the same lock its form takes, so a change
+      // of the provider cannot slip in between. Away from it always works.
+      if (body.signInMethod === 'oidc') {
+        await lockFamilyForSignIn(client, family.id);
+        const { settings } = await readSettings(client, config.configEncryptionKey);
+        const own = await readFamilyProvider(client, family.id, config.configEncryptionKey);
+        if (ownOidcProvider(settings, own, { tested: true }) === null) {
+          throw new ApiError(
+            409,
+            ERROR_CODES.OIDC_NOT_TESTED,
+            "The family's own provider is not complete and tested",
+          );
+        }
+      }
+      await writeFamilySettings(client, family.id, {
+        ...(body.theme !== undefined ? { theme: body.theme } : {}),
+        ...(body.locale !== undefined ? { locale: body.locale } : {}),
+        ...(body.signInMethod !== undefined ? { signInMethod: body.signInMethod } : {}),
+      });
     });
     auditFamilySettingsChanged({
       user: user.id,
