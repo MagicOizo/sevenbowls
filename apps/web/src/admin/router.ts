@@ -79,16 +79,17 @@ const routes: RouteRecordRaw[] = [
 export const adminRouter = createRouter({
   history: createWebHistory('/admin/'),
   routes,
-  // An anchor such as `/settings#legal` (Slice 29). Without its element — the
-  // settings have not loaded yet — the page scrolls there itself after loading.
+  // Back and forward return to where the page was; an anchor such as
+  // `/settings#legal` (Slice 29) goes below the bar that stays in view
+  // (AdminApp.vue) — without its element, the settings have not loaded yet and
+  // the page scrolls there itself; everything else starts at the top.
   scrollBehavior(to, _from, savedPosition) {
     if (savedPosition) return savedPosition;
     if (to.hash !== '' && document.getElementById(decodeURIComponent(to.hash.slice(1)))) {
-      // Below the bar that stays in view (AdminApp.vue).
       const bar = document.querySelector<HTMLElement>('.sb-admin__bar');
       return { el: to.hash, top: (bar?.offsetHeight ?? 0) + 16 };
     }
-    return false;
+    return to.hash === '' ? { top: 0 } : false;
   },
 });
 

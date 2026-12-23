@@ -1,5 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils';
-import { afterEach, beforeAll, describe, expect, test } from 'vitest';
+import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 
 import { i18n } from '../lib/i18n';
 import { axeViolations } from '../test/axe';
@@ -86,5 +86,35 @@ describe('AdminApp', () => {
     await mountAdmin('/settings');
     expect(document.querySelector('h2')?.textContent).toBeTruthy();
     expect(await axeViolations(document.body)).toEqual([]);
+  });
+
+  test('the bar link to the open page goes back to its top, also from an anchor', async () => {
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+    Element.prototype.scrollIntoView = () => undefined;
+    stubApi({
+      signedIn: true,
+      handler: (call) =>
+        call.path === '/admin/api/v1/settings' ? Response.json(snapshot()) : undefined,
+    });
+    const wrapper = await mountAdmin('/settings');
+    const settingsLink = wrapper.get('a[href="/admin/settings"]');
+
+    scrollTo.mockClear();
+    await settingsLink.trigger('click');
+    await flushPromises();
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0 });
+    expect(document.activeElement?.tagName).toBe('H1');
+
+    await adminRouter.push('/settings#legal');
+    await flushPromises();
+    expect(document.activeElement?.id).toBe('legal-title');
+    scrollTo.mockClear();
+    await settingsLink.trigger('click');
+    await flushPromises();
+    expect(adminRouter.currentRoute.value.fullPath).toBe('/settings');
+    expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 0 }));
+    expect(document.activeElement?.tagName).toBe('H1');
+    wrapper.unmount();
+    scrollTo.mockRestore();
   });
 });

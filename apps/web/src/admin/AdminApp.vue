@@ -71,13 +71,29 @@ const publicPage = computed(() => {
 });
 const signedIn = computed(() => sessionState.value === 'signedIn');
 
-// As in the family layout: after a navigation, focus goes to the new heading.
+const NAV_AREAS = ['families', 'admins', 'settings', 'account'] as const;
+
+/**
+ * A link of the bar to the page that is open, without an anchor, is no
+ * navigation for the router: it goes back to the top, focus on the heading.
+ */
+function backToTop(event: MouseEvent, path: string): void {
+  if (route.path !== path || route.hash !== '') return;
+  event.preventDefault();
+  window.scrollTo({ top: 0 });
+  main.value?.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true });
+}
+
+// As in the family layout: after a navigation, focus goes to the new heading —
+// also from an anchor back to the page itself; a jump to an anchor is the
+// page's own (SettingsView.vue).
 watch(
-  () => route.path,
-  async (_path, previous) => {
+  () => [route.path, route.hash] as const,
+  async ([path, hash], previous) => {
     if (previous === undefined) return;
+    if (path === previous[0] && hash !== '') return;
     await nextTick();
-    main.value?.querySelector<HTMLElement>('h1')?.focus();
+    main.value?.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true });
   },
 );
 </script>
@@ -100,17 +116,10 @@ watch(
       </span>
       <nav :aria-label="t('admin.navigation')">
         <ul>
-          <li>
-            <RouterLink to="/families">{{ t('admin.nav.families') }}</RouterLink>
-          </li>
-          <li>
-            <RouterLink to="/admins">{{ t('admin.nav.admins') }}</RouterLink>
-          </li>
-          <li>
-            <RouterLink to="/settings">{{ t('admin.nav.settings') }}</RouterLink>
-          </li>
-          <li>
-            <RouterLink to="/account">{{ t('admin.nav.account') }}</RouterLink>
+          <li v-for="area in NAV_AREAS" :key="area">
+            <RouterLink :to="`/${area}`" @click="backToTop($event, `/${area}`)">
+              {{ t(`admin.nav.${area}`) }}
+            </RouterLink>
           </li>
         </ul>
       </nav>
