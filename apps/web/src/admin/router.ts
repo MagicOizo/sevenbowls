@@ -84,7 +84,9 @@ export const adminRouter = createRouter({
   scrollBehavior(to, _from, savedPosition) {
     if (savedPosition) return savedPosition;
     if (to.hash !== '' && document.getElementById(decodeURIComponent(to.hash.slice(1)))) {
-      return { el: to.hash, top: 16 };
+      // Below the bar that stays in view (AdminApp.vue).
+      const bar = document.querySelector<HTMLElement>('.sb-admin__bar');
+      return { el: to.hash, top: (bar?.offsetHeight ?? 0) + 16 };
     }
     return false;
   },

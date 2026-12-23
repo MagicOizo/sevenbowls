@@ -238,7 +238,7 @@ p {
 }
 
 .sb-settings__group {
-  scroll-margin-top: 1rem;
+  scroll-margin-top: calc(var(--sb-admin-bar-height, 0px) + 1rem);
 }
 
 .sb-settings__group--several {
@@ -261,7 +261,7 @@ p {
 
   .sb-settings__nav {
     position: sticky;
-    top: 1rem;
+    top: calc(var(--sb-admin-bar-height, 0px) + 1rem);
     flex: 0 0 13rem;
   }
 

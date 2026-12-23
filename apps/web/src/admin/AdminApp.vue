@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { LEGAL_PAGES } from '@sevenbowls/shared';
-import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 
@@ -24,6 +24,21 @@ import SignedOutView from './views/SignedOutView.vue';
 const { t, locale } = useI18n();
 const route = useRoute();
 const main = ref<HTMLElement | null>(null);
+
+// The bar stays in view while scrolling; what sticks or jumps below it (the
+// settings navigation, an anchor) needs its height, which grows when the bar
+// wraps on a narrow screen.
+const bar = ref<HTMLElement | null>(null);
+const barHeight = ref(0);
+let barObserver: ResizeObserver | null = null;
+watch(bar, (el) => {
+  barObserver?.disconnect();
+  barObserver = null;
+  if (el === null || typeof ResizeObserver === 'undefined') return;
+  barObserver = new ResizeObserver(() => (barHeight.value = el.offsetHeight));
+  barObserver.observe(el);
+});
+onBeforeUnmount(() => barObserver?.disconnect());
 
 // One refresh at the start: the cookie decides whether there is a session.
 onMounted(refreshSession);
@@ -76,9 +91,9 @@ watch(
     </p>
     <SignedOutView v-else />
   </AuthFrame>
-  <div v-else class="sb-admin">
+  <div v-else class="sb-admin" :style="{ '--sb-admin-bar-height': `${barHeight}px` }">
     <a class="sb-admin__skip" href="#main">{{ t('app.skipToContent') }}</a>
-    <header class="sb-admin__bar">
+    <header ref="bar" class="sb-admin__bar">
       <span class="sb-admin__brand">
         <SbLogo :size="32" wordmark />
         <span class="sb-admin__title">{{ t('admin.title') }}</span>
@@ -148,6 +163,9 @@ watch(
 }
 
 .sb-admin__bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
