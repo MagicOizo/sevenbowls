@@ -79,6 +79,15 @@ const routes: RouteRecordRaw[] = [
 export const adminRouter = createRouter({
   history: createWebHistory('/admin/'),
   routes,
+  // An anchor such as `/settings#legal` (Slice 29). Without its element — the
+  // settings have not loaded yet — the page scrolls there itself after loading.
+  scrollBehavior(to, _from, savedPosition) {
+    if (savedPosition) return savedPosition;
+    if (to.hash !== '' && document.getElementById(decodeURIComponent(to.hash.slice(1)))) {
+      return { el: to.hash, top: 16 };
+    }
+    return false;
+  },
 });
 
 /** The heading of an admin page. */

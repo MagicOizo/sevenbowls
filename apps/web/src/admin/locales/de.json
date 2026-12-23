@@ -41,6 +41,10 @@
       "save": "Speichern",
       "saving": "Wird gespeichert …",
       "saved": "Gespeichert.",
+      "nav": "Abschnitte der Einstellungen",
+      "groups": {
+        "signIn": "Anmeldung über einen Anbieter"
+      },
       "mail": {
         "title": "Mail-Versand",
         "intro": "Sevenbowls verschickt Einladungen und Anmelde-Codes über dein SMTP-Konto. Ohne Mail funktionieren Passkeys weiter.",
@@ -94,6 +98,10 @@
         "title": {
           "admin": "Anmeldung über einen Anbieter (Server-Admins)",
           "family": "Anmeldung über einen Anbieter (Familien, zentral)"
+        },
+        "short": {
+          "admin": "Server-Admins",
+          "family": "Familien, zentral"
         },
         "intro": {
           "admin": "Server-Admins können sich zusätzlich zum Passkey über einen OpenID-Connect-Anbieter anmelden, etwa Authentik oder Keycloak. Der Passkey bleibt immer ein Weg hinein. Lege beim Anbieter einen eigenen Client nur für Admins an, getrennt von dem für Familien.",
@@ -153,6 +161,7 @@
       },
       "familyOidc": {
         "title": "Eigene Anbieter der Familien",
+        "short": "Eigene Anbieter der Familien",
         "intro": "Familien-Admins können einen eigenen OpenID-Connect-Anbieter für ihre Familie eintragen. Diesen ruft der Server dann auf. Adressen in privaten Netzen öffnet er dabei nicht.",
         "privateNetworks": "Auch Adressen in privaten Netzen erlauben",
         "warning": "Nur für ein Heimnetz, in dem du allen Familien vertraust, etwa wenn eine Familie ihren Anbieter im LAN betreibt. Jeder Familien-Admin kann den Server damit Adressen in seinem Netz aufrufen lassen. Der Server selbst und Link-Local-Adressen bleiben immer gesperrt."

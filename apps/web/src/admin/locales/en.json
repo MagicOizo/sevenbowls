@@ -41,6 +41,10 @@
       "save": "Save",
       "saving": "Saving …",
       "saved": "Saved.",
+      "nav": "Sections of the settings",
+      "groups": {
+        "signIn": "Sign-in through a provider"
+      },
       "mail": {
         "title": "Sending mail",
         "intro": "Sevenbowls sends invitations and sign-in codes through your SMTP account. Passkeys work without mail.",
@@ -94,6 +98,10 @@
         "title": {
           "admin": "Sign-in through a provider (server admins)",
           "family": "Sign-in through a provider (families, central)"
+        },
+        "short": {
+          "admin": "Server admins",
+          "family": "Families, central"
         },
         "intro": {
           "admin": "Besides their passkey, server admins can sign in through an OpenID Connect provider such as Authentik or Keycloak. The passkey always remains a way in. Create a client at the provider for admins only, apart from the one for families.",
@@ -153,6 +161,7 @@
       },
       "familyOidc": {
         "title": "The families' own providers",
+        "short": "The families' own providers",
         "intro": "Family admins can enter an OpenID Connect provider of their own for their family. This server then calls it. It does not open addresses in private networks.",
         "privateNetworks": "Also allow addresses in private networks",
         "warning": "Only for a home network where you trust every family, e.g. when a family runs its provider in the LAN. Every family admin can then make the server call addresses in its network. The server itself and link-local addresses always stay blocked."

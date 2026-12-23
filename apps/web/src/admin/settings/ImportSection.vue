@@ -13,11 +13,12 @@ import { errorText } from './error-text';
  * a family chose, on the settings page. Off by default; the warning says
  * what switching it on means. `import`: the recipe import
  * (Notes/sevenbowls-plan.md §2.6, Slice 14); `familyOidc`: the families' own
- * sign-in providers (Slice 27).
+ * sign-in providers (Slice 27). `level` 3 puts it inside a group of the
+ * settings page, under a shorter title (Slice 29).
  */
 const props = withDefaults(
-  defineProps<{ snapshot: SettingsSnapshot; area?: 'import' | 'familyOidc' }>(),
-  { area: 'import' },
+  defineProps<{ snapshot: SettingsSnapshot; area?: 'import' | 'familyOidc'; level?: 2 | 3 }>(),
+  { area: 'import', level: 2 },
 );
 const emit = defineEmits<{ saved: [snapshot: SettingsSnapshot] }>();
 const { t } = useI18n();
@@ -29,6 +30,7 @@ const SETTING = {
 const setting = computed(() => SETTING[props.area]);
 const text = (name: string): string => t(`admin.settings.${props.area}.${name}`);
 const titleId = computed(() => `${props.area}-networks-title`);
+const title = computed(() => text(props.level === 2 ? 'title' : 'short'));
 
 const stored = (): boolean => props.snapshot.values[setting.value] === true;
 const allowed = ref(stored());
@@ -62,7 +64,9 @@ async function save(): Promise<void> {
 
 <template>
   <section class="sb-import-settings" :aria-labelledby="titleId">
-    <h2 :id="titleId">{{ text('title') }}</h2>
+    <component :is="`h${level}`" :id="titleId" class="sb-import-settings__title">
+      {{ title }}
+    </component>
     <p class="sb-import-settings__intro">{{ text('intro') }}</p>
     <form class="sb-import-settings__form" novalidate @submit.prevent="save">
       <SbToggle v-model="allowed" :label="text('privateNetworks')" />
@@ -87,9 +91,13 @@ async function save(): Promise<void> {
   gap: 1rem;
 }
 
-h2 {
+.sb-import-settings__title {
   margin: 0;
   font-size: 1.35rem;
+}
+
+h3.sb-import-settings__title {
+  font-size: 1.15rem;
 }
 
 p {

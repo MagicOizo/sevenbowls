@@ -6,6 +6,22 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.7.0-slice.7 — 2026-12-23
+
+The settings page of the admin area in groups, with a navigation to jump between them.
+
+- **Five groups** instead of seven sections in a row: Sending mail, Sign-in through a provider (server
+  admins, families central, the families' own providers), Self-registration, Imprint and privacy
+  policy, Recipe import. Everything stays open on one page, so the browser's search still finds it.
+- **A navigation** beside the groups on a wide screen, staying in view while scrolling, and above them
+  on a narrow one. It marks the group you are in.
+- **Every group has an address of its own,** such as `/admin/settings#sign-in`; the README links
+  them. Opening one scrolls there once the settings have loaded and puts the focus on its heading.
+- **Fixed:** the hint about a missing imprint or privacy policy led to the top of the settings page
+  instead of to that section.
+
+**Upgrading from 0.7.0-slice.6:** nothing to do.
+
 ## 0.7.0-slice.6 — 2026-12-23
 
 A family can close sign-in code and passkey and sign in through its provider only.

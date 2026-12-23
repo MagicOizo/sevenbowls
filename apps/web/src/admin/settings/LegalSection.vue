@@ -124,7 +124,7 @@ async function save(): Promise<void> {
 </script>
 
 <template>
-  <section id="legal" class="sb-legal-settings" aria-labelledby="legal-title">
+  <section class="sb-legal-settings" aria-labelledby="legal-title">
     <h2 id="legal-title">{{ t('admin.legal.title') }}</h2>
     <p class="sb-legal-settings__intro">{{ t('admin.legal.intro') }}</p>
 

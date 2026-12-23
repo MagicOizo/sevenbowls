@@ -209,7 +209,7 @@ disable and enable other admins, never themselves — so one active admin always
 
 ### Mail
 
-The server admin sets up mail at `/admin/settings`: one SMTP account that sends invitations and
+The server admin sets up mail at `/admin/settings#mail`: one SMTP account that sends invitations and
 sign-in codes. Passkeys work without mail; without it, family login pages offer the passkey only. The
 rules:
 
@@ -234,9 +234,9 @@ exactly the invited person when they accept an invitation through the provider. 
 places to set one up, each with a "Test connection" that checks discovery, an asymmetric signing
 algorithm and a published signing key:
 
-- **Server admins** — `/admin/settings`, redirect URI `<PUBLIC_URL>/admin/api/v1/auth/oidc/callback`.
+- **Server admins** — `/admin/settings#sign-in`, redirect URI `<PUBLIC_URL>/admin/api/v1/auth/oidc/callback`.
   Give it a client of its own at the provider, for an admin group only.
-- **Families, central** — `/admin/settings`, redirect URI `<PUBLIC_URL>/api/v1/auth/oidc/callback`,
+- **Families, central** — `/admin/settings#sign-in`, redirect URI `<PUBLIC_URL>/api/v1/auth/oidc/callback`,
   offered to every family whose family admin chose "As set up by the operator".
 - **A family's own provider** — entered by that family's admin on its family page, with the same
   redirect URI as the central one. It can be chosen only after a green test, and while the family
@@ -252,7 +252,7 @@ code, link, passkey and invitation refuse with `local_sign_in_closed` before loo
 a member cannot unlink themself (a family admin still can, as a repair), and another provider can be
 chosen only after opening them first; choosing "Code and passkey only" opens them with it. Devices
 already signed in stay signed in. Should the family lose its provider — the central one switched off
-at `/admin/settings`, say — code and passkey work again by themselves.
+at `/admin/settings#sign-in`, say — code and passkey work again by themselves.
 
 If the provider fails while it is the only way in, a server admin opens code and passkey again on the
 family's page under `/admin/` ("Open code and passkey again"; audit `ADMIN_LOCAL_SIGN_IN_OPENED`).
@@ -260,14 +260,14 @@ Only the family admin can close them again. There is no environment variable for
 admin is the one who steps in, and they keep their passkeys whatever the families do.
 
 Secrets are stored encrypted with `CONFIG_ENCRYPTION_KEY`. A family's own provider is fetched like a
-recipe page (see below): public addresses only, unless `/admin/settings` allows private networks
+recipe page (see below): public addresses only, unless `/admin/settings#sign-in` allows private networks
 for the families' own providers, a switch of its own; providers a server admin enters may always
 live in a private network. A certificate from your own authority goes in via `NODE_EXTRA_CA_CERTS`.
 
 ### Imprint and privacy policy
 
 An instance reachable from the internet needs an imprint and a privacy policy. Keep both at
-`/admin/settings`, per language, either as Markdown or as a link to a page of your own (a link wins).
+`/admin/settings#legal`, per language, either as Markdown or as a link to a page of your own (a link wins).
 Anyone can read them without signing in at `/impressum` and `/datenschutz`; the footer of every
 page links them, and a missing language falls back to the other. A page left empty has no link —
 right for a home-lab instance — and the admin area points out what is missing.
@@ -288,7 +288,7 @@ addresses on ports 80 and 443 only, checks every address after resolving the nam
 redirect, sends no cookies, and stops after 10 seconds or 3 MB (a picture: 15 MB).
 
 Addresses in private networks (RFC 1918, 100.64.0.0/10, IPv6 ULA) are refused. In a home lab with a
-recipe collection of its own, `/admin/settings` can allow them, on any port. Leave that off on an
+recipe collection of its own, `/admin/settings#import` can allow them, on any port. Leave that off on an
 instance with families you do not know: every member who may change dishes could make the server call
 its neighbours. Loopback, link-local (cloud metadata) and reserved addresses stay blocked either way.
 
@@ -298,7 +298,7 @@ is two of them, page and picture).
 
 ### Self-registration
 
-Off by default. Switched on at `/admin/settings`, anyone who finds the instance can create a family
+Off by default. Switched on at `/admin/settings#registration`, anyone who finds the instance can create a family
 at `/register`, linked from the welcome page: family name, slug, their own name and address. A code
 by mail (and a link in the same mail) confirms the address; only then does the family exist, with
 them as its first family admin, signed in. Every active server admin gets a mail about each new

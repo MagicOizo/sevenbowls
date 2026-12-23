@@ -1255,6 +1255,25 @@ behalten ihre Passkeys immer und brauchen keinen.
   Antwort ohne Knopf gilt als offen); das Profil behält die Verknüpfung und sagt, dass Passkeys gerade
   nicht zur Anmeldung dienen.
 
+### Slice 29 — Einstellungsseite in Gruppen (umgesetzt 2026-12-23, `0.7.0-slice.7`)
+
+Bei der Release-Prüfung zu 0.7.0 fand der Autor `/admin/settings` unübersichtlich: sieben Abschnitte
+untereinander, drei davon neu mit 0.7.0. **Entscheidung des Autors (2026-12-23):** Gruppen mit einer
+kleinen Sprungnavigation, alles bleibt offen (die Suche des Browsers findet weiter alles), als eigene
+Scheibe noch vor 0.7.0.
+
+- **Gruppen** mit eigener Adresse: `#mail`, `#sign-in` (Admin-Anbieter, zentraler Familien-Anbieter,
+  private Netze für eigene Anbieter, mit eigenem `h2` und kurzen `h3`-Titeln über die Prop `level` von
+  `OidcSection`/`ImportSection`), `#registration`, `#legal`, `#import`. Ein Abschnitt allein ist seine
+  Gruppe.
+- **Navigation** mit einfachen Ankern (`<a href="#…">`): breit links und mitlaufend, schmal als Reihe
+  darüber; die aktuelle Gruppe trägt `aria-current="location"` (aus der Lage der Überschriften beim
+  Scrollen, am Seitenende die letzte).
+- **Sprung:** nach dem Laden, bei `hashchange` (Ankerklick des Browsers, den der Router nicht meldet)
+  und bei einem Router-Hash (Hinweis „Impressum fehlt“) geht der Fokus auf die Überschrift der Gruppe;
+  `scrollBehavior` im Admin-Router scrollt, wenn das Ziel schon da ist. Behoben dabei: der Hinweis
+  führte bisher nur an den Seitenanfang. Das README verlinkt die Gruppen.
+
 ## Paket Betriebsreife (→ 0.8.0)
 
 - Aufbewahrungsfrist je Familie (Vorgabe aus, Probelauf), Datenexport einer Familie (Auskunft),

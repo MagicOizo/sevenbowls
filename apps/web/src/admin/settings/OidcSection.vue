@@ -26,9 +26,13 @@ import { oidcFailureKey } from '../../lib/oidc-test-text';
  * eunomia's LoginSection): issuer, client ID, secret and button label, the
  * redirect URI to copy into the provider, and "Test connection" against what
  * is stored. The server admins' provider now; the families' central one
- * (Slice 25) is the same section with another `config`.
+ * (Slice 25) is the same section with another `config`. `level` 3 puts it
+ * inside the sign-in group of the settings page, under a shorter title (Slice 29).
  */
-const props = defineProps<{ snapshot: SettingsSnapshot; config: OidcConfigName }>();
+const props = withDefaults(
+  defineProps<{ snapshot: SettingsSnapshot; config: OidcConfigName; level?: 2 | 3 }>(),
+  { level: 2 },
+);
 const emit = defineEmits<{ saved: [snapshot: SettingsSnapshot] }>();
 const { t, locale } = useI18n();
 const redirectId = useId();
@@ -195,7 +199,9 @@ function selectAll(event: FocusEvent): void {
 <template>
   <section class="sb-oidc" :aria-labelledby="`oidc-${config}-title`">
     <div class="sb-oidc__head">
-      <h2 :id="`oidc-${config}-title`">{{ t(`admin.settings.oidc.title.${config}`) }}</h2>
+      <component :is="`h${level}`" :id="`oidc-${config}-title`" class="sb-oidc__title">
+        {{ t(`admin.settings.oidc.${level === 2 ? 'title' : 'short'}.${config}`) }}
+      </component>
       <SbBadge v-if="lastTest" :tone="lastTest.result === 'ok' ? 'secondary' : 'primary'">
         {{
           lastTest.result === 'ok'
@@ -326,7 +332,9 @@ function selectAll(event: FocusEvent): void {
       <p v-if="testError" class="sb-oidc__error" role="alert">{{ testError }}</p>
 
       <div class="sb-oidc__status" role="status">
-        <h3>{{ t('admin.settings.oidc.lastTest') }}</h3>
+        <component :is="`h${level + 1}`" class="sb-oidc__subtitle">
+          {{ t('admin.settings.oidc.lastTest') }}
+        </component>
         <p v-if="lastTest === null">{{ t('admin.settings.oidc.lastTestNone') }}</p>
         <template v-else>
           <p>
@@ -363,12 +371,16 @@ function selectAll(event: FocusEvent): void {
   gap: 0.75rem;
 }
 
-h2 {
+.sb-oidc__title {
   margin: 0;
   font-size: 1.35rem;
 }
 
-h3 {
+h3.sb-oidc__title {
+  font-size: 1.15rem;
+}
+
+.sb-oidc__subtitle {
   margin: 0 0 0.5rem;
   font-size: 1.05rem;
 }

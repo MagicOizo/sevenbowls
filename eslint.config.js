@@ -92,7 +92,7 @@ export default tseslint.config(
             // A sign-in provider (Slice 23): title, intro and note per configuration,
             // a missing field by name, the sentence for a test's cause
             // (lib/oidc-test-text.ts, checked against the codes by its test).
-            '/^admin\\.settings\\.oidc\\.(title|intro|signInNote|fields|failure)\\./',
+            '/^admin\\.settings\\.oidc\\.(title|short|intro|signInNote|fields|failure)\\./',
             // The private-networks switch per area (admin/settings/ImportSection.vue).
             '/^admin\\.settings\\.(import|familyOidc)\\./',
             // A family's own provider (Slice 27): a missing field by name, a test's cause.

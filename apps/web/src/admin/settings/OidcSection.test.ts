@@ -230,4 +230,13 @@ describe('OidcSection', () => {
     expect(wrapper.text()).toContain('Kopieren ging nicht.');
     wrapper.unmount();
   });
+
+  test('inside a group its headings are one level lower, with a shorter title (Slice 29)', () => {
+    const wrapper = mount(OidcSection, {
+      props: { snapshot: snapshot(), config: 'family', level: 3 },
+    });
+    expect(wrapper.find('h2').exists()).toBe(false);
+    expect(wrapper.get('h3').text()).toBe('Familien, zentral');
+    expect(wrapper.get('h4').text()).toBe('Letzte Prüfung');
+  });
 });

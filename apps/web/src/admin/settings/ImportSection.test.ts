@@ -47,4 +47,15 @@ describe('ImportSection', () => {
       values: { 'oidc.familyPrivateNetworks': true },
     });
   });
+
+  test('inside a group it is one level lower, with a shorter title (Slice 29)', () => {
+    const wrapper = mount(ImportSection, {
+      props: { snapshot: snapshot(), area: 'familyOidc', level: 3 },
+    });
+    expect(wrapper.find('h2').exists()).toBe(false);
+    expect(wrapper.get('h3').text()).toBe('Eigene Anbieter der Familien');
+    expect(wrapper.get('section').attributes('aria-labelledby')).toBe(
+      wrapper.get('h3').attributes('id'),
+    );
+  });
 });
