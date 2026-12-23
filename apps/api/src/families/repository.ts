@@ -46,6 +46,7 @@ interface FamilyRow {
   origin: FamilyOrigin;
   locale: string;
   sign_in_method: string;
+  local_sign_in_closed: boolean;
   own_oidc_issuer: string | null;
   is_default: boolean;
   created_at: Date;
@@ -53,7 +54,8 @@ interface FamilyRow {
 }
 
 const FAMILY_COLUMNS = `
-  f.id, f.slug, f.name, f.status, f.origin, f.locale, f.sign_in_method, f.created_at, f.deleted_at,
+  f.id, f.slug, f.name, f.status, f.origin, f.locale, f.sign_in_method,
+  f.local_sign_in_closed, f.created_at, f.deleted_at,
   (SELECT p.issuer FROM family_oidc_providers p WHERE p.family_id = f.id) AS own_oidc_issuer,
   (f.id = (SELECT value FROM system_settings WHERE key = '${DEFAULT_FAMILY_KEY}')) IS TRUE AS is_default`;
 
@@ -67,6 +69,7 @@ function toFamily(row: FamilyRow): AdminFamily {
     locale: localeOf(row.locale),
     signInMethod: signInMethodOf(row.sign_in_method),
     ownOidcIssuer: row.own_oidc_issuer,
+    localSignInClosed: row.local_sign_in_closed,
     isDefault: row.is_default,
     createdAt: row.created_at.toISOString(),
     deletedAt: row.deleted_at?.toISOString() ?? null,
@@ -342,21 +345,34 @@ export interface FamilySignInTarget {
   id: string;
   slug: string;
   signInMethod: FamilySignInMethod;
+  /** Whether its family admin closed code and passkey (Slice 28), as stored. */
+  localSignInClosed: boolean;
 }
 
-/** The active family with this slug or ID, for a provider sign-in; null otherwise. */
+/** The active family with this slug or ID, for a sign-in; null otherwise. */
 export async function findActiveFamilySignIn(
   db: Queryable,
   by: { slug: string } | { id: string },
 ): Promise<FamilySignInTarget | null> {
   const [column, value] = 'slug' in by ? ['slug', by.slug] : ['id', by.id];
-  const result = await db.query<{ id: string; slug: string; sign_in_method: string }>(
-    `SELECT id, slug, sign_in_method FROM families WHERE ${column} = $1 AND status = 'active'`,
+  const result = await db.query<{
+    id: string;
+    slug: string;
+    sign_in_method: string;
+    local_sign_in_closed: boolean;
+  }>(
+    `SELECT id, slug, sign_in_method, local_sign_in_closed
+       FROM families WHERE ${column} = $1 AND status = 'active'`,
     [value],
   );
   const row = result.rows[0];
   return row
-    ? { id: row.id, slug: row.slug, signInMethod: signInMethodOf(row.sign_in_method) }
+    ? {
+        id: row.id,
+        slug: row.slug,
+        signInMethod: signInMethodOf(row.sign_in_method),
+        localSignInClosed: row.local_sign_in_closed,
+      }
     : null;
 }
 

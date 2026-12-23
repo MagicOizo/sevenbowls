@@ -64,7 +64,9 @@ export async function fetchDefaultFamily(): Promise<PublicFamily | null> {
 /**
  * The active family with this slug, with the ways its login page offers
  * (Slice 8): a sign-in code only when the instance can mail one, a provider
- * button when the family has one (Slice 26). Null when
+ * button when the family has one (Slice 26), and whether code and passkey
+ * are closed (Slice 28) — only with a button, so a malformed answer never
+ * leaves a page without a way in. Null when
  * there is no such family; {@link UNAVAILABLE} when the server could not say
  * — a page must not call a family missing because the API is down (fixed
  * 2026-12-18).
@@ -76,14 +78,16 @@ export async function fetchFamilyBySlug(
   const body = await ask(`/api/v1/families/by-slug/${encodeURIComponent(slug)}`);
   if (body === null) return null;
   if (!isPublicFamily(body)) return UNAVAILABLE;
-  const { mailSignIn, oidc } = body as Partial<FamilyLoginInfo>;
+  const { mailSignIn, oidc, localSignIn } = body as Partial<FamilyLoginInfo>;
+  const button = oidcButtonIn(oidc);
   return {
     slug: body.slug,
     name: body.name,
     theme: themeIn(body),
     locale: localeIn(body),
     mailSignIn: mailSignIn === true,
-    oidc: oidcButtonIn(oidc),
+    oidc: button,
+    localSignIn: localSignIn !== false || button === null,
   };
 }
 

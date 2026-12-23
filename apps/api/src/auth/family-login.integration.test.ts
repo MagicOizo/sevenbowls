@@ -271,6 +271,7 @@ describe('family sign-in', () => {
       mailSignIn: true,
       // No provider switched on (Slice 26).
       oidc: null,
+      localSignIn: true,
     });
     await owner.query(`DELETE FROM system_settings WHERE key = 'mail.enabled'`);
     const without = await request(app).get(`/api/v1/families/by-slug/${FAMILY_A.slug}`);
@@ -308,6 +309,7 @@ describe('family sign-in', () => {
         email: `${INVITEE.id.toLowerCase()}@test.example`,
         displayName: INVITEE.id,
         oidc: null,
+        localSignIn: true,
       });
 
       const accepted = await accept(token);

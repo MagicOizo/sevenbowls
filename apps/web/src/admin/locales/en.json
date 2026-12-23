@@ -101,7 +101,7 @@
         },
         "signInNote": {
           "admin": "While sign-in is allowed, the sign-in page shows a second button. The first sign-in links an admin account by the e-mail address the provider reports as verified; after that, the identity at the provider counts. Accounts come only by invitation, and only admins who have set up their account get in.",
-          "family": "Once allowed, the sign-in page of every family on “As set up by the operator” shows another button, and so does the invitation page. The first sign-in links a member by the e-mail address the provider reports as confirmed; whoever accepts an invitation through the provider is linked to exactly that invitation. From then on the identifier at the provider counts. Accounts are created only by invitation or registration, never by the provider."
+          "family": "Once allowed, the sign-in page of every family on “As set up by the operator” shows another button, and so does the invitation page. The first sign-in links a member by the e-mail address the provider reports as confirmed; whoever accepts an invitation through the provider is linked to exactly that invitation. From then on the identifier at the provider counts. Accounts are created only by invitation or registration, never by the provider. Families can then close code and passkey; forbidding the sign-in here again opens them for those families."
         },
         "enabled": "Allow sign-in through the provider",
         "redirectUri": "Redirect URI",
@@ -366,7 +366,17 @@
           "local": "Code and passkey only; the central provider is not offered to this family."
         },
         "ownIssuer": "The family's own provider:",
-        "chosenBy": "The family admin chooses this in the family's settings."
+        "chosenBy": "The family admin chooses this in the family's settings.",
+        "local": {
+          "short": "(provider only)",
+          "closed": "The family closed code and passkey: its members sign in through the provider only.",
+          "closedButOpen": "The family closed code and passkey; they work all the same, because it has no provider available right now.",
+          "open": "Open code and passkey again",
+          "confirmTitle": "Open code and passkey again?",
+          "confirm": "The members of “{name}” can then sign in with code and passkey again, also those blocked at the provider. This is the way out when the provider fails. Only the family admin can close them again.",
+          "cancel": "Cancel",
+          "opened": "Code and passkey are open again for this family."
+        }
       }
     },
     "setup": {

@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 import type { ApiDeps } from '../auth/deps.js';
 import { createRequireAuth, getAuthUser } from '../auth/middleware.js';
+import { isLocalSignInOpen, localSignInClosedError } from '../auth/local-sign-in.js';
 import { findUserById } from '../auth/repository.js';
 import { sendSession } from '../auth/session-routes.js';
 import { issueSession, originOf, sessionRefusal } from '../auth/sessions.js';
@@ -85,6 +86,17 @@ export function addFamilyPasskeyAuthRoutes(
     const challenge = ceremonies.take(body.ceremonyId, 'family-sign-in', null);
     if (challenge === null) throw fail(req, 'ceremony_expired', null);
     if (familySlugProblem(slug) !== null) throw fail(req, 'wrong_family', null);
+    // A family that closed code and passkey (Slice 28): refused by its slug
+    // before any credential is looked up.
+    if (!(await isLocalSignInOpen(pool, config.configEncryptionKey, { slug }))) {
+      auditFamilySignInFailed({
+        method: 'passkey',
+        reason: 'local_closed',
+        user: null,
+        ip: req.ip,
+      });
+      throw localSignInClosedError();
+    }
     const answer = parseAuthentication(body.response);
     if (answer === null) throw fail(req, 'malformed', null);
 

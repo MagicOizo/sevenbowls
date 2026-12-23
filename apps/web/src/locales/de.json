@@ -338,6 +338,7 @@
     "oidc": "Mit Single Sign-on anmelden",
     "oidcLabel": "Mit {label} anmelden",
     "oidcWorking": "Weiter zum Anmeldedienst …",
+    "providerOnly": "Diese Familie meldet sich nur über ihren Anmeldedienst an.",
     "oidcFailure": {
       "disabled": "Die Anmeldung über den Anmeldedienst ist für diese Familie gerade nicht eingerichtet. Melde dich mit Passkey oder Code an.",
       "flow_invalid": "Die Anmeldung hat zu lange gedauert oder wurde in einem anderen Tab begonnen. Versuche es noch einmal.",
@@ -369,7 +370,8 @@
     "later": "Später",
     "acceptOidc": "Mit Single Sign-on annehmen",
     "acceptOidcLabel": "Mit {label} annehmen",
-    "oidcHint": "Über den Anmeldedienst verknüpfst du dein Konto dort mit dieser Einladung, auch wenn du dort eine andere E-Mail-Adresse hast. Danach meldest du dich auch so an."
+    "oidcHint": "Über den Anmeldedienst verknüpfst du dein Konto dort mit dieser Einladung, auch wenn du dort eine andere E-Mail-Adresse hast. Danach meldest du dich auch so an.",
+    "oidcOnlyHint": "Diese Familie meldet sich nur über ihren Anmeldedienst an. Er verknüpft dein Konto dort mit dieser Einladung, auch wenn du dort eine andere E-Mail-Adresse hast."
   },
   "welcome": {
     "page": "Willkommen",
@@ -419,6 +421,7 @@
     "family": "Familie",
     "passkeys": "Passkeys",
     "passkeysIntro": "Mit einem Passkey meldest du dich ohne Mail an. Ohne Passkey geht es weiter mit einem Code per Mail.",
+    "passkeysClosed": "Eure Familie meldet sich gerade nur über ihren Anmeldedienst an; Passkeys dienen dafür nicht. Sie bleiben gespeichert und gelten wieder, sobald Code und Passkey offen sind.",
     "loadFailed": "Die Passkeys ließen sich nicht laden.",
     "none": "Noch kein Passkey.",
     "synced": "Synchronisiert",
@@ -456,6 +459,7 @@
     "saved": "Gespeichert.",
     "oidcTitle": "Single Sign-on",
     "oidcLinked": "Dein Konto ist mit einem Anmeldedienst verknüpft: dort meldest du dich auch hier an. Passkeys und Code per Mail gehen weiterhin.",
+    "oidcLinkedOnly": "Eure Familie meldet sich nur über diesen Anmeldedienst an, deshalb bleibt die Verknüpfung. Bei einem Problem kann ein Familien-Admin sie für dich lösen.",
     "oidcUnlink": "Verknüpfung lösen",
     "oidcUnlinkTitle": "Verknüpfung lösen?",
     "oidcUnlinkConfirm": "Die Verknüpfung mit dem Anmeldedienst wird gelöst. Meldest du dich dort wieder an, wird dein Konto erneut über deine E-Mail-Adresse verknüpft. Passkeys und laufende Sitzungen bleiben."
@@ -506,6 +510,8 @@
     "import_no_recipe": "Auf dieser Seite wurden keine Rezeptdaten gefunden. Bitte tragt das Gericht von Hand ein; der Link bleibt erhalten.",
     "oidc_provider_in_use": "Eure Familie meldet sich gerade mit diesem Anbieter an. Wählt zuerst eine andere Anmeldung.",
     "oidc_not_tested": "Euer Anbieter ist noch nicht vollständig eingerichtet und geprüft.",
+    "local_sign_in_closed": "Eure Familie meldet sich nur über ihren Anmeldedienst an. Öffnet zuerst Code und Passkey wieder.",
+    "local_sign_in_not_closable": "Code und Passkey lassen sich erst schließen, wenn die letzte Prüfung des Anbieters erfolgreich war.",
     "oidc_config_incomplete": "Zum Prüfen fehlen noch Angaben zum Anbieter."
   },
   "invitationResult": {
@@ -623,7 +629,7 @@
   },
   "familySignIn": {
     "title": "Anmeldung",
-    "intro": "Mit Code per Mail und Passkey meldet ihr euch immer an. Dazu kann eure Familie einen Anbieter für Single Sign-on nutzen: den, den der Betreiber dieser Instanz eingerichtet hat, oder euren eigenen.",
+    "intro": "Ihr meldet euch mit Code per Mail und Passkey an. Dazu kann eure Familie einen Anbieter für Single Sign-on nutzen: den, den der Betreiber dieser Instanz eingerichtet hat, oder euren eigenen. Mit Anbieter könnt ihr Code und Passkey auch schließen.",
     "methods": {
       "central": "Wie vom Betreiber eingerichtet",
       "oidc": "Eigener Anbieter",
@@ -636,10 +642,28 @@
     "ownOnLabel": "Code und Passkey, dazu „{label}“.",
     "ownMissing": "Richtet unten zuerst euren Anbieter ein und prüft die Verbindung, dann könnt ihr ihn hier wählen.",
     "localNote": "Auch wenn der Betreiber einen Anbieter einrichtet, wird er eurer Familie nicht angeboten.",
+    "only": "Nur über den Anbieter, ohne Code und Passkey.",
+    "onlyLabel": "Nur über „{label}“, ohne Code und Passkey.",
     "saved": {
       "central": "Eure Familie nutzt jetzt die Anmeldung, die der Betreiber eingerichtet hat.",
       "oidc": "Eure Familie meldet sich jetzt zusätzlich über euren eigenen Anbieter an.",
       "local": "Eure Familie meldet sich jetzt nur mit Code und Passkey an."
+    },
+    "reopenedWith": "Code und Passkey sind damit wieder offen.",
+    "local": {
+      "label": "Nur über den Anbieter anmelden",
+      "closable": "Schließt Code und Passkey: dann kommt nur noch herein, wen euer Anbieter anmeldet. Angemeldete Geräte bleiben angemeldet.",
+      "closed": "Code und Passkey sind geschlossen; neue Anmeldungen gehen nur über den Anbieter. Schaltet ihr den Schalter aus, sind sie sofort wieder offen.",
+      "openNoProvider": "Code und Passkey sind geschlossen eingestellt, gelten aber wieder, weil eurer Familie gerade kein Anbieter zur Verfügung steht.",
+      "needsProvider": "Dazu braucht eure Familie zuerst einen Anbieter.",
+      "needsCentralTest": "Das geht erst, wenn der Betreiber die Verbindung zu seinem Anbieter erfolgreich geprüft hat.",
+      "needsOwnTest": "Das geht erst, wenn die letzte Prüfung eures Anbieters (unten) erfolgreich war.",
+      "confirmTitle": "Code und Passkey schließen?",
+      "confirm": "Danach meldet sich niemand mehr mit Code oder Passkey bei eurer Familie an, auch ihr nicht: nur noch über den Anbieter. Geräte, die schon angemeldet sind, bleiben angemeldet. Fällt der Anbieter aus, kann der Betreiber dieser Instanz Code und Passkey wieder öffnen.",
+      "confirmButton": "Code und Passkey schließen",
+      "cancel": "Abbrechen",
+      "closedSaved": "Code und Passkey sind geschlossen.",
+      "openSaved": "Code und Passkey sind wieder offen."
     },
     "loading": "Anmeldung wird geladen …",
     "loadFailed": "Die Einstellung zur Anmeldung ließ sich nicht laden.",

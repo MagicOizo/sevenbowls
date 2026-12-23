@@ -106,37 +106,60 @@ export async function deleteMember(db: Queryable, userId: string): Promise<void>
 }
 
 /** The family's settings as stored; the providers' buttons are the route's to add. */
-export type StoredFamilySettings = Omit<FamilySettings, 'centralOidc' | 'ownOidc'>;
+export type StoredFamilySettings = Omit<
+  FamilySettings,
+  'centralOidc' | 'ownOidc' | 'localSignIn'
+> & {
+  /** The family admin's switch (Slice 28); the route answers with `localSignInState`. */
+  localSignInClosed: boolean;
+};
 
 export async function readFamilySettings(
   db: Queryable,
   familyId: string,
 ): Promise<StoredFamilySettings> {
-  const result = await db.query<{ theme: string; locale: string; sign_in_method: string }>(
-    'SELECT theme, locale, sign_in_method FROM families WHERE id = $1',
-    [familyId],
-  );
+  const result = await db.query<{
+    theme: string;
+    locale: string;
+    sign_in_method: string;
+    local_sign_in_closed: boolean;
+  }>('SELECT theme, locale, sign_in_method, local_sign_in_closed FROM families WHERE id = $1', [
+    familyId,
+  ]);
   const row = result.rows[0];
   if (!row) throw notFound();
   return {
     theme: themeOf(row.theme),
     locale: localeOf(row.locale),
     signInMethod: signInMethodOf(row.sign_in_method),
+    localSignInClosed: row.local_sign_in_closed,
   };
 }
 
-/** Changes the family's theme, language and/or sign-in method; what is left out stays. */
+/** Changes the family's theme, language, sign-in method and/or the switch of code and passkey. */
 export async function writeFamilySettings(
   db: Queryable,
   familyId: string,
-  changes: { theme?: FamilyTheme; locale?: Locale; signInMethod?: FamilySignInMethod },
+  changes: {
+    theme?: FamilyTheme;
+    locale?: Locale;
+    signInMethod?: FamilySignInMethod;
+    localSignInClosed?: boolean;
+  },
 ): Promise<void> {
   await db.query(
     `UPDATE families
         SET theme = COALESCE($2, theme), locale = COALESCE($3, locale),
-            sign_in_method = COALESCE($4, sign_in_method)
+            sign_in_method = COALESCE($4, sign_in_method),
+            local_sign_in_closed = COALESCE($5, local_sign_in_closed)
       WHERE id = $1`,
-    [familyId, changes.theme ?? null, changes.locale ?? null, changes.signInMethod ?? null],
+    [
+      familyId,
+      changes.theme ?? null,
+      changes.locale ?? null,
+      changes.signInMethod ?? null,
+      changes.localSignInClosed ?? null,
+    ],
   );
 }
 

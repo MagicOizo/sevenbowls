@@ -15,7 +15,7 @@ import {
   type PasskeyList,
   isLocale,
 } from '@sevenbowls/shared';
-import { onMounted, ref, useId, watch } from 'vue';
+import { computed, onMounted, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 
@@ -97,8 +97,11 @@ async function saveOwn(): Promise<void> {
 /**
  * The link to a sign-in provider (Slice 26): shown while there is one, and
  * undone here — the repair when the provider reports a conflict. Code and
- * passkeys stay, so nobody locks themself out.
+ * passkeys stay, so nobody locks themself out. While the family has closed
+ * them (Slice 28) the link stays: unlinking would be the way out of the
+ * family, and the family admin can still unlink for a member.
  */
+const localSignIn = computed(() => session.value?.family?.localSignIn !== false);
 const unlinkOpen = ref(false);
 const unlinking = ref(false);
 const unlinkError = ref<string | null>(null);
@@ -297,6 +300,7 @@ const dialogTitle = (current: Dialog): string =>
     <section class="sb-profile__section" aria-labelledby="passkeys-title">
       <h2 id="passkeys-title">{{ t('profile.passkeys') }}</h2>
       <p class="sb-profile__muted">{{ t('profile.passkeysIntro') }}</p>
+      <p v-if="!localSignIn" class="sb-profile__muted">{{ t('profile.passkeysClosed') }}</p>
       <p v-if="loadFailed" class="sb-profile__error" role="alert">
         {{ t('profile.loadFailed') }}
       </p>
@@ -344,7 +348,8 @@ const dialogTitle = (current: Dialog): string =>
     >
       <h2 id="oidc-title">{{ t('profile.oidcTitle') }}</h2>
       <p class="sb-profile__muted">{{ t('profile.oidcLinked') }}</p>
-      <div>
+      <p v-if="!localSignIn" class="sb-profile__muted">{{ t('profile.oidcLinkedOnly') }}</p>
+      <div v-else>
         <SbButton variant="secondary" :icon="faLinkSlash" @click="unlinkOpen = true">
           {{ t('profile.oidcUnlink') }}
         </SbButton>

@@ -22,6 +22,7 @@ export const TEST_SESSION: SessionDescription = {
     name: 'Familie mueller',
     theme: 'paprika',
     locale: 'de',
+    localSignIn: true,
   },
   permissions: [...ROLE_PERMISSIONS[ROLES.FAMILY_ADMIN]],
 };
@@ -45,6 +46,8 @@ export interface FamilyApiOptions {
   mailSignIn?: boolean;
   /** The provider button of the login pages (Slice 26); none when omitted. */
   oidc?: { label: string | null } | null;
+  /** Whether code and passkey sign in there (Slice 28); yes when omitted. */
+  localSignIn?: boolean;
   /** The theme the login pages name; paprika when omitted. */
   theme?: string;
   /** Whether the instance offers self-registration; no when omitted. */
@@ -105,6 +108,7 @@ export function stubFamilyApi(options: FamilyApiOptions = {}): Call[] {
               theme: options.theme ?? 'paprika',
               mailSignIn: options.mailSignIn ?? true,
               oidc: options.oidc ?? null,
+              localSignIn: options.localSignIn ?? true,
             })
           : notFound();
       }

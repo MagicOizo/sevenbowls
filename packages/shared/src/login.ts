@@ -39,6 +39,8 @@ export interface FamilyLoginInfo {
   mailSignIn: boolean;
   /** The provider button (Slice 26): only its label, nothing about the provider; null for none. */
   oidc: { label: string | null } | null;
+  /** Whether code and passkey sign in (Slice 28); false leaves the provider button alone. */
+  localSignIn: boolean;
 }
 
 /** What the invitation page shows before the invitation is accepted. */
@@ -52,6 +54,8 @@ export interface InvitationInfo {
   displayName: string;
   /** Whether the invitation can also be accepted through the family's provider (Slice 26). */
   oidc: { label: string | null } | null;
+  /** Whether it can be accepted without the provider (Slice 28). */
+  localSignIn: boolean;
 }
 
 /** The longest display name of a user (CHECK of `users.display_name`). */
@@ -76,6 +80,12 @@ export interface SessionFamily {
   theme: FamilyTheme;
   /** The family's language: the member's when their profile follows the device (Slice 11a). */
   locale: Locale;
+  /**
+   * Whether code and passkey sign members in (Slice 28): the profile says
+   * when passkeys are of no use for signing in, and keeps the own provider
+   * linked while they are closed.
+   */
+  localSignIn: boolean;
 }
 
 /** The answer of `/me`, and — with the access token — of every sign-in and refresh. */

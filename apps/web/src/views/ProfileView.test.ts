@@ -115,6 +115,24 @@ describe('the profile (Slice 9)', () => {
     wrapper.unmount();
   });
 
+  test('closed code and passkey: the link to the provider stays, passkeys say why (Slice 28)', async () => {
+    stubFamilyApi({
+      session: {
+        ...TEST_SESSION,
+        user: { ...TEST_SESSION.user, oidcLinked: true },
+        family: { ...TEST_SESSION.family!, localSignIn: false },
+      },
+    });
+    const wrapper = await mountProfile();
+    const section = wrapper.get('section[aria-labelledby="oidc-title"]');
+    expect(section.find('button').exists()).toBe(false);
+    expect(section.text()).toContain('deshalb bleibt die Verknüpfung');
+    expect(wrapper.get('section[aria-labelledby="passkeys-title"]').text()).toContain(
+      'Passkeys dienen dafür nicht',
+    );
+    wrapper.unmount();
+  });
+
   test('an empty name is not sent', async () => {
     const calls = stubProfile();
     const wrapper = await mountProfile();

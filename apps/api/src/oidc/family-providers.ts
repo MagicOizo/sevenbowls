@@ -1,5 +1,6 @@
 import {
   type FamilySignInMethod,
+  type LocalSignInState,
   OIDC_REQUIRED_FIELDS,
   type OidcRequiredField,
   type OidcTestStatus,
@@ -10,7 +11,11 @@ import {
 import type { Queryable } from '../db/pool.js';
 import { auditFamilyOidcSecretUnreadable } from '../lib/audit.js';
 import { decryptSecret, encryptSecret } from '../lib/secret-box.js';
-import { type EnabledOidcProvider, familyOidcProvider } from '../settings/oidc.js';
+import {
+  type EnabledOidcProvider,
+  familyOidcProvider,
+  localSignInState,
+} from '../settings/oidc.js';
 import type { ResolvedSettings } from '../settings/registry.js';
 
 /**
@@ -233,4 +238,24 @@ export async function providerOfFamily(
 ): Promise<EnabledOidcProvider | null> {
   const own = family.signInMethod === 'oidc' ? await readFamilyProvider(db, family.id, key) : null;
   return familyOidcProvider(settings, family.signInMethod, own);
+}
+
+/** A family's provider and the state of its code and passkey, read once (Slice 28). */
+export interface FamilySignInWays {
+  provider: EnabledOidcProvider | null;
+  local: LocalSignInState;
+}
+
+/** `providerOfFamily` with `localSignInState` beside it, for the doors and pages. */
+export async function signInWaysOfFamily(
+  db: Queryable,
+  key: Buffer,
+  settings: ResolvedSettings,
+  family: { id: string; signInMethod: FamilySignInMethod; localSignInClosed: boolean },
+): Promise<FamilySignInWays> {
+  const own = family.signInMethod === 'oidc' ? await readFamilyProvider(db, family.id, key) : null;
+  return {
+    provider: familyOidcProvider(settings, family.signInMethod, own),
+    local: localSignInState(settings, family, own),
+  };
 }

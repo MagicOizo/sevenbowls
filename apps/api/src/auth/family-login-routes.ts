@@ -25,7 +25,7 @@ import {
 } from '../lib/audit.js';
 import { createMailer } from '../mail/mailer.js';
 import { parseBody } from '../passkeys/shared.js';
-import { providerOfFamily } from '../oidc/family-providers.js';
+import { signInWaysOfFamily } from '../oidc/family-providers.js';
 import { oidcButtonOf } from '../settings/oidc.js';
 import { readSettings } from '../settings/repository.js';
 import type { ApiDeps } from './deps.js';
@@ -37,6 +37,7 @@ import {
   mayRequestLoginCode,
   redeemLoginLink,
 } from './login-codes.js';
+import { isLocalSignInOpen, localSignInClosedError } from './local-sign-in.js';
 import { type AuthUser, findFamilyUserByEmail, findUserById } from './repository.js';
 import { sendSession } from './session-routes.js';
 import { issueSession, originOf, sessionRefusal } from './sessions.js';
@@ -51,6 +52,10 @@ import { issueSession, originOf, sessionRefusal } from './sessions.js';
  * asking for a code always gets the same empty answer — the mail goes out
  * after it, so not even the time taken differs — and every failed code is
  * the same `login_code_invalid`.
+ *
+ * A family that closed code and passkey (Slice 28) gets them refused first,
+ * judged by the family alone — before any address is looked up or a code
+ * counted, so a closed door neither locks an account nor tells anything.
  */
 
 const emailSchema = z
@@ -130,6 +135,14 @@ export function addFamilyLoginRoutes(router: Router, deps: ApiDeps): void {
 
   router.post('/auth/code/request', async (req, res) => {
     const body = parseBody(requestSchema, req.body);
+    if (
+      familySlugProblem(body.slug) === null &&
+      !(await isLocalSignInOpen(pool, config.configEncryptionKey, { slug: body.slug }))
+    ) {
+      auditLoginCodeRequested({ user: null, sent: false, reason: 'local_closed', ip: req.ip });
+      res.status(204).end();
+      return;
+    }
     const user =
       familySlugProblem(body.slug) === null && z.email().safeParse(body.email).success
         ? await findFamilyUserByEmail(pool, body.slug, body.email)
@@ -174,6 +187,10 @@ export function addFamilyLoginRoutes(router: Router, deps: ApiDeps): void {
     if (!isLoginCode(code) || familySlugProblem(body.slug) !== null) {
       throw fail(req, 'code', 'code_invalid', null);
     }
+    if (!(await isLocalSignInOpen(pool, config.configEncryptionKey, { slug: body.slug }))) {
+      auditFamilySignInFailed({ method: 'code', reason: 'local_closed', user: null, ip: req.ip });
+      throw localSignInClosedError();
+    }
     const user = await findFamilyUserByEmail(pool, body.slug, body.email);
     if (user === null) throw fail(req, 'code', 'unknown_user', null);
     const refusal = sessionRefusal(user, 'family');
@@ -204,6 +221,20 @@ export function addFamilyLoginRoutes(router: Router, deps: ApiDeps): void {
         userId,
       );
     }
+    // After redeeming: the link is a token of one member, its family known
+    // only then. Spent either way, like a link used twice.
+    if (
+      user.family !== null &&
+      !(await isLocalSignInOpen(pool, config.configEncryptionKey, { id: user.family.id }))
+    ) {
+      auditFamilySignInFailed({
+        method: 'link',
+        reason: 'local_closed',
+        user: user.id,
+        ip: req.ip,
+      });
+      throw localSignInClosedError();
+    }
     await signIn(req, res, user, 'link');
   });
 
@@ -213,6 +244,10 @@ export function addFamilyLoginRoutes(router: Router, deps: ApiDeps): void {
     if (!invitation) throw fail(req, 'invitation', 'invitation_invalid', null);
     const family = await findActiveFamilySignIn(pool, { id: invitation.familyId });
     const { settings } = await readSettings(pool, config.configEncryptionKey);
+    const ways =
+      family === null
+        ? null
+        : await signInWaysOfFamily(pool, config.configEncryptionKey, settings, family);
     const info: InvitationInfo = {
       familyName: invitation.familyName,
       familySlug: invitation.familySlug,
@@ -220,12 +255,8 @@ export function addFamilyLoginRoutes(router: Router, deps: ApiDeps): void {
       locale: invitation.locale,
       email: invitation.email,
       displayName: invitation.displayName,
-      oidc:
-        family === null
-          ? null
-          : oidcButtonOf(
-              await providerOfFamily(pool, config.configEncryptionKey, settings, family),
-            ),
+      oidc: ways === null ? null : oidcButtonOf(ways.provider),
+      localSignIn: ways?.local.open ?? true,
     };
     res.set('Cache-Control', 'no-store');
     res.json(info);
@@ -237,6 +268,13 @@ export function addFamilyLoginRoutes(router: Router, deps: ApiDeps): void {
       // Under lock: two tabs with the same link accept once.
       const invitation = await findAcceptableInvitation(client, token, { lock: true });
       if (!invitation) return null;
+      // Closed code and passkey (Slice 28) leave the provider as the one
+      // way to accept; the invitation stays open for it.
+      if (
+        !(await isLocalSignInOpen(client, config.configEncryptionKey, { id: invitation.familyId }))
+      ) {
+        return 'closed' as const;
+      }
       await acceptInvitation(client, invitation);
       const user = await findUserById(client, invitation.userId);
       if (!user) throw new Error(`User ${invitation.userId} vanished while accepting`);
@@ -244,6 +282,15 @@ export function addFamilyLoginRoutes(router: Router, deps: ApiDeps): void {
       return { invitation, session };
     });
     if (accepted === null) throw fail(req, 'invitation', 'invitation_invalid', null);
+    if (accepted === 'closed') {
+      auditFamilySignInFailed({
+        method: 'invitation',
+        reason: 'local_closed',
+        user: null,
+        ip: req.ip,
+      });
+      throw localSignInClosedError();
+    }
     const { invitation, session } = accepted;
     auditInvitationAccepted({
       user: invitation.userId,

@@ -428,6 +428,25 @@ export function auditFamilyChanged(fields: {
 }
 
 /**
+ * A server admin opened sign-in code and passkey of a family that had closed
+ * them (Slice 28): the rescue when its provider fails. `changed` is false
+ * when they were open already.
+ */
+export function auditFamilyLocalSignInOpened(fields: {
+  user: string;
+  family: string;
+  changed: boolean;
+  ip: SourceIp;
+}): void {
+  logEvent('warn', 'ADMIN_LOCAL_SIGN_IN_OPENED', {
+    user: fields.user,
+    family: fields.family,
+    changed: fields.changed,
+    ip: fields.ip,
+  });
+}
+
+/**
  * A family was locked, unlocked, deleted or restored — access for everyone
  * in it given or taken, so a warning. `sessionsEnded` counts the family
  * sessions this ended.
@@ -516,7 +535,7 @@ export function auditInvitationRevoked(fields: {
  * so nobody learns from it which addresses belong to a family.
  */
 export type LoginCodeSuppressed =
-  'unknown_user' | 'user_inactive' | 'family_inactive' | 'throttled';
+  'unknown_user' | 'user_inactive' | 'family_inactive' | 'throttled' | 'local_closed';
 
 /**
  * Someone asked for a sign-in code on a family's login page. `sent` says
@@ -569,7 +588,9 @@ export type FamilySignInFailure =
   | 'code_burnt'
   | 'no_code'
   | 'link_invalid'
-  | 'invitation_invalid';
+  | 'invitation_invalid'
+  /** The family closed code and passkey (Slice 28). */
+  | 'local_closed';
 
 /**
  * A family sign-in, an invitation or adding a passkey failed. The caller

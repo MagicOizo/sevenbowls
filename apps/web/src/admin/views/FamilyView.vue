@@ -151,6 +151,20 @@ function setDefault(on: boolean): void {
   );
 }
 
+// --- code and passkey (Slice 28) -------------------------------------------
+
+/** The question before opening code and passkey again. */
+const reopening = ref(false);
+
+async function reopenLocal(): Promise<void> {
+  const ok = await run(
+    () =>
+      adminApi<AdminFamilyDetail>(`/families/${props.id}/local-sign-in/open`, { method: 'POST' }),
+    t('admin.families.signIn.local.opened'),
+  );
+  if (ok) reopening.value = false;
+}
+
 // --- status ----------------------------------------------------------------
 
 type StatusAction = 'lock' | 'unlock' | 'delete' | 'restore';
@@ -385,7 +399,19 @@ const confirmTitle = computed(() =>
           <span>{{ t('admin.families.signIn.ownIssuer') }}</span>
           <code>{{ family.ownOidcIssuer }}</code>
         </p>
+        <p v-if="family.localSignInClosed">
+          {{
+            detail?.localSignInOpen
+              ? t('admin.families.signIn.local.closedButOpen')
+              : t('admin.families.signIn.local.closed')
+          }}
+        </p>
         <p class="sb-family__muted">{{ t('admin.families.signIn.chosenBy') }}</p>
+        <div v-if="family.localSignInClosed && !deleted">
+          <SbButton variant="secondary" :disabled="busy" @click="reopening = true">
+            {{ t('admin.families.signIn.local.open') }}
+          </SbButton>
+        </div>
       </section>
 
       <section v-if="!deleted" class="sb-family__section" aria-labelledby="family-default">
@@ -517,6 +543,22 @@ const confirmTitle = computed(() =>
           </SbButton>
           <SbButton v-else-if="confirming" :disabled="busy" @click="confirmStatus(confirming)">
             {{ t(`admin.families.actions.${confirming}.button`) }}
+          </SbButton>
+        </template>
+      </SbDialog>
+
+      <SbDialog
+        :open="reopening"
+        :title="t('admin.families.signIn.local.confirmTitle')"
+        @close="busy || (reopening = false)"
+      >
+        <p>{{ t('admin.families.signIn.local.confirm', { name: family.name }) }}</p>
+        <template #footer>
+          <SbButton variant="ghost" :disabled="busy" @click="reopening = false">
+            {{ t('admin.families.signIn.local.cancel') }}
+          </SbButton>
+          <SbButton :disabled="busy" @click="reopenLocal">
+            {{ t('admin.families.signIn.local.open') }}
           </SbButton>
         </template>
       </SbDialog>

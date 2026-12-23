@@ -338,6 +338,7 @@
     "oidc": "Sign in with single sign-on",
     "oidcLabel": "Sign in with {label}",
     "oidcWorking": "On to the sign-in provider …",
+    "providerOnly": "This family signs in through its sign-in provider only.",
     "oidcFailure": {
       "disabled": "Signing in through the sign-in provider is not set up for this family right now. Sign in with a passkey or a code.",
       "flow_invalid": "Signing in took too long or was started in another tab. Please try again.",
@@ -369,7 +370,8 @@
     "later": "Later",
     "acceptOidc": "Accept with single sign-on",
     "acceptOidcLabel": "Accept with {label}",
-    "oidcHint": "Through the sign-in provider you link your account there to this invitation, even if it has another e-mail address. From then on you sign in that way too."
+    "oidcHint": "Through the sign-in provider you link your account there to this invitation, even if it has another e-mail address. From then on you sign in that way too.",
+    "oidcOnlyHint": "This family signs in through its sign-in provider only. It links your account there to this invitation, even if it has another e-mail address."
   },
   "welcome": {
     "page": "Welcome",
@@ -419,6 +421,7 @@
     "family": "Family",
     "passkeys": "Passkeys",
     "passkeysIntro": "With a passkey you sign in without a mail. Without one, a code by mail still works.",
+    "passkeysClosed": "Your family signs in through its sign-in provider only right now; passkeys do not serve for that. They stay saved and work again once code and passkey are open.",
     "loadFailed": "The passkeys could not be loaded.",
     "none": "No passkey yet.",
     "synced": "Synced",
@@ -456,6 +459,7 @@
     "saved": "Saved.",
     "oidcTitle": "Single sign-on",
     "oidcLinked": "Your account is linked to a sign-in provider: signing in there signs you in here too. Passkeys and codes by mail still work.",
+    "oidcLinkedOnly": "Your family signs in through this provider only, so the link stays. If there is a problem, a family admin can unlink it for you.",
     "oidcUnlink": "Unlink",
     "oidcUnlinkTitle": "Unlink?",
     "oidcUnlinkConfirm": "The link to the sign-in provider is removed. When you sign in there again, your account is linked again by its e-mail address. Passkeys and current sessions stay."
@@ -506,6 +510,8 @@
     "import_no_recipe": "No recipe data was found on this page. Please enter the dish by hand; the link is kept.",
     "oidc_provider_in_use": "Your family signs in with this provider now. First choose another sign-in.",
     "oidc_not_tested": "Your provider is not yet complete and tested.",
+    "local_sign_in_closed": "Your family signs in through its sign-in provider only. Open code and passkey again first.",
+    "local_sign_in_not_closable": "Code and passkey can be closed only once the provider's last test was successful.",
     "oidc_config_incomplete": "Some details of the provider are still missing for a test."
   },
   "invitationResult": {
@@ -623,7 +629,7 @@
   },
   "familySignIn": {
     "title": "Sign-in",
-    "intro": "You always sign in with a code by mail and passkey. In addition, your family can use a single sign-on provider: the one the operator of this instance set up, or your own.",
+    "intro": "You sign in with a code by mail and passkeys. Your family can add a single sign-on provider: the one the operator of this instance set up, or your own. With a provider you can also close code and passkey.",
     "methods": {
       "central": "As set up by the operator",
       "oidc": "Your own provider",
@@ -636,10 +642,28 @@
     "ownOnLabel": "Code and passkey, plus “{label}”.",
     "ownMissing": "First set up your provider below and test the connection; then you can choose it here.",
     "localNote": "Even if the operator sets up a provider, your family is not offered it.",
+    "only": "Through the provider only, without code and passkey.",
+    "onlyLabel": "Through “{label}” only, without code and passkey.",
     "saved": {
       "central": "Your family now uses the sign-in the operator set up.",
       "oidc": "Your family now also signs in through your own provider.",
       "local": "Your family now signs in with code and passkey only."
+    },
+    "reopenedWith": "That opens code and passkey again.",
+    "local": {
+      "label": "Sign in through the provider only",
+      "closable": "Closes code and passkey: then only those your provider signs in get in. Devices signed in stay signed in.",
+      "closed": "Code and passkey are closed; new sign-ins go through the provider only. Switch it off and they are open again at once.",
+      "openNoProvider": "Code and passkey are set to closed but work again, because your family has no provider available right now.",
+      "needsProvider": "Your family needs a provider for this first.",
+      "needsCentralTest": "This works once the operator has tested the connection to their provider successfully.",
+      "needsOwnTest": "This works once your provider's last test (below) was successful.",
+      "confirmTitle": "Close code and passkey?",
+      "confirm": "After this nobody signs in to your family with a code or passkey, you neither: only through the provider. Devices already signed in stay signed in. Should the provider fail, the operator of this instance can open code and passkey again.",
+      "confirmButton": "Close code and passkey",
+      "cancel": "Cancel",
+      "closedSaved": "Code and passkey are closed.",
+      "openSaved": "Code and passkey are open again."
     },
     "loading": "Loading sign-in …",
     "loadFailed": "The sign-in setting could not be loaded.",

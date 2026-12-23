@@ -43,7 +43,12 @@ import { createMailer } from '../mail/mailer.js';
 import { lockFamilyForSignIn, readFamilyProvider } from '../oidc/family-providers.js';
 import { unlinkOidcIdentities } from '../oidc/identities.js';
 import { parseBody } from '../passkeys/shared.js';
-import { enabledOidcProvider, oidcButtonOf, ownOidcProvider } from '../settings/oidc.js';
+import {
+  enabledOidcProvider,
+  localSignInState,
+  oidcButtonOf,
+  ownOidcProvider,
+} from '../settings/oidc.js';
 import { readSettings } from '../settings/repository.js';
 import {
   burnLoginCodes,
@@ -86,11 +91,18 @@ const settingsSchema = z
     theme: z.enum(FAMILY_THEMES).optional(),
     locale: z.enum(LOCALES).optional(),
     signInMethod: z.enum(FAMILY_SIGN_IN_METHODS).optional(),
+    localSignInClosed: z.boolean().optional(),
   })
   .refine(
     (body) =>
-      body.theme !== undefined || body.locale !== undefined || body.signInMethod !== undefined,
+      body.theme !== undefined ||
+      body.locale !== undefined ||
+      body.signInMethod !== undefined ||
+      body.localSignInClosed !== undefined,
   );
+
+const localSignInClosed = (message: string): ApiError =>
+  new ApiError(409, ERROR_CODES.LOCAL_SIGN_IN_CLOSED, message);
 
 const profileSchema = z
   .object({
@@ -350,10 +362,11 @@ export function addMemberRoutes(router: Router, deps: ApiDeps): void {
 
   /**
    * The settings with the buttons `central` and `oidc` would show (Slices 25,
-   * 27): their labels only, nothing about the providers.
+   * 27): their labels only, nothing about the providers; and the state of
+   * code and passkey (Slice 28).
    */
   const familySettings = async (familyId: string): Promise<FamilySettings> => {
-    const stored = await readFamilySettings(pool, familyId);
+    const { localSignInClosed: closed, ...stored } = await readFamilySettings(pool, familyId);
     const { settings } = await readSettings(pool, config.configEncryptionKey);
     const own = await readFamilyProvider(pool, familyId, config.configEncryptionKey);
     return {
@@ -362,6 +375,11 @@ export function addMemberRoutes(router: Router, deps: ApiDeps): void {
       // In use it needs no new test (settings/oidc.ts); to be chosen, it does.
       ownOidc: oidcButtonOf(
         ownOidcProvider(settings, own, { tested: stored.signInMethod !== 'oidc' }),
+      ),
+      localSignIn: localSignInState(
+        settings,
+        { signInMethod: stored.signInMethod, localSignInClosed: closed },
+        stored.signInMethod === 'oidc' ? own : null,
       ),
     };
   };
@@ -376,27 +394,67 @@ export function addMemberRoutes(router: Router, deps: ApiDeps): void {
     const body = parseBody(settingsSchema, req.body);
     const user = getAuthUser(res);
     const family = familyOf(user);
-    await withTransaction(pool, async (client) => {
-      // The family's own provider only once it passed a test (decided
-      // 2026-12-21), judged under the same lock its form takes, so a change
-      // of the provider cannot slip in between. Away from it always works.
-      if (body.signInMethod === 'oidc') {
-        await lockFamilyForSignIn(client, family.id);
+    const written = await withTransaction(pool, async (client) => {
+      const signIn = body.signInMethod !== undefined || body.localSignInClosed !== undefined;
+      // Judged under the lock the provider's form takes, so a change of the
+      // provider cannot slip in between.
+      if (signIn) await lockFamilyForSignIn(client, family.id);
+      const before = await readFamilySettings(client, family.id);
+      const method = body.signInMethod ?? before.signInMethod;
+      let closed = body.localSignInClosed ?? before.localSignInClosed;
+      if (signIn) {
         const { settings } = await readSettings(client, config.configEncryptionKey);
-        const own = await readFamilyProvider(client, family.id, config.configEncryptionKey);
-        if (ownOidcProvider(settings, own, { tested: true }) === null) {
+        const own =
+          method === 'oidc'
+            ? await readFamilyProvider(client, family.id, config.configEncryptionKey)
+            : null;
+        // Code and passkey closed (Slice 28): `local` takes them back with
+        // it — the way back is always open — but another provider must wait
+        // until they are open again, so nobody swaps the one way in for an
+        // untried one.
+        if (before.localSignInClosed && method !== before.signInMethod) {
+          if (method === 'local') closed = false;
+          else if (body.localSignInClosed !== false) {
+            throw localSignInClosed('Open code and passkey before changing the provider');
+          }
+        }
+        // The family's own provider only once it passed a test (decided
+        // 2026-12-21). Away from it always works.
+        if (
+          body.signInMethod === 'oidc' &&
+          before.signInMethod !== 'oidc' &&
+          ownOidcProvider(settings, own, { tested: true }) === null
+        ) {
           throw new ApiError(
             409,
             ERROR_CODES.OIDC_NOT_TESTED,
             "The family's own provider is not complete and tested",
           );
         }
+        // Closing them takes a provider whose last test is green; only the
+        // step from open to closed asks, and opening always works.
+        if (closed && !before.localSignInClosed) {
+          const state = localSignInState(
+            settings,
+            { signInMethod: method, localSignInClosed: true },
+            own,
+          );
+          if (!state.closable) {
+            throw new ApiError(
+              409,
+              ERROR_CODES.LOCAL_SIGN_IN_NOT_CLOSABLE,
+              'Code and passkey close only with a provider whose last test is green',
+            );
+          }
+        }
       }
       await writeFamilySettings(client, family.id, {
         ...(body.theme !== undefined ? { theme: body.theme } : {}),
         ...(body.locale !== undefined ? { locale: body.locale } : {}),
         ...(body.signInMethod !== undefined ? { signInMethod: body.signInMethod } : {}),
+        ...(closed !== before.localSignInClosed ? { localSignInClosed: closed } : {}),
       });
+      return { closedChanged: closed !== before.localSignInClosed, closed };
     });
     auditFamilySettingsChanged({
       user: user.id,
@@ -405,6 +463,7 @@ export function addMemberRoutes(router: Router, deps: ApiDeps): void {
         ...(body.theme !== undefined ? ['theme'] : []),
         ...(body.locale !== undefined ? ['locale'] : []),
         ...(body.signInMethod !== undefined ? [`signInMethod=${body.signInMethod}`] : []),
+        ...(written.closedChanged ? [`localSignIn=${written.closed ? 'closed' : 'open'}`] : []),
       ],
       ip: req.ip,
     });
@@ -414,10 +473,28 @@ export function addMemberRoutes(router: Router, deps: ApiDeps): void {
   });
 
   // Every member's own, like the profile (Slice 26): unlinking oneself locks
-  // nobody out while code and passkey stay open.
+  // nobody out while code and passkey are open. Once they are closed it
+  // would (Slice 28, eunomia's finding 6): had the address at the provider
+  // changed, the next sign-in would find no account. The family admin can
+  // still unlink a member, which is the repair.
   router.delete('/me/oidc', requireAuth, async (req, res) => {
     const user = getAuthUser(res);
-    const removed = await unlinkOidcIdentities(pool, user.id);
+    const family = familyOf(user);
+    const removed = await withTransaction(pool, async (client) => {
+      await lockFamilyForSignIn(client, family.id);
+      const stored = await readFamilySettings(client, family.id);
+      if (stored.localSignInClosed) {
+        const { settings } = await readSettings(client, config.configEncryptionKey);
+        const own =
+          stored.signInMethod === 'oidc'
+            ? await readFamilyProvider(client, family.id, config.configEncryptionKey)
+            : null;
+        if (!localSignInState(settings, stored, own).open) {
+          throw localSignInClosed('Unlinking yourself needs code and passkey open');
+        }
+      }
+      return unlinkOidcIdentities(client, user.id);
+    });
     if (removed > 0) {
       auditOidcUnlinked({ user: user.id, target: user.id, family: familyOf(user).id, ip: req.ip });
     }

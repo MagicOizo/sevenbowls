@@ -91,7 +91,13 @@ function ownView(changes: Partial<FamilyOidcView> = {}): FamilyOidcView {
 function stubMembers(
   sessionDescription: SessionDescription = TEST_SESSION,
   centralOidc: FamilySettings['centralOidc'] = null,
-  own: { view: FamilyOidcView; method: FamilySettings['signInMethod'] } = {
+  own: {
+    view: FamilyOidcView;
+    method: FamilySettings['signInMethod'];
+    /** Code and passkey (Slice 28): closed as stored, and whether they may close. */
+    closed?: boolean;
+    closable?: boolean;
+  } = {
     view: ownView(),
     method: 'central',
   },
@@ -117,15 +123,28 @@ function stubMembers(
       if (call.path.startsWith('/api/v1/family/members/')) return json(LIST);
       if (call.path === '/api/v1/family/settings') {
         const body = (call.body ?? {}) as Partial<FamilySettings>;
+        const patch = (call.body ?? {}) as { localSignInClosed?: boolean };
         if (body.signInMethod) own.method = body.signInMethod;
+        if (patch.localSignInClosed !== undefined) own.closed = patch.localSignInClosed;
+        if (body.signInMethod === 'local') own.closed = false;
         const settings: FamilySettings = {
           theme: 'paprika',
           locale: 'de',
           signInMethod: own.method,
           centralOidc,
           ownOidc: button(),
+          localSignIn: {
+            closed: own.closed === true,
+            open: own.closed !== true,
+            closable: own.closable === true,
+          },
         };
-        return json({ ...settings, ...body, signInMethod: own.method });
+        const { theme, locale } = body;
+        return json({
+          ...settings,
+          ...(theme ? { theme } : {}),
+          ...(locale ? { locale } : {}),
+        });
       }
       if (call.path === '/api/v1/family/oidc') {
         if (call.method === 'PUT') {
@@ -296,6 +315,63 @@ describe('the family page', () => {
     });
     expect(section.text()).toContain('Eure Familie meldet sich jetzt nur mit Code und Passkey an.');
     expect(await axeViolations(wrapper.element)).toEqual([]);
+    wrapper.unmount();
+  });
+
+  test('code and passkey close after a question, only with a tested provider (Slice 28)', async () => {
+    const calls = stubMembers(
+      TEST_SESSION,
+      { label: 'Home login' },
+      {
+        view: ownView(),
+        method: 'central',
+        closable: true,
+      },
+    );
+    const wrapper = await mountFamily();
+    const section = wrapper.get('section[aria-labelledby="sign-in-title"]');
+    const toggle = () => section.get<HTMLInputElement>('input[role="switch"]');
+    expect(toggle().element.checked).toBe(false);
+    expect(toggle().element.disabled).toBe(false);
+    await toggle().setValue(true);
+    await flushPromises();
+    // Nothing saved before the question is answered.
+    expect(calls.some((call) => call.method === 'PATCH')).toBe(false);
+    const dialog = document.querySelector('dialog[open]');
+    expect(dialog?.textContent).toContain('Geräte, die schon angemeldet sind, bleiben angemeldet.');
+    const close = [...(dialog?.querySelectorAll('button') ?? [])].find(
+      (button) => button.textContent?.trim() === 'Code und Passkey schließen',
+    );
+    close?.click();
+    await flushPromises();
+    expect(calls.filter((call) => call.method === 'PATCH').at(-1)).toMatchObject({
+      path: '/api/v1/family/settings',
+      body: { localSignInClosed: true },
+    });
+    expect(section.text()).toContain('Code und Passkey sind geschlossen.');
+    expect(section.text()).toContain('Nur über „Home login“, ohne Code und Passkey.');
+    expect(toggle().element.checked).toBe(true);
+    // While closed: no other provider, `local` still.
+    expect(section.get<HTMLInputElement>('input[value="oidc"]').element.disabled).toBe(true);
+    expect(section.get<HTMLInputElement>('input[value="local"]').element.disabled).toBe(false);
+    expect(await axeViolations(wrapper.element)).toEqual([]);
+
+    // Opening needs no question.
+    await toggle().setValue(false);
+    await flushPromises();
+    expect(calls.filter((call) => call.method === 'PATCH').at(-1)).toMatchObject({
+      body: { localSignInClosed: false },
+    });
+    expect(section.text()).toContain('Code und Passkey sind wieder offen.');
+    wrapper.unmount();
+  });
+
+  test('without a green test the switch cannot close them and says why (Slice 28)', async () => {
+    stubMembers(TEST_SESSION, { label: 'Home login' });
+    const wrapper = await mountFamily();
+    const section = wrapper.get('section[aria-labelledby="sign-in-title"]');
+    expect(section.get<HTMLInputElement>('input[role="switch"]').element.disabled).toBe(true);
+    expect(section.text()).toContain('wenn der Betreiber die Verbindung zu seinem Anbieter');
     wrapper.unmount();
   });
 

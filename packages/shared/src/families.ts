@@ -138,6 +138,11 @@ export interface AdminFamily {
   signInMethod: FamilySignInMethod;
   /** The issuer of the family's own provider, when one is entered (Slice 27); nothing else of it. */
   ownOidcIssuer: string | null;
+  /**
+   * Whether its family admin closed sign-in code and passkey (Slice 28), as
+   * stored; the detail says whether they are closed now.
+   */
+  localSignInClosed: boolean;
   /** Whether `/` leads to this family (the home-lab default). */
   isDefault: boolean;
   createdAt: string;
@@ -179,6 +184,11 @@ export interface AdminInvitation {
 /** The answer of `GET /admin/api/v1/families/:id`. */
 export interface AdminFamilyDetail {
   family: AdminFamily;
+  /**
+   * Whether code and passkey sign members in now (Slice 28): true unless
+   * the family closed them and still has its provider.
+   */
+  localSignInOpen: boolean;
   members: AdminFamilyMember[];
   invitations: AdminInvitation[];
 }
@@ -257,4 +267,19 @@ export interface FamilySettings {
    * chosen then.
    */
   ownOidc: { label: string | null } | null;
+  /** Whether code and passkey are closed, and whether they could be (Slice 28). */
+  localSignIn: LocalSignInState;
+}
+
+/**
+ * Sign-in code and passkey of a family (Slice 28), from `localSignInState`
+ * on the server — the one answer every door, page and form asks.
+ */
+export interface LocalSignInState {
+  /** The family admin's switch as stored. */
+  closed: boolean;
+  /** Whether they sign in now: also when closed, as long as the family has no provider. */
+  open: boolean;
+  /** Whether closing them would be taken: a provider whose last connection test is green. */
+  closable: boolean;
 }

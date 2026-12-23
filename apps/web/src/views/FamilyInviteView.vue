@@ -102,6 +102,12 @@ async function accept(): Promise<void> {
   }
 }
 
+/**
+ * Whether the invitation can be accepted without the provider (Slice 28);
+ * without a button always, so the page never ends without a way in.
+ */
+const localSignIn = computed(() => info.value?.localSignIn !== false || !info.value?.oidc);
+
 const oidcLabel = computed(() => {
   const oidc = info.value?.oidc;
   if (!oidc) return null;
@@ -172,20 +178,27 @@ async function createPasskey(): Promise<void> {
       <h1 tabindex="-1">{{ t('family.inviteTitle', { name: info.familyName }) }}</h1>
       <p>{{ t('invite.intro', { name: info.displayName, family: info.familyName }) }}</p>
       <p class="sb-invite__account">{{ t('invite.account', { email: info.email }) }}</p>
-      <SbButton class="sb-invite__wide" :disabled="working || leaving" @click="accept">
+      <SbButton
+        v-if="localSignIn"
+        class="sb-invite__wide"
+        :disabled="working || leaving"
+        @click="accept"
+      >
         {{ working ? t('invite.accepting') : t('invite.accept') }}
       </SbButton>
       <template v-if="oidcLabel">
         <SbButton
           class="sb-invite__wide"
-          variant="secondary"
+          :variant="localSignIn ? 'secondary' : 'primary'"
           :icon="faArrowRightToBracket"
           :disabled="working || leaving"
           @click="acceptWithOidc"
         >
           {{ leaving ? t('login.oidcWorking') : oidcLabel }}
         </SbButton>
-        <p class="sb-invite__hint">{{ t('invite.oidcHint') }}</p>
+        <p class="sb-invite__hint">
+          {{ localSignIn ? t('invite.oidcHint') : t('invite.oidcOnlyHint') }}
+        </p>
       </template>
     </template>
     <template v-else-if="state === 'offer'">

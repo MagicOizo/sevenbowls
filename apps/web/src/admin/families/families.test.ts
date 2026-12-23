@@ -23,6 +23,7 @@ const FAMILY: AdminFamily = {
   locale: 'de',
   signInMethod: 'central',
   ownOidcIssuer: null,
+  localSignInClosed: false,
   isDefault: true,
   createdAt: '2026-12-17T10:00:00Z',
   deletedAt: null,
@@ -42,6 +43,7 @@ const INVITATION = {
 function detail(overrides: Partial<AdminFamily> = {}): AdminFamilyDetail {
   return {
     family: { ...FAMILY, ...overrides },
+    localSignInOpen: overrides.localSignInClosed !== true,
     members: [
       {
         id: INVITATION.userId,
@@ -322,6 +324,46 @@ describe('admin families', () => {
     const section = wrapper.get('section[aria-labelledby="family-sign-in"]');
     expect(section.text()).toContain('dazu der eigene Anbieter der Familie');
     expect(section.get('code').text()).toBe('https://id.mueller.example/');
+  });
+
+  test('closed code and passkey: the server admin opens them again after a question (Slice 28)', async () => {
+    const calls = stubApi({
+      signedIn: true,
+      handler: (call) => {
+        if (call.path === `/admin/api/v1/families/${FAMILY.id}`) {
+          return json(detail({ localSignInClosed: true }));
+        }
+        if (call.path === `/admin/api/v1/families/${FAMILY.id}/local-sign-in/open`) {
+          return json(detail());
+        }
+        return undefined;
+      },
+    });
+    const wrapper = await mountAdmin(`/families/${FAMILY.id}`);
+    const section = wrapper.get('section[aria-labelledby="family-sign-in"]');
+    expect(section.text()).toContain('nur über den Anbieter an');
+    await section
+      .findAll('button')
+      .find((b) => b.text() === 'Code und Passkey wieder öffnen')!
+      .trigger('click');
+    const dialog = wrapper
+      .findAll('dialog')
+      .find((d) => d.text().includes('Code und Passkey wieder öffnen?'))!;
+    expect(dialog.text()).toContain('auch die, die beim Anbieter gesperrt sind');
+    await dialog
+      .findAll('button')
+      .find((b) => b.text() === 'Code und Passkey wieder öffnen')!
+      .trigger('click');
+    await flushPromises();
+    expect(calls.find((call) => call.path.endsWith('/local-sign-in/open'))?.method).toBe('POST');
+    expect(wrapper.text()).toContain('Code und Passkey sind für diese Familie wieder offen.');
+    expect(
+      wrapper
+        .get('section[aria-labelledby="family-sign-in"]')
+        .findAll('button')
+        .some((b) => b.text() === 'Code und Passkey wieder öffnen'),
+    ).toBe(false);
+    wrapper.unmount();
   });
 
   test('changing the slug warns about old links', async () => {

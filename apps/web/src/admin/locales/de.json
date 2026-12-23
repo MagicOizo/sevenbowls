@@ -101,7 +101,7 @@
         },
         "signInNote": {
           "admin": "Ist die Anmeldung erlaubt, zeigt die Anmeldeseite einen zweiten Knopf. Die erste Anmeldung verknüpft ein Admin-Konto über die E-Mail-Adresse, die der Anbieter als bestätigt meldet; danach zählt die Kennung beim Anbieter. Konten entstehen nur per Einladung, und nur eingerichtete Admins kommen hinein.",
-          "family": "Ist die Anmeldung erlaubt, zeigt die Anmeldeseite jeder Familie mit „Wie vom Betreiber eingerichtet“ einen weiteren Knopf, ebenso die Einladungsseite. Die erste Anmeldung verknüpft ein Mitglied über die E-Mail-Adresse, die der Anbieter als bestätigt meldet; wer eine Einladung über den Anbieter annimmt, wird mit genau dieser Einladung verknüpft. Danach zählt die Kennung beim Anbieter. Konten entstehen nur per Einladung oder Registrierung, nie durch den Anbieter."
+          "family": "Ist die Anmeldung erlaubt, zeigt die Anmeldeseite jeder Familie mit „Wie vom Betreiber eingerichtet“ einen weiteren Knopf, ebenso die Einladungsseite. Die erste Anmeldung verknüpft ein Mitglied über die E-Mail-Adresse, die der Anbieter als bestätigt meldet; wer eine Einladung über den Anbieter annimmt, wird mit genau dieser Einladung verknüpft. Danach zählt die Kennung beim Anbieter. Konten entstehen nur per Einladung oder Registrierung, nie durch den Anbieter. Familien können dann Code und Passkey schließen; wer die Anmeldung hier wieder verbietet, öffnet sie für diese Familien wieder."
         },
         "enabled": "Anmeldung über den Anbieter erlauben",
         "redirectUri": "Redirect-URI",
@@ -366,7 +366,17 @@
           "local": "Nur Code und Passkey; der zentrale Anbieter wird dieser Familie nicht angeboten."
         },
         "ownIssuer": "Eigener Anbieter der Familie:",
-        "chosenBy": "Das wählt der Familien-Admin in den Einstellungen der Familie."
+        "chosenBy": "Das wählt der Familien-Admin in den Einstellungen der Familie.",
+        "local": {
+          "short": "(nur Anbieter)",
+          "closed": "Die Familie hat Code und Passkey geschlossen: ihre Mitglieder melden sich nur über den Anbieter an.",
+          "closedButOpen": "Die Familie hat Code und Passkey geschlossen; sie gelten trotzdem, weil ihr gerade kein Anbieter zur Verfügung steht.",
+          "open": "Code und Passkey wieder öffnen",
+          "confirmTitle": "Code und Passkey wieder öffnen?",
+          "confirm": "Die Mitglieder von „{name}“ können sich danach wieder mit Code und Passkey anmelden, auch die, die beim Anbieter gesperrt sind. Das ist der Ausweg, wenn der Anbieter ausfällt. Schließen kann sie nur der Familien-Admin wieder.",
+          "cancel": "Abbrechen",
+          "opened": "Code und Passkey sind für diese Familie wieder offen."
+        }
       }
     },
     "setup": {

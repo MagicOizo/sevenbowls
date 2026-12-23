@@ -39,6 +39,8 @@ const KNOWN = [
   'import_no_recipe',
   'oidc_provider_in_use',
   'oidc_not_tested',
+  'local_sign_in_closed',
+  'local_sign_in_not_closable',
   'oidc_config_incomplete',
   'forbidden',
   'not_found',

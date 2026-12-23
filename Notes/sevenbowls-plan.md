@@ -115,7 +115,7 @@ Vorgang um), Datumsfelder als `DATE`, Zeitstempel als `timestamptz`.
 
 **Instanzweite Tabellen** (ohne RLS, nur die Anmelde- und Verwaltungsschicht liest sie):
 
-- `families` — Kennung (Pfad-Slug, eindeutig), Name, Status, Theme (seit Slice 9), Sprache (seit Slice 11a), Anmeldemethode (`sign_in_method`, seit Slice 25: `central` / `local`, seit Slice 27 auch `oidc`),
+- `families` — Kennung (Pfad-Slug, eindeutig), Name, Status, Theme (seit Slice 9), Sprache (seit Slice 11a), Anmeldemethode (`sign_in_method`, seit Slice 25: `central` / `local`, seit Slice 27 auch `oidc`), Schalter „Code und Passkey geschlossen“ (`local_sign_in_closed`, seit Slice 28),
   Aufbewahrungsfrist, `deletedAt`
 - `family_oidc_providers` (seit Slice 27) — der eigene Anbieter einer Familie, höchstens einer:
   Issuer, Client-ID, Secret (verschlüsselt), Beschriftung, Status der letzten Prüfung
@@ -1029,11 +1029,12 @@ Admin-Anmeldung per OIDC geht damit nur aus dem freigegebenen Netz, das ist gewo
     über OIDC
   - Slice 27 — eigenes OIDC je Familie
   - Slice 28 — lokale Anmeldung einer OIDC-Familie zu (ein **eigener Schalter je Familie**,
-    unabhängig von der Methode, festgelegt 2026-12-21), Sperren, Notausgang per Umgebungsvariable,
-    README
+    unabhängig von der Methode, festgelegt 2026-12-21), Sperren, Rettung durch den Server-Admin
+    (statt der Umgebungsvariable, 2026-12-23), README
 - Steht eine Familie auf OIDC, gilt **nur noch OIDC**: Mail-Code und Passkey sind für sie zu (ein
   beim Anbieter gesperrtes Konto kommt dann wirklich nicht mehr herein). Umschalten nur nach grüner
-  Prüfung, der Rückweg ist immer offen, dazu ein Notausgang per Umgebungsvariable.
+  Prüfung, der Rückweg ist immer offen. Statt eines Notausgangs per Umgebungsvariable öffnet der
+  Server-Admin Code und Passkey einer Familie wieder (2026-12-23, Slice 28).
 - Das eigene OIDC einer Familie richtet der **Familien-Admin** ein (`family.settings`). Abrufe
   laufen über den geschützten fetch; private Netze nur, wenn der Server-Admin es erlaubt. Anbieter,
   die der Server-Admin einträgt (Admin, zentral), dürfen private Netze immer.
@@ -1213,6 +1214,46 @@ kann; der Server-Admin sieht **Methode und Issuer**, nie Client-ID oder Secret.
   `lib/oidc-test-text.ts`, ein Test hält beide Gruppen an `OIDC_TEST_FAILURES`. Im Admin-Bereich ein
   zweiter Schalter für private Netze (`ImportSection` mit `area="familyOidc"`) und Methode samt
   Issuer in Liste und Ansicht der Familie. README: Abschnitt „Sign-in through a provider (OIDC)“.
+
+### Slice 28 — Code und Passkey schließen (umgesetzt 2026-12-23, `0.7.0-slice.6`)
+
+**Entscheidungen des Autors (2026-12-23):** Sitzungen, die per Code oder Passkey entstanden sind,
+**laufen weiter**; geschlossen sind nur neue Anmeldungen. **Kein Notausgang per Umgebungsvariable**
+für Familien: Familien-Admins haben keinen Host-Zugriff, eingreifen muss ohnehin der Server-Admin;
+er öffnet Code und Passkey in der Ansicht der Familie wieder (nur öffnen, nie schließen). Server-Admins
+behalten ihre Passkeys immer und brauchen keinen.
+
+- **Spalte** `families.local_sign_in_closed` (Migration 023, Vorgabe `false`), gelesen von
+  `findActiveFamilySignIn`, `readFamilySettings` und der Admin-Liste.
+- **Eine Antwort** `localSignInState(settings, family, own)` in `settings/oidc.ts`: `closed` wie
+  gespeichert; `open` außer geschlossen **und** mit Anbieter — fällt der Anbieter weg (zentraler aus,
+  Methode `local`), gelten Code und Passkey von selbst wieder; `closable` mit einem Anbieter, dessen
+  letzte Prüfung grün ist (zentral der Status in den Einstellungen, eigen der in seiner Zeile).
+  `signInWaysOfFamily` liest Anbieter und Zustand in einem; `auth/local-sign-in.ts`
+  (`isLocalSignInOpen`) ist die Frage der Türen.
+- **Sperren** in `PATCH /api/v1/family/settings` (Feld `localSignInClosed`, unter
+  `lockFamilyForSignIn`): nur der Übergang offen → zu verlangt `closable` (409
+  `local_sign_in_not_closable`), spätere Speicherungen nicht; Öffnen geht immer. Bei geschlossener Tür
+  nimmt `local` das Öffnen mit, ein Wechsel zu einem anderen Anbieter ist 409 `local_sign_in_closed`
+  (erst öffnen). Audit `FAMILY_SETTINGS_CHANGED` mit `localSignIn=closed|open`.
+- **Türen:** Code anfordern antwortet wie immer 204, schickt aber nichts (Grund `local_closed`, vor
+  Adresse und Drossel); Code prüfen und Passkey-Anmeldung weisen nach der Kennung ab, vor jeder
+  Adresse und jedem Schlüssel; der Mail-Link nach dem Einlösen; die Einladung ohne Anbieter, die
+  Einladung bleibt offen. Antwort 409 `local_sign_in_closed`, Audit `FAMILY_SIGN_IN_FAILED` /
+  `FAMILY_LOGIN_CODE_REQUESTED` mit `local_closed`.
+- **Sich selbst lösen** (`DELETE /api/v1/me/oidc`) ist bei geschlossener Tür 409 (Blueprint Fund 6);
+  der Familien-Admin löst Mitglieder weiter, das ist die Reparatur.
+- **Verträge:** `FamilyLoginInfo.localSignIn`, `InvitationInfo.localSignIn`,
+  `SessionFamily.localSignIn`, `FamilySettings.localSignIn` (`LocalSignInState`),
+  `AdminFamily.localSignInClosed`, `AdminFamilyDetail.localSignInOpen`.
+- **Server-Admin:** `POST /admin/api/v1/families/:id/local-sign-in/open`, idempotent, Audit
+  `ADMIN_LOCAL_SIGN_IN_OPENED` mit `changed`; Ansicht der Familie mit Zustand und Knopf nach
+  Rückfrage, die Liste mit „(nur Anbieter)“. Der Hinweis zum zentralen Anbieter sagt, dass Abschalten
+  die Familien wieder öffnet.
+- **Familien-App:** Schalter „Nur über den Anbieter anmelden“ unter den Karten (gesperrt mit Grund,
+  Rückfrage vor dem Schließen); Anmelde- und Einladungsseite zeigen dann nur den Anbieter-Knopf (eine
+  Antwort ohne Knopf gilt als offen); das Profil behält die Verknüpfung und sagt, dass Passkeys gerade
+  nicht zur Anmeldung dienen.
 
 ## Paket Betriebsreife (→ 0.8.0)
 

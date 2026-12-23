@@ -42,6 +42,14 @@ export const ERROR_CODES = {
   OIDC_PROVIDER_IN_USE: 'oidc_provider_in_use',
   /** A family's own provider is chosen before it is complete and tested green (Slice 27). */
   OIDC_NOT_TESTED: 'oidc_not_tested',
+  /**
+   * The family closed sign-in code and passkey (Slice 28): this way in is
+   * shut, and so is what would need it (a change of provider, unlinking
+   * oneself).
+   */
+  LOCAL_SIGN_IN_CLOSED: 'local_sign_in_closed',
+  /** Code and passkey can only be closed with a provider whose last test is green (Slice 28). */
+  LOCAL_SIGN_IN_NOT_CLOSABLE: 'local_sign_in_not_closable',
   /** The mail server refused or did not answer; `details.response` has its words. */
   MAIL_SEND_FAILED: 'mail_send_failed',
   /** The slug is malformed or reserved; `details.problem` says which. */

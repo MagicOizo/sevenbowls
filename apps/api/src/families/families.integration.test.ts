@@ -490,6 +490,7 @@ describe('families', () => {
       locale: 'de',
       mailSignIn: true,
       oidc: null,
+      localSignIn: true,
     });
     assert.equal((await request(app).get('/api/v1/families/by-slug/nobody')).status, 404);
     assert.equal((await request(app).get('/api/v1/families/by-slug/%20x')).status, 404);

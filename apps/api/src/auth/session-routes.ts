@@ -3,6 +3,7 @@ import type { RequestHandler, Response, Router } from 'express';
 import { hasOidcIdentity } from '../oidc/identities.js';
 import type { ApiDeps } from './deps.js';
 import { clearRefreshCookie, readRefreshCookie, setRefreshCookie } from './http.js';
+import { isLocalSignInOpen } from './local-sign-in.js';
 import { getAuthUser } from './middleware.js';
 import { getEffectivePermissions } from './permissions.js';
 import type { AuthUser } from './repository.js';
@@ -36,6 +37,9 @@ export async function describeUser(
             name: user.family.name,
             theme: user.family.theme,
             locale: user.family.locale,
+            localSignIn: await isLocalSignInOpen(deps.pool, deps.config.configEncryptionKey, {
+              id: user.family.id,
+            }),
           },
     permissions: await getEffectivePermissions(deps.pool, user.id),
   };

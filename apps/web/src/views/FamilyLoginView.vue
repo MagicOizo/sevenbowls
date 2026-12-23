@@ -235,6 +235,7 @@ function otherAddress(): void {
       <p v-if="working === 'link'" role="status">{{ t('login.linkWorking') }}</p>
       <template v-else>
         <SbButton
+          v-if="family.localSignIn"
           class="sb-login__wide"
           :icon="faKey"
           :disabled="working !== null"
@@ -245,15 +246,16 @@ function otherAddress(): void {
         <SbButton
           v-if="oidcLabel"
           class="sb-login__wide"
-          variant="secondary"
+          :variant="family.localSignIn ? 'secondary' : 'primary'"
           :icon="faArrowRightToBracket"
           :disabled="working !== null"
           @click="oidc"
         >
           {{ working === 'oidc' ? t('login.oidcWorking') : oidcLabel }}
         </SbButton>
+        <p v-if="!family.localSignIn" class="sb-login__note">{{ t('login.providerOnly') }}</p>
 
-        <template v-if="family.mailSignIn">
+        <template v-if="family.mailSignIn && family.localSignIn">
           <p class="sb-login__or" aria-hidden="true">{{ t('login.or') }}</p>
           <form
             v-if="step === 'email'"

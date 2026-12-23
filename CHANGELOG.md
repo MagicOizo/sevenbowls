@@ -6,6 +6,29 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.7.0-slice.6 — 2026-12-23
+
+A family can close sign-in code and passkey and sign in through its provider only.
+
+- **"Sign in through the provider only"** is a new switch under Sign-in on the family page. The
+  family admin can turn it on once the family has a provider whose last connection test is green,
+  after a question; turning it off again always works. Devices already signed in stay signed in.
+- **While it is on,** the login and invitation pages offer only the provider button. Asking for a
+  code sends none, and signing in by code, mail link or passkey, or accepting an invitation without
+  the provider, is refused (`local_sign_in_closed`) before any address or key is looked at.
+- **Nobody is locked out by a change somebody else makes:** when the family loses its provider —
+  the central one switched off, or "Code and passkey only" chosen — code and passkey work again by
+  themselves. Another provider can be chosen only after opening them first.
+- **Members cannot unlink themselves** from the provider while it is the only way in; a family admin
+  still can, as a repair.
+- **Server admins can open code and passkey again** on a family's page ("Open code and passkey
+  again"), the way out when the provider fails; only the family admin closes them. The family list
+  marks such families "(provider only)". Audit `ADMIN_LOCAL_SIGN_IN_OPENED`.
+- The README explains the switch and the rescue.
+
+**Upgrading from 0.7.0-slice.5:** nothing to do; migration 023 runs by itself and leaves code and
+passkey open for every family.
+
 ## 0.7.0-slice.5 — 2026-12-22
 
 A family can sign in through a sign-in provider of its own.

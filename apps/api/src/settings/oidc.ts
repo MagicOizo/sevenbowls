@@ -3,6 +3,7 @@ import {
   ERROR_CODES,
   FAMILY_OIDC_CALLBACK_PATH,
   type FamilySignInMethod,
+  type LocalSignInState,
   OIDC_CONFIGS,
   OIDC_REQUIRED_FIELDS,
   type OidcConfigName,
@@ -135,6 +136,37 @@ export function familyOidcProvider(
     case 'local':
       return null;
   }
+}
+
+/**
+ * Sign-in code and passkey of a family (Slice 28), the one answer every door
+ * asks — the routes of code, link, passkey and invitation, both sign-in
+ * pages, the family's settings and the server admin's view:
+ *  - `closed` is the family admin's switch as stored;
+ *  - `open` unless closed **and** the family still has a provider: when the
+ *    provider goes (the server admin switches the central one off, the
+ *    family chooses `local`), code and passkey are back by themselves, so
+ *    nobody is locked out by a change somebody else made;
+ *  - `closable` with a provider whose last connection test is green — the
+ *    central one's status in the settings, the family's own in its row. Only
+ *    the step from open to closed asks it (as in eunomia's blueprint): an
+ *    outage afterwards must not reopen the doors nor block a repair.
+ */
+export function localSignInState(
+  settings: ResolvedSettings,
+  family: { signInMethod: FamilySignInMethod; localSignInClosed: boolean },
+  own: StoredFamilyProvider | null,
+): LocalSignInState {
+  const provider = familyOidcProvider(settings, family.signInMethod, own);
+  const tested =
+    family.signInMethod === 'central'
+      ? oidcTestStatusFrom(settings, 'family')?.result === 'ok'
+      : family.signInMethod === 'oidc' && own?.lastTest?.result === 'ok';
+  return {
+    closed: family.localSignInClosed,
+    open: !family.localSignInClosed || provider === null,
+    closable: provider !== null && tested,
+  };
 }
 
 /**

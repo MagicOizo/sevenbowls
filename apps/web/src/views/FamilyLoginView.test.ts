@@ -229,6 +229,25 @@ describe('signing in to a family', () => {
       wrapper.unmount();
     });
 
+    test('code and passkey closed: only the provider button and a sentence (Slice 28)', async () => {
+      stubFamilyApi({ active: ['mueller'], oidc: { label: 'Authentik' }, localSignIn: false });
+      const { wrapper } = await mountAt('/f/mueller/login');
+      const buttons = wrapper.get('.sb-login').findAll('button');
+      expect(buttons.map((button) => button.text())).toEqual(['Mit Authentik anmelden']);
+      expect(wrapper.find('input[type="email"]').exists()).toBe(false);
+      expect(wrapper.text()).toContain('nur über ihren Anmeldedienst an');
+      expect(await axeViolations(wrapper.element)).toEqual([]);
+      wrapper.unmount();
+    });
+
+    test('closed without a button is read as open: a page never ends without a way in', async () => {
+      stubFamilyApi({ active: ['mueller'], localSignIn: false });
+      const { wrapper } = await mountAt('/f/mueller/login');
+      expect(wrapper.text()).toContain('Mit Passkey anmelden');
+      expect(wrapper.find('input[type="email"]').exists()).toBe(true);
+      wrapper.unmount();
+    });
+
     test('without a label the button says single sign-on; none without a provider', async () => {
       stubFamilyApi({ active: ['mueller'], oidc: { label: null } });
       const first = await mountAt('/f/mueller/login');
@@ -406,6 +425,21 @@ describe('signing in to a family', () => {
       expect(sentTo(calls, '/api/v1/auth/oidc/start')).toEqual({ invitation: 'invite-token' });
       expect(assign).toHaveBeenCalledWith('https://login.example.com/authorize');
       expect(sentTo(calls, '/api/v1/auth/invitation/accept')).toBeUndefined();
+      wrapper.unmount();
+    });
+
+    test('code and passkey closed: the provider is the one way to accept (Slice 28)', async () => {
+      stubFamilyApi({
+        handler: (call) =>
+          call.path === '/api/v1/auth/invitation/info'
+            ? Response.json({ ...INFO, oidc: { label: 'Authentik' }, localSignIn: false })
+            : undefined,
+      });
+      openWithFragment('/f/mueller/invite#invite-token');
+      const { wrapper } = await mountAt('/f/mueller/invite');
+      const buttons = wrapper.get('.sb-invite').findAll('button');
+      expect(buttons.map((button) => button.text())).toEqual(['Mit Authentik annehmen']);
+      expect(wrapper.text()).toContain('nur über ihren Anmeldedienst an');
       wrapper.unmount();
     });
 

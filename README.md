@@ -227,8 +227,8 @@ the settings page shows the server's full answer to the last mail.
 ### Sign-in through a provider (OIDC)
 
 Besides passkeys and mail codes, people can sign in through an OpenID Connect provider such as
-Authentik or Keycloak. Code and passkey stay open throughout; server admins always keep their
-passkeys. Accounts are never created by a provider: people come by invitation or registration, and
+Authentik or Keycloak. Code and passkey stay open unless a family closes them (below); server
+admins always keep their passkeys. Accounts are never created by a provider: people come by invitation or registration, and
 the first sign-in links an account by the address the provider confirms (`email_verified`), or to
 exactly the invited person when they accept an invitation through the provider. There are three
 places to set one up, each with a "Test connection" that checks discovery, an asymmetric signing
@@ -243,6 +243,21 @@ algorithm and a published signing key:
   signs in with it, issuer, client ID and secret cannot change; the way back to another method is
   always open. Whoever runs a family's provider can sign in as any member of that family whose
   address they enter there, never into another family.
+
+**Provider only.** A family admin can close code and passkey for their family ("Sign in through the
+provider only" on the family page), so that an account blocked at the provider really stays out. It
+takes a provider whose last connection test is green; opening them again always works. While they
+are closed, the login and invitation pages offer only the provider button, the sign-in routes for
+code, link, passkey and invitation refuse with `local_sign_in_closed` before looking at any address,
+a member cannot unlink themself (a family admin still can, as a repair), and another provider can be
+chosen only after opening them first; choosing "Code and passkey only" opens them with it. Devices
+already signed in stay signed in. Should the family lose its provider — the central one switched off
+at `/admin/settings`, say — code and passkey work again by themselves.
+
+If the provider fails while it is the only way in, a server admin opens code and passkey again on the
+family's page under `/admin/` ("Open code and passkey again"; audit `ADMIN_LOCAL_SIGN_IN_OPENED`).
+Only the family admin can close them again. There is no environment variable for this: the server
+admin is the one who steps in, and they keep their passkeys whatever the families do.
 
 Secrets are stored encrypted with `CONFIG_ENCRYPTION_KEY`. A family's own provider is fetched like a
 recipe page (see below): public addresses only, unless `/admin/settings` allows private networks

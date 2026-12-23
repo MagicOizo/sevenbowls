@@ -10,6 +10,8 @@ import { onMounted, ref, useId } from 'vue';
 import { useI18n } from 'vue-i18n';
 
 import SbButton from '../../design-system/components/SbButton.vue';
+import SbDialog from '../../design-system/components/SbDialog.vue';
+import SbToggle from '../../design-system/components/SbToggle.vue';
 import { errorText } from '../../lib/error-text';
 import { api } from '../../lib/session';
 import OwnOidcForm from './OwnOidcForm.vue';
@@ -22,6 +24,11 @@ import OwnOidcForm from './OwnOidcForm.vue';
  * the central provider is on now, its label and nothing else about it. The
  * family's own provider is set up in the form below the choice and can be
  * chosen once its connection test is green.
+ *
+ * Below the choice the switch that closes code and passkey (Slice 28): only
+ * with a provider whose last test is green, after a question; opening needs
+ * none. While they are closed another provider cannot be chosen (open them
+ * first), `local` opens them along with it.
  */
 const { t } = useI18n();
 const group = useId();
@@ -32,12 +39,24 @@ const loadFailed = ref(false);
 const saving = ref(false);
 const message = ref<string | null>(null);
 const failed = ref(false);
+const closeOpen = ref(false);
 
 /** A proxy's page or a stray answer is a failure, not a choice. */
 function isSettings(answer: unknown): answer is FamilySettings {
   if (typeof answer !== 'object' || answer === null) return false;
-  const { signInMethod, centralOidc, ownOidc } = answer as Partial<FamilySettings>;
-  return isFamilySignInMethod(signInMethod) && isButton(centralOidc) && isButton(ownOidc);
+  const { signInMethod, centralOidc, ownOidc, localSignIn } = answer as Partial<FamilySettings>;
+  return (
+    isFamilySignInMethod(signInMethod) &&
+    isButton(centralOidc) &&
+    isButton(ownOidc) &&
+    isLocalState(localSignIn)
+  );
+}
+
+function isLocalState(value: unknown): boolean {
+  if (typeof value !== 'object' || value === null) return false;
+  const { closed, open, closable } = value as Record<string, unknown>;
+  return typeof closed === 'boolean' && typeof open === 'boolean' && typeof closable === 'boolean';
 }
 
 function isButton(value: unknown): boolean {
@@ -83,9 +102,15 @@ async function ownChanged(view: FamilyOidcView): Promise<void> {
   }
 }
 
-/** `oidc` only once the own provider passed its test; the one in use stays chosen. */
+/**
+ * `oidc` only once the own provider passed its test; the one in use stays
+ * chosen. With code and passkey closed only `local` besides it (the server
+ * refuses another provider until they are open).
+ */
 function selectable(current: FamilySettings, method: FamilySignInMethod): boolean {
-  return method !== 'oidc' || current.ownOidc !== null || current.signInMethod === 'oidc';
+  if (method === current.signInMethod) return true;
+  if (current.localSignIn.closed && method !== 'local') return false;
+  return method !== 'oidc' || current.ownOidc !== null;
 }
 
 onMounted(load);
@@ -95,6 +120,7 @@ async function choose(next: FamilySignInMethod): Promise<void> {
   saving.value = true;
   message.value = null;
   failed.value = false;
+  const before = settings.value.localSignIn.closed;
   try {
     const answer = await api<unknown>('/family/settings', {
       method: 'PATCH',
@@ -103,6 +129,7 @@ async function choose(next: FamilySignInMethod): Promise<void> {
     if (!isSettings(answer)) throw new Error('unexpected answer');
     settings.value = answer;
     message.value = t(`familySignIn.saved.${settings.value.signInMethod}`);
+    if (before && !answer.localSignIn.closed) message.value += ` ${t('familySignIn.reopenedWith')}`;
     // In use or not decides what the provider's form may change.
     await fetchOwn().catch(() => undefined);
   } catch (error) {
@@ -113,8 +140,57 @@ async function choose(next: FamilySignInMethod): Promise<void> {
   }
 }
 
+/** The switch flipped: closing asks first, opening is saved at once. */
+function toggleLocal(closed: boolean): void {
+  if (closed) closeOpen.value = true;
+  else void saveLocal(false);
+}
+
+async function saveLocal(closed: boolean): Promise<void> {
+  if (!settings.value || saving.value) return;
+  saving.value = true;
+  message.value = null;
+  failed.value = false;
+  try {
+    const answer = await api<unknown>('/family/settings', {
+      method: 'PATCH',
+      body: { localSignInClosed: closed },
+    });
+    if (!isSettings(answer)) throw new Error('unexpected answer');
+    settings.value = answer;
+    message.value = closed
+      ? t('familySignIn.local.closedSaved')
+      : t('familySignIn.local.openSaved');
+  } catch (error) {
+    failed.value = true;
+    message.value = errorText(t, error);
+  } finally {
+    saving.value = false;
+    closeOpen.value = false;
+  }
+}
+
+/** The sentence under the switch: why it cannot move, or what it does now. */
+function localNote(current: FamilySettings): string {
+  const { closed, open, closable } = current.localSignIn;
+  if (closed) return open ? t('familySignIn.local.openNoProvider') : t('familySignIn.local.closed');
+  if (closable) return t('familySignIn.local.closable');
+  if (current.signInMethod === 'local') return t('familySignIn.local.needsProvider');
+  if (current.signInMethod === 'central' && current.centralOidc === null) {
+    return t('familySignIn.local.needsProvider');
+  }
+  return current.signInMethod === 'central'
+    ? t('familySignIn.local.needsCentralTest')
+    : t('familySignIn.local.needsOwnTest');
+}
+
 /** The sentence under each choice: what it means today. */
 function note(current: FamilySettings, method: FamilySignInMethod): string {
+  // The chosen provider while code and passkey are closed: it alone (Slice 28).
+  if (method === current.signInMethod && !current.localSignIn.open) {
+    const label = method === 'central' ? current.centralOidc?.label : current.ownOidc?.label;
+    return label ? t('familySignIn.onlyLabel', { label }) : t('familySignIn.only');
+  }
   switch (method) {
     case 'central':
       if (current.centralOidc === null) return t('familySignIn.centralOff');
@@ -168,6 +244,15 @@ function note(current: FamilySettings, method: FamilySignInMethod): string {
           </span>
         </label>
       </fieldset>
+      <div class="sb-sign-in__local">
+        <SbToggle
+          :model-value="settings.localSignIn.closed"
+          :label="t('familySignIn.local.label')"
+          :disabled="saving || (!settings.localSignIn.closed && !settings.localSignIn.closable)"
+          @update:model-value="toggleLocal"
+        />
+        <p class="sb-sign-in__muted">{{ localNote(settings) }}</p>
+      </div>
       <p
         class="sb-sign-in__status"
         :class="{ 'sb-sign-in__error': failed && message }"
@@ -176,6 +261,22 @@ function note(current: FamilySettings, method: FamilySignInMethod): string {
         {{ message }}
       </p>
       <OwnOidcForm v-if="ownView" :view="ownView" @changed="ownChanged" />
+      <SbDialog
+        v-if="closeOpen"
+        :open="closeOpen"
+        :title="t('familySignIn.local.confirmTitle')"
+        @close="saving || (closeOpen = false)"
+      >
+        <p>{{ t('familySignIn.local.confirm') }}</p>
+        <template #footer>
+          <SbButton variant="ghost" :disabled="saving" @click="closeOpen = false">
+            {{ t('familySignIn.local.cancel') }}
+          </SbButton>
+          <SbButton :disabled="saving" @click="saveLocal(true)">
+            {{ t('familySignIn.local.confirmButton') }}
+          </SbButton>
+        </template>
+      </SbDialog>
     </template>
   </section>
 </template>
@@ -241,6 +342,13 @@ legend {
 .sb-sign-in__muted {
   color: var(--sb-color-text-muted);
   font-size: 0.9rem;
+}
+
+.sb-sign-in__local {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-top: 1rem;
 }
 
 .sb-sign-in__failed {

@@ -17,6 +17,7 @@ import type { Request, Router } from 'express';
 import { z } from 'zod';
 
 import type { ApiDeps } from '../auth/deps.js';
+import { isLocalSignInOpen } from '../auth/local-sign-in.js';
 import { createRequireAuth, createRequirePermission, getAuthUser } from '../auth/middleware.js';
 import type { PoolClient } from '../db/pool.js';
 import { withTransaction } from '../db/transaction.js';
@@ -25,6 +26,7 @@ import { ApiError, badRequest, notFound } from '../lib/api-error.js';
 import {
   auditDefaultFamilySet,
   auditFamilyChanged,
+  auditFamilyLocalSignInOpened,
   auditFamilyCreated,
   auditFamilyPurged,
   auditFamilyStatusChanged,
@@ -33,7 +35,7 @@ import {
 } from '../lib/audit.js';
 import { isEntityId } from '../lib/ids.js';
 import { createMailer, isMailReady } from '../mail/mailer.js';
-import { providerOfFamily } from '../oidc/family-providers.js';
+import { signInWaysOfFamily } from '../oidc/family-providers.js';
 import { oidcButtonOf } from '../settings/oidc.js';
 import { readSettings } from '../settings/repository.js';
 import { deliverInvitation, invitationLink, issueInvitation } from './invitations.js';
@@ -174,8 +176,15 @@ export function addFamilyAdminRoutes(router: Router, deps: ApiDeps): void {
   });
 
   async function detail(familyId: string): Promise<AdminFamilyDetail> {
+    const family = await getFamily(pool, familyId);
     return {
-      family: await getFamily(pool, familyId),
+      family,
+      localSignInOpen: await isLocalSignInOpen(pool, deps.config.configEncryptionKey, {
+        id: family.id,
+        slug: family.slug,
+        signInMethod: family.signInMethod,
+        localSignInClosed: family.localSignInClosed,
+      }),
       members: await listMembers(pool, familyId),
       invitations: await listOpenInvitations(pool, familyId),
     };
@@ -312,6 +321,27 @@ export function addFamilyAdminRoutes(router: Router, deps: ApiDeps): void {
     if (changed.length > 0) {
       auditFamilyChanged({ user: user.id, family: id, changed, ip: req.ip });
     }
+    res.set('Cache-Control', 'no-store');
+    res.json(await detail(id));
+  });
+
+  /**
+   * Opens sign-in code and passkey of a family again (Slice 28, decided
+   * 2026-12-23): the rescue when the provider it closed them for fails. Only
+   * opening — closing is the family admin's, behind a green test. Under the
+   * lock of the family's row, the one its settings take.
+   */
+  router.post('/families/:id/local-sign-in/open', ...guards, async (req, res) => {
+    const id = familyIdOf(req);
+    const user = getAuthUser(res);
+    const changed = await withTransaction(pool, async (client) => {
+      const family = await getFamily(client, id, { lock: true });
+      if (family.status === 'deleted') throw wrongState(family.status);
+      if (!family.localSignInClosed) return false;
+      await client.query('UPDATE families SET local_sign_in_closed = false WHERE id = $1', [id]);
+      return true;
+    });
+    auditFamilyLocalSignInOpened({ user: user.id, family: id, changed, ip: req.ip });
     res.set('Cache-Control', 'no-store');
     res.json(await detail(id));
   });
@@ -475,12 +505,12 @@ export function addPublicFamilyRoutes(router: Router, deps: ApiDeps): void {
     const target = await findActiveFamilySignIn(pool, { slug });
     if (!family || !target) throw notFound();
     const { settings } = await readSettings(pool, deps.config.configEncryptionKey);
+    const ways = await signInWaysOfFamily(pool, deps.config.configEncryptionKey, settings, target);
     const info: FamilyLoginInfo = {
       ...family,
       mailSignIn: await isMailReady(pool, deps.config),
-      oidc: oidcButtonOf(
-        await providerOfFamily(pool, deps.config.configEncryptionKey, settings, target),
-      ),
+      oidc: oidcButtonOf(ways.provider),
+      localSignIn: ways.local.open,
     };
     res.set('Cache-Control', 'no-store');
     res.json(info);

@@ -75,6 +75,7 @@ describe('session endpoints', () => {
       name: FAMILY_A.name,
       theme: 'paprika',
       locale: 'de',
+      localSignIn: true,
     });
     assert.deepEqual(response.body.permissions, [...ROLE_PERMISSIONS[ROLES.CHILD]].sort());
   });

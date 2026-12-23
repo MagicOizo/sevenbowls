@@ -9,6 +9,7 @@ import { type ResolvedSettings, SETTING_KEYS, fallbackOf } from './registry.js';
 import {
   assertOidcConfigurations,
   familyOidcProvider,
+  localSignInState,
   missingOidcFields,
   ownOidcProvider,
   oidcTestStatusFrom,
@@ -218,5 +219,68 @@ describe('the sign-in provider in the system settings', () => {
       familyOidcProvider(none, 'oidc', { ...own, buttonLabel: 'Our login' })?.label,
       'Our login',
     );
+  });
+
+  test('code and passkey: open without a provider, closable only after a green test (Slice 28)', () => {
+    const own: StoredFamilyProvider = {
+      issuer: 'https://id.family.example/',
+      clientId: 'kitchen',
+      clientSecret: 'secret',
+      secretUnreadable: false,
+      buttonLabel: null,
+      lastTest: { at: '2026-12-22T10:00:00.000Z', result: 'ok', error: null, detail: null },
+    };
+    const green = { at: '2026-12-23T10:00:00.000Z', result: 'ok', error: null, detail: null };
+    const central = settingsWith({
+      ...FAMILY,
+      'oidc.familyEnabled': true,
+      'oidc.familyLastTestAt': green.at,
+      'oidc.familyLastTestResult': 'ok',
+    });
+    const closed = (signInMethod: 'central' | 'oidc' | 'local') => ({
+      signInMethod,
+      localSignInClosed: true,
+    });
+
+    assert.deepEqual(localSignInState(central, closed('central'), null), {
+      closed: true,
+      open: false,
+      closable: true,
+    });
+    // Open as stored: open, and closable all the same.
+    assert.deepEqual(
+      localSignInState(central, { signInMethod: 'central', localSignInClosed: false }, null),
+      { closed: false, open: true, closable: true },
+    );
+    // The central provider switched off by the server admin: open again by itself.
+    const off = settingsWith({ ...FAMILY, 'oidc.familyLastTestResult': 'ok' });
+    assert.deepEqual(localSignInState(off, closed('central'), null), {
+      closed: true,
+      open: true,
+      closable: false,
+    });
+    // No test yet, or a red one: a provider, but not closable; once closed it stays closed.
+    const untested = settingsWith({ ...FAMILY, 'oidc.familyEnabled': true });
+    assert.deepEqual(localSignInState(untested, closed('central'), null), {
+      closed: true,
+      open: false,
+      closable: false,
+    });
+    // `local` never closes.
+    assert.deepEqual(localSignInState(central, closed('local'), null), {
+      closed: true,
+      open: true,
+      closable: false,
+    });
+    // The own provider: its own test counts, not the central one's.
+    assert.equal(localSignInState(settingsWith({}), closed('oidc'), own).closable, true);
+    assert.equal(
+      localSignInState(central, closed('oidc'), {
+        ...own,
+        lastTest: { ...own.lastTest!, result: 'error' },
+      }).closable,
+      false,
+    );
+    assert.equal(localSignInState(central, closed('oidc'), null).open, true);
   });
 });

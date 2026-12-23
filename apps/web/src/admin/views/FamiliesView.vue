@@ -114,7 +114,12 @@ onMounted(load);
               {{ t(`admin.families.status.${family.status}`) }}
             </SbBadge>
           </td>
-          <td>{{ t(`admin.families.signIn.short.${family.signInMethod}`) }}</td>
+          <td>
+            {{ t(`admin.families.signIn.short.${family.signInMethod}`) }}
+            <span v-if="family.localSignInClosed" class="sb-families__only">
+              {{ t('admin.families.signIn.local.short') }}
+            </span>
+          </td>
         </tr>
       </tbody>
     </table>
@@ -132,6 +137,11 @@ onMounted(load);
 </template>
 
 <style scoped>
+.sb-families__only {
+  color: var(--sb-color-text-muted);
+  font-size: 0.9rem;
+}
+
 .sb-families {
   display: flex;
   flex-direction: column;
