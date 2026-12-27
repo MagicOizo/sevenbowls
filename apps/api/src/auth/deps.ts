@@ -4,6 +4,7 @@ import type { GuardedFetch } from '../lib/guarded-fetch.js';
 import type { SafeFetch } from '../lib/safe-fetch.js';
 import type { ConnectionTestDeps } from '../oidc/connection-test.js';
 import type { OidcLibrary, ProviderCache } from '../oidc/flow.js';
+import type { ExportSigner } from '../export/signing.js';
 import type { FileServices } from '../files/service.js';
 import type { LiveHub } from '../live/hub.js';
 import type { MailTransport, MailTransportOptions } from '../mail/mailer.js';
@@ -19,6 +20,8 @@ export interface ApiDeps {
   mailTransport?: (options: MailTransportOptions) => MailTransport;
   /** Store and signer for files (Slice 13); built from the config when left out. */
   files?: FileServices;
+  /** Signs the download links of a family's export (Slice 31); one per deps when left out. */
+  exportSigner?: ExportSigner;
   /** The live channel (Slice 20); one per router when left out. */
   live?: LiveHub;
   /** Replaces the streams' heartbeat; for tests, which cannot wait for it. */

@@ -21,6 +21,9 @@ import { type Call, stubFamilyApi, TEST_SESSION } from '../test/family-api';
 
 const ME = TEST_SESSION.user.id;
 
+/** The signed link the stub hands out for the export (Slice 31). */
+const EXPORT_URL = '/api/v1/family/export/download?u=uAAAAAAAAAAA&f=fAAAAAAAAAAA&exp=1&sig=x';
+
 const LIST: FamilyMemberList = {
   members: [
     {
@@ -152,6 +155,9 @@ function stubMembers(
           ...(theme ? { theme } : {}),
           ...(locale ? { locale } : {}),
         });
+      }
+      if (call.path === '/api/v1/family/export' && call.method === 'POST') {
+        return json({ url: EXPORT_URL });
       }
       if (call.path === '/api/v1/family/settings/trash-retention/preview?days=90') {
         return json({ dishes: 2, ingredients: 1, kept: 1 });
@@ -598,6 +604,27 @@ describe('the family page', () => {
     wrapper.unmount();
   });
 
+  test('the export asks for a link and lets the browser download it (Slice 31)', async () => {
+    const calls = stubMembers();
+    const clicked: string[] = [];
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      clicked.push(this.getAttribute('href') ?? '');
+    });
+    const wrapper = await mountFamily();
+    const section = wrapper.get('section[aria-labelledby="export-title"]');
+    expect(section.text()).toContain('Daten exportieren');
+    await section.get('button').trigger('click');
+    await flushPromises();
+    expect(calls.at(-1)).toMatchObject({ method: 'POST', path: '/api/v1/family/export' });
+    expect(clicked).toEqual([EXPORT_URL]);
+    expect(section.text()).toContain('Der Download startet.');
+    expect(await axeViolations(wrapper.element)).toEqual([]);
+    click.mockRestore();
+    wrapper.unmount();
+  });
+
   test('a new theme is saved at once and shown on the page', async () => {
     const calls = stubMembers();
     const stop = followFamilyTheme();
@@ -625,6 +652,7 @@ describe('the family page', () => {
     });
     const wrapper = await mountFamily();
     expect(wrapper.text()).toContain('Mitglieder und Einstellungen verwalten die Familien-Admins.');
+    expect(wrapper.find('section[aria-labelledby="export-title"]').exists()).toBe(false);
     expect(calls.some((c) => c.path.startsWith('/api/v1/family/'))).toBe(false);
     wrapper.unmount();
   });

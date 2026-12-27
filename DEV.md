@@ -235,6 +235,7 @@ machine, and the Dockerfile deletes it from the image.
 | `FAMILY_MEMBER_STATUS_CHANGED`     | warn      | a family admin disabled (sessions ended) or enabled a member               |
 | `FAMILY_MEMBER_REMOVED`            | warn      | a family admin deleted a member's account                                  |
 | `FAMILY_SETTINGS_CHANGED`          | info      | a family admin changed the family's settings (keys only)                   |
+| `FAMILY_EXPORTED`                  | info      | a family admin downloaded the family's export (number of files)            |
 | `FAMILY_PROFILE_CHANGED`           | info      | a member changed their own name or language (field names only)             |
 | `TRASH_PURGED`                     | warn      | dishes or ingredients went for good (numbers only); `by=retention`: by age |
 | `REGISTRATION_REQUESTED`           | info/warn | a family registration was asked for: code made, or why not (no address)    |

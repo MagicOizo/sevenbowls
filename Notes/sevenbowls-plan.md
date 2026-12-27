@@ -1346,7 +1346,7 @@ Familien behalten ihre Frist für den Papierkorb. Die Papierkorb-Seite nennt je 
 noch verwendete Zutat keinen; die Familienliste im Admin-Bereich ebenso für eine gelöschte Familie
 (`AdminFamilyPage.retentionDays`).
 
-### Slice 31 — Datenexport einer Familie (`0.8.0-slice.2`)
+### Slice 31 — Datenexport einer Familie (umgesetzt 2026-12-27, `0.8.0-slice.2`)
 
 - `GET /api/v1/family/export` (`family.settings`) liefert eine gestreamte ZIP-Datei, der Knopf
   steht auf der Familienseite; die ZIP-Abhängigkeit wählt der Slice-Plan.
@@ -1357,6 +1357,28 @@ noch verwendete Zutat keinen; die Familienliste im Admin-Bereich ebenso für ein
   `account-export` und `db/rls-inventory.ts`); jede Tabelle ist im Export oder trägt einen Satz,
   warum nicht.
 - Audit `FAMILY_EXPORTED` (nur IDs); die Datenschutzvorlage nennt die Auskunft.
+
+**Umgesetzt (0.8.0-slice.2, 2026-12-27).** Entscheidungen des Autors: der Download geht über einen
+**signierten Link** statt fetch + Blob, damit die ZIP-Datei direkt auf die Platte streamt;
+`POST /family/export` (`family.settings`) gibt ihn aus, gültig 60 Sekunden, HMAC über Nutzer,
+Familie und Ablauf mit einem Schlüssel je Prozess (`export/signing.ts`, wie `files/signing.ts`).
+`GET /family/export/download` braucht keine Sitzung, prüft aber beim Öffnen erneut, ob der Nutzer
+noch aktiv, in der Familie und mit `family.settings` ist (Familie aktiv); sonst 404. ZIP mit
+**yazl**; **alle gespeicherten Fassungen** der Dateien (`files/<fileId>-<variant>.webp|pdf`, ohne
+erneute Kompression); Mitglieder als **Konten mit Metadaten**: `users` ohne `webauthn_handle`,
+`passkeys` ohne `credential_id`/`public_key`, `oidc_identities`, `invitations` ohne `token_hash`,
+`family_oidc_providers` ohne `client_secret`. Draußen mit Begründung: Sitzungen, Anmeldecodes,
+Setup-Links, Registrierungen und die Tabellen der Instanz. Weitere Festlegungen: das Inventar
+`EXPORT_INVENTORY` (`export/inventory.ts`) führt jede Tabelle; die Spalten liest der Export zur
+Laufzeit aus `information_schema`, eine neue Spalte kommt also von selbst mit, und der Test verlangt
+für jede Spalte, die nach Geheimnis aussieht (`hash|token|secret|credential|handle|password|…_key`),
+eine benannte Auslassung. Alle Tabellen kommen aus **einem** Schnappschuss (`withFamilySnapshot`,
+REPEATABLE READ READ ONLY); `family.json` (`format: 1`) ist flach wie die Datenbank und der
+**letzte** Eintrag der ZIP, damit er die Dateien nennen kann und die in `missingFiles`, die
+zwischendurch verschwunden sind. Bricht der Stream ab, wird die Antwort abgebrochen statt halb
+beendet. Audit `FAMILY_EXPORTED` (info) erst nach dem vollständigen Download, mit Anzahl der
+Dateien. Der Knopf steht im Abschnitt „Daten exportieren“ der Familienseite; ein eigenes
+Rate-Limit gibt es nicht (das allgemeine gilt).
 
 ### Slice 32 — Backup und Restore geprüft (`0.8.0-slice.3`)
 

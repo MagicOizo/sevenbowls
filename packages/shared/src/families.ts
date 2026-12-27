@@ -299,3 +299,12 @@ export interface LocalSignInState {
   /** Whether closing them would be taken: a provider whose last connection test is green. */
   closable: boolean;
 }
+
+/**
+ * The answer of `POST /api/v1/family/export` (Slice 31): a root-relative
+ * address the browser opens to download the family's export as a ZIP. It is
+ * good for a minute.
+ */
+export interface FamilyExportLink {
+  url: string;
+}

@@ -786,6 +786,12 @@
     "loadFailed": "Die Einstellung ließ sich nicht laden.",
     "retry": "Erneut versuchen"
   },
+  "familyExport": {
+    "title": "Daten exportieren",
+    "intro": "Lädt alles, was Sevenbowls über eure Familie speichert, als ZIP-Datei herunter: Gerichte, Zutaten, Wochenplan, Einkaufslisten, Mitglieder und alle Bilder und Rezeptdateien. Auch Gelöschtes aus dem Papierkorb ist dabei. Schlüssel, Geheimnisse und Anmeldecodes nicht.",
+    "download": "Export herunterladen",
+    "started": "Der Download startet. Bei vielen Bildern kann er eine Weile dauern."
+  },
   "units": {
     "g": "g",
     "kg": "kg",

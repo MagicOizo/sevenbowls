@@ -48,6 +48,8 @@ const ADMIN_WITHOUT_PERMISSION: Record<string, string> = {
 const FAMILY_ANONYMOUS: Record<string, string> = {
   'GET /api/v1/files/:familyId/:fileId/:variant':
     'pictures and recipe files load in <img> and a new tab, which send no access token; the signed address (exp + HMAC, handed out only with a dish) is the permission (Slice 13)',
+  'GET /api/v1/family/export/download':
+    "the browser saves the family's export itself and sends no access token; the signed link (one minute, HMAC over user and family) names the user, and the route asks again whether they still hold family.settings (Slice 31)",
   'GET /api/v1/legal':
     'imprint and privacy policy must be reachable without sign-in (plan §2.5.2); reads only those rows',
   'GET /api/v1/families/default':

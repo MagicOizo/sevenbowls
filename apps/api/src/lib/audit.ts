@@ -72,6 +72,7 @@ export const AUDIT_EVENTS = [
   'FAMILY_MEMBER_STATUS_CHANGED',
   'FAMILY_MEMBER_REMOVED',
   'FAMILY_SETTINGS_CHANGED',
+  'FAMILY_EXPORTED',
   'FAMILY_PROFILE_CHANGED',
   'TRASH_PURGED',
   'REGISTRATION_REQUESTED',
@@ -757,6 +758,24 @@ export function auditFamilySettingsChanged(fields: {
     user: fields.user,
     family: fields.family,
     changed: fields.changed.join(','),
+    ip: fields.ip,
+  });
+}
+
+/**
+ * A family admin downloaded the family's export (Slice 31). Written once the
+ * archive went out whole; the number of files, never what they hold.
+ */
+export function auditFamilyExported(fields: {
+  user: string;
+  family: string;
+  files: number;
+  ip: SourceIp;
+}): void {
+  logEvent('info', 'FAMILY_EXPORTED', {
+    user: fields.user,
+    family: fields.family,
+    files: fields.files,
     ip: fields.ip,
   });
 }

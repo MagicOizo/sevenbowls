@@ -39,6 +39,7 @@ import { api, permissions, session } from '../lib/session';
 import { TRASH_PATH } from '../router/paths';
 import RoleOptions from './family/RoleOptions.vue';
 import SignInSection from './family/SignInSection.vue';
+import ExportSection from './family/ExportSection.vue';
 import TrashRetentionSection from './family/TrashRetentionSection.vue';
 
 /**
@@ -549,6 +550,8 @@ function confirmLabel(current: Dialog): string {
       </template>
       <TrashRetentionSection v-if="mayChooseTheme" />
     </section>
+
+    <ExportSection v-if="mayChooseTheme" />
 
     <SbDialog :open="dialog !== null" :title="dialog ? dialogTitle(dialog) : ''" @close="close">
       <InvitationResult

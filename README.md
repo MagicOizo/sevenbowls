@@ -29,6 +29,7 @@ Hestia; those images stay at `ghcr.io/magicoizo/hestia`.
 - An ingredient catalogue per family, ordered by store section
 - A trash to bring deleted dishes and ingredients back, emptied by itself after a period of the
   family's choosing
+- An export of everything stored about a family, as one ZIP with all pictures and recipe files
 - A server-admin area under `/admin/` that can be restricted to one network at the reverse proxy
 - German and English user interface
 
@@ -318,6 +319,16 @@ The run comes at the start and then once a day, takes the same way as deleting b
 while maintenance mode is on. Each removal leaves `TRASH_PURGED` or `ADMIN_FAMILY_PURGED` with
 `by=retention` in the log, in numbers only. Your backups keep what they hold for as long as you keep
 them; the retention does not reach into them.
+
+### Export of a family
+
+A family admin downloads everything the instance stores about the family from the family page, as
+one ZIP: `family.json` with every table of the family as stored (deleted rows included, with their
+status and day) and the pictures and recipe files under `files/`. Members appear with their name,
+address, role and the metadata of their passkeys and provider links; hashes, tokens, passkey keys
+and the family's client secret stay out. The download link is good for a minute and is checked
+again when opened; each download leaves `FAMILY_EXPORTED` in the log, with IDs and the number of
+files. It answers a request for access or data portability (Art. 15/20 GDPR) for a family's data.
 
 ### Recipe import
 

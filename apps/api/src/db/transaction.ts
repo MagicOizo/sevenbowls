@@ -66,6 +66,33 @@ export async function withFamily<T>(
 }
 
 /**
+ * Like withFamily, but read-only and on one snapshot (REPEATABLE READ): every
+ * query of `work` sees the family as it was when the first one ran, so a
+ * document assembled from many tables (the export, Slice 31) cannot catch a
+ * change half-way. The isolation level must be set before the first query,
+ * which is why this is not an option of withFamily's.
+ */
+export async function withFamilySnapshot<T>(
+  pool: Pool,
+  familyId: string,
+  work: (client: PoolClient) => Promise<T>,
+): Promise<T> {
+  if (familyId === '') throw new Error('withFamilySnapshot needs a family id');
+  return withConnection(pool, async (client) => {
+    await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    try {
+      await client.query('SELECT set_config($1, $2, true)', [FAMILY_SETTING, familyId]);
+      const result = await work(client);
+      await client.query('COMMIT');
+      return result;
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    }
+  });
+}
+
+/**
  * Writes rows of a family that is not the caller's, inside a transaction that
  * runs already: creating a family happens before anyone of it is signed in.
  * The family is set for `work` only, the way withFamily sets it, and what was

@@ -60,5 +60,7 @@ automatically once it has passed. [A deleted family is deleted for good with all
 ## Your rights
 
 You have the right of access, rectification, erasure, restriction of processing, data portability
-and objection (Art. 15–21 GDPR). Contact the controller named above. You can also lodge a complaint
+and objection (Art. 15–21 GDPR). Contact the controller named above. Family admins can also
+download all stored data of their family themselves as a ZIP file on the family page (access and
+data portability). You can also lodge a complaint
 with a data protection supervisory authority, e.g. [competent authority].

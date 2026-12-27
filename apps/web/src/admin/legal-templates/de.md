@@ -64,5 +64,6 @@ Tagen samt allen Inhalten endgültig gelöscht.] [Datensicherungen werden nach [
 
 Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung,
 Datenübertragbarkeit und Widerspruch (Art. 15–21 DSGVO). Wende dich dafür an die oben genannte
-Stelle. Du kannst dich außerdem bei einer Datenschutz-Aufsichtsbehörde beschweren, etwa bei
+Stelle. Familien-Admins können alle gespeicherten Daten ihrer Familie außerdem selbst auf der
+Familienseite als ZIP-Datei herunterladen (Auskunft und Datenübertragbarkeit). Du kannst dich außerdem bei einer Datenschutz-Aufsichtsbehörde beschweren, etwa bei
 [zuständige Behörde].

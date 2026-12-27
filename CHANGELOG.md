@@ -6,6 +6,21 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.8.0-slice.2 — 2026-12-27
+
+A family can take its data with it.
+
+- **Export on the family page:** a family admin downloads everything the instance stores about the
+  family as one ZIP: `family.json` with every table as stored, deleted rows included, and all
+  pictures and recipe files under `files/`. Hashes, tokens, passkey keys and the family's client
+  secret stay out.
+- The download link is good for a minute and is checked again when opened, so a right taken away
+  in between counts. Each download writes `FAMILY_EXPORTED` to the log, with IDs and the number of
+  files.
+- A test holds the export against the database's catalog: every table, and every column that looks
+  like a secret, must be decided on.
+- The privacy policy template mentions the export.
+
 ## 0.8.0-slice.1 — 2026-12-27
 
 Deleted things can go for good by themselves after a while. Both retentions are off until somebody
