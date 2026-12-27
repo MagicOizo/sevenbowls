@@ -1380,7 +1380,7 @@ beendet. Audit `FAMILY_EXPORTED` (info) erst nach dem vollständigen Download, m
 Dateien. Der Knopf steht im Abschnitt „Daten exportieren“ der Familienseite; ein eigenes
 Rate-Limit gibt es nicht (das allgemeine gilt).
 
-### Slice 32 — Backup und Restore geprüft (`0.8.0-slice.3`)
+### Slice 32 — Backup und Restore geprüft (umgesetzt 2026-12-27, `0.8.0-slice.3`)
 
 - Ein automatischer Rundlauf gegen das gebaute Image: Daten mit Dateien anlegen, `backup.sh` und
   `backup-files.sh`, auf frischer Datenbank `restore.sh` und `restore-files.sh`, dann Zeilen und
@@ -1388,6 +1388,27 @@ Rate-Limit gibt es nicht (das allgemeine gilt).
   Handteil früherer Release-Prüfungen; ob er in die CI kommt, entscheidet der Slice-Plan.
 - README „Backup & restore“ geschärft: was zusammengehört (`CONFIG_ENCRYPTION_KEY`), Reihenfolge,
   Aufbewahrung der Backups, der Export als Weg für eine einzelne Familie.
+
+**Umgesetzt (0.8.0-slice.3, 2026-12-27).** Entscheidungen des Autors: der Rundlauf läuft **in der CI
+und lokal** (`npm run check:backup`); die Vorgängerversion kommt als **Image von ghcr.io** (die
+neueste fertige Version vor der aktuellen in `CHANGELOG.md`, `--previous` übersteuert); die
+Testdaten gehen **über die API** hinein; das Skript ist **TypeScript für node**
+(`scripts/backup-check.ts`, reine Teile getestet in `backup-check.test.ts`). Weitere Festlegungen:
+die Instanzen sind das echte `docker-compose.yml` mit einem Override (eigenes Image, ohne feste
+Containernamen, Netz `172.30.249.0/24`, Port 3290), nacheinander als Projekt
+`sevenbowls-backupcheck`. Familie und Einladungen legt der Rundlauf mit den Modulen des Images an
+(`insertFamily`, `insertPendingUser`, `issueInvitation`), alles Weitere über die API: zwei
+Mitglieder, Gerichte mit Bildern und Rezept-PDF, ein Gericht im Papierkorb, Plan, Einkaufsliste,
+dazu das verschlüsselte Mail-Passwort. Verglichen werden je Tabelle Zeilenzahl und ein Hash über alle
+Zeilen, die Sequenzen und die SHA-256 jeder Datei, jeweils im Wartungsmodus; die Kerntabellen
+(`CORE_TABLES`) dürfen nicht leer sein. Ablauf: Vorgänger befüllen, sichern, an Ort und Stelle
+aktualisieren — eine frische Instanz muss aus dem Backup **genau dasselbe** ergeben wie das Update;
+dann mehr Daten, Backup der aktuellen Version, Restore auf frischer Instanz, derselbe Vergleich; danach
+eine Sitzung von vor dem Backup, ein Bild Byte für Byte und das Mail-Passwort; zuletzt werden ein
+abgeschnittener Dump und ein komprimiertes Archiv abgelehnt, ohne etwas zu ändern. In
+`docker.yml` steht der Job `backup` vor `image`: ohne bestandenen Rundlauf wird kein Image gepusht
+und `:latest` nicht bewegt; sein Build füllt den Cache, aus dem `image` baut. Damit ist der Handteil
+„Restore eines Backups der Vorgängerversion“ der Release-Prüfung abgedeckt.
 
 ### Slice 33 — Betrieb hinter dem Proxy (`0.8.0-slice.4`)
 

@@ -357,6 +357,31 @@ Publishing is automated ([.github/workflows/docker.yml](.github/workflows/docker
 push/PR builds the image, a push to `main` publishes `:edge`, and a version tag publishes the
 versioned image and then creates the GitHub release from `CHANGELOG.md`.
 
+### Backup round trip
+
+Before the image is pushed, the workflow checks that backups restore
+([scripts/backup-check.ts](scripts/backup-check.ts)). Locally, with Docker and a few minutes:
+
+```bash
+npm run check:backup                                  # builds sevenbowls:backup-check first
+node scripts/backup-check.ts --image <ref>           # an image you have
+node scripts/backup-check.ts --previous none         # skip the previous release
+node scripts/backup-check.ts --keep                  # leave the last instance running to look at it
+```
+
+It pulls the newest final release named in `CHANGELOG.md` before the current version, fills it
+through its API (two members, dishes with pictures and a recipe PDF, the trash, a plan, a shopping
+list, the encrypted mail password), backs it up and upgrades that instance in place; a fresh
+instance of the new image must restore the backup to exactly the same rows and files. Then the same
+with a backup of the new version, a session, a picture and the encrypted setting after the restore,
+and a truncated dump and a compressed archive, which must be refused. The instances run one after
+another as compose project `sevenbowls-backupcheck` on port 3290 (`--port`) and subnet
+`172.30.249.0/24`, without fixed container names, and are removed with their volumes at the end.
+`BACKUP_CHECK_VERBOSE=1` shows the scripts' own messages.
+
+An empty table compares equal and proves nothing, so the check fails when one of the core tables
+(`CORE_TABLES`) is empty: a new feature's table belongs in the seed and in that list.
+
 ## Versioning a change
 
 The rules live in `Notes/sevenbowls-plan.md` §2.11: a **minor** per finished feature, a **patch** only

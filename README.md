@@ -157,6 +157,32 @@ later.
 Maintenance mode can also be switched by hand: `docker compose exec app /app/scripts/maintenance.sh
 on|off|status`.
 
+**What belongs together.** A complete backup is three things: the database dump, the file archive
+taken after it, and your `.env` — above all `CONFIG_ENCRYPTION_KEY`. The dump holds the secrets of
+the settings (the mail password, client secrets of sign-in providers) only encrypted with that key;
+restored under another key they are unreadable and have to be entered again. Keep the `.env` apart
+from the dumps (it holds the key that opens them), but keep it: without it a backup is incomplete.
+
+**Order.** Database first, files second — both when taking a backup and when restoring one. Restore
+both from the same night: a file archive older than the dump lacks the files of the newest
+dishes, one newer is harmless (the app removes the extra files a day later).
+
+**Keeping backups.** Keep several generations, not just last night's, so a mistake noticed a week
+later can still be undone; with borg, for example
+`borg prune --keep-daily 7 --keep-weekly 4 --keep-monthly 6 /path/to/repo`. Try a restore now and
+then on a spare instance (another folder with its own `docker-compose.yml` and `.env`, same key) —
+a backup that was never restored is a hope, not a backup.
+
+**Older versions.** A backup of an older version restores on a newer one: `restore.sh` brings it up
+to the current schema, just as an update does. The other way round does not work — restore a backup
+only on the version that wrote it or a newer one. Each push to this repository checks both: a
+backup of the previous release and one of the new version are restored on a fresh instance and
+compared row for row and file for file with the original (`npm run check:backup`, DEV.md).
+
+**A single family.** A restore always replaces the whole instance, every family at once. To hand one
+family its data, or to keep a copy of one family, use the [export](#export-of-a-family) instead; it
+cannot be read back in, it is the family's own copy of what is stored.
+
 ### Admin area
 
 Everything that belongs to the server admin — the admin pages, their API and the admin sign-in —

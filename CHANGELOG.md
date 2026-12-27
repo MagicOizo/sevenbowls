@@ -6,6 +6,21 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.8.0-slice.3 — 2026-12-27
+
+Backups are now checked on every push: they come back as they were taken.
+
+- **A backup round trip** (`npm run check:backup`) runs against the built image before it is
+  published: a backup of the previous release and one of this version are restored on a fresh
+  instance and compared with the original, row for row and file for file. The backup of the previous
+  release must give exactly what an update in place gives. A session from before the backup goes
+  on, pictures come back byte for byte, the encrypted mail password stays readable, and a truncated
+  dump or a compressed archive is refused without changing anything.
+- The image is pushed, and `:latest` moved, only once that check has passed.
+- README "Backup & restore": what belongs together (dump, file archive and the same
+  `CONFIG_ENCRYPTION_KEY`), the order, how many backups to keep, older backups on newer versions,
+  and the family export for a single family.
+
 ## 0.8.0-slice.2 — 2026-12-27
 
 A family can take its data with it.
