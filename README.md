@@ -17,6 +17,8 @@ Hestia; those images stay at `ghcr.io/magicoizo/hestia`.
 
 - Families as separate tenants on one instance, with family admins, members and a child role
 - Sign-in without passwords: passkeys or a one-time code by mail
+- Sign-in through an OpenID Connect provider, set up centrally or by each family for itself, and if
+  a family wants, as its only way in
 - Dishes with recipe link, PDF or photo, ingredients, picture, rating, child-friendliness, preferred
   months, weekdays and meals, and frequency
 - Weekly plans for the meals each family sets itself, with suggestions from the stored dishes
@@ -28,10 +30,6 @@ Hestia; those images stay at `ghcr.io/magicoizo/hestia`.
 - A trash to bring deleted dishes and ingredients back
 - A server-admin area under `/admin/` that can be restricted to one network at the reverse proxy
 - German and English user interface
-
-Planned:
-
-- Sign-in through OpenID Connect, configurable per family
 
 ## Running it
 
@@ -262,7 +260,30 @@ admin is the one who steps in, and they keep their passkeys whatever the familie
 Secrets are stored encrypted with `CONFIG_ENCRYPTION_KEY`. A family's own provider is fetched like a
 recipe page (see below): public addresses only, unless `/admin/settings#sign-in` allows private networks
 for the families' own providers, a switch of its own; providers a server admin enters may always
-live in a private network. A certificate from your own authority goes in via `NODE_EXTRA_CA_CERTS`.
+live in a private network.
+
+Each place has an optional **provider name**: the button then reads "Sign in with <name>"
+("Mit <name> anmelden"), so enter `zoeller.me`, not the whole sentence. Left empty, it reads
+"Sign in with single sign-on".
+
+**A provider with a certificate from your own authority** needs that authority in the container.
+`docker-compose.yml` passes neither the certificate nor `NODE_EXTRA_CA_CERTS`, so add them in a
+`docker-compose.override.yml` beside it, which Compose reads by itself:
+
+```yaml
+services:
+  app:
+    environment:
+      NODE_EXTRA_CA_CERTS: /certs/ca.pem
+    volumes:
+      - ./ca.pem:/certs/ca.pem:ro
+```
+
+**Authentik 2025.10 and later** sends `email_verified: false` with its built-in `email` scope
+mapping, and Sevenbowls links nobody by an address the provider does not confirm (the sign-in fails
+with `email_unverified`). Create a scope mapping of your own for the scope `email` that returns
+`"email_verified": True` and use it in the provider instead of the built-in one, if the addresses
+in your Authentik are ones you trust.
 
 ### Imprint and privacy policy
 

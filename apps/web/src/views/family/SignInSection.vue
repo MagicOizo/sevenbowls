@@ -44,12 +44,14 @@ const closeOpen = ref(false);
 /** A proxy's page or a stray answer is a failure, not a choice. */
 function isSettings(answer: unknown): answer is FamilySettings {
   if (typeof answer !== 'object' || answer === null) return false;
-  const { signInMethod, centralOidc, ownOidc, localSignIn } = answer as Partial<FamilySettings>;
+  const { signInMethod, centralOidc, ownOidc, localSignIn, selfLinked } =
+    answer as Partial<FamilySettings>;
   return (
     isFamilySignInMethod(signInMethod) &&
     isButton(centralOidc) &&
     isButton(ownOidc) &&
-    isLocalState(localSignIn)
+    isLocalState(localSignIn) &&
+    typeof selfLinked === 'boolean'
   );
 }
 
@@ -268,6 +270,9 @@ function note(current: FamilySettings, method: FamilySignInMethod): string {
         @close="saving || (closeOpen = false)"
       >
         <p>{{ t('familySignIn.local.confirm') }}</p>
+        <p v-if="!settings.selfLinked" class="sb-sign-in__warning">
+          {{ t('familySignIn.local.notLinked') }}
+        </p>
         <template #footer>
           <SbButton variant="ghost" :disabled="saving" @click="closeOpen = false">
             {{ t('familySignIn.local.cancel') }}
@@ -291,6 +296,12 @@ fieldset {
 legend {
   margin-bottom: 0.5rem;
   padding: 0;
+}
+
+.sb-sign-in__warning {
+  padding: 0.75rem 1rem;
+  background-color: var(--sb-color-primary-soft);
+  border-radius: var(--sb-radius-m);
 }
 
 .sb-sign-in__choice {

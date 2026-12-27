@@ -118,7 +118,7 @@ Vorgang um), Datumsfelder als `DATE`, Zeitstempel als `timestamptz`.
 - `families` — Kennung (Pfad-Slug, eindeutig), Name, Status, Theme (seit Slice 9), Sprache (seit Slice 11a), Anmeldemethode (`sign_in_method`, seit Slice 25: `central` / `local`, seit Slice 27 auch `oidc`), Schalter „Code und Passkey geschlossen“ (`local_sign_in_closed`, seit Slice 28),
   Aufbewahrungsfrist, `deletedAt`
 - `family_oidc_providers` (seit Slice 27) — der eigene Anbieter einer Familie, höchstens einer:
-  Issuer, Client-ID, Secret (verschlüsselt), Beschriftung, Status der letzten Prüfung
+  Issuer, Client-ID, Secret (verschlüsselt), Anbietername (Spalte `button_label`), Status der letzten Prüfung
 - `users` — `family_id` (NULL für Server-Admins), E-Mail (eindeutig **je Familie** bzw. unter den
   Server-Admins), Anzeigename, Rolle, Sprache, Status
 - `passkeys`, `login_codes` (seit Slice 8: Code mit der Zeilen-ID als Salz gehasht, dazu der Hash
@@ -1273,6 +1273,31 @@ Scheibe noch vor 0.7.0.
   und bei einem Router-Hash (Hinweis „Impressum fehlt“) geht der Fokus auf die Überschrift der Gruppe;
   `scrollBehavior` im Admin-Router scrollt, wenn das Ziel schon da ist. Behoben dabei: der Hinweis
   führte bisher nur an den Seitenanfang. Das README verlinkt die Gruppen.
+
+**Release 0.7.0** — die sieben Vorschauen als volles Release; Release-Commit 2026-12-27 nach Prüfung
+im Produktions-Image: Upgrade einer Instanz von 0.6.0 bei offenen Browsern, Rückspielen einer
+Sicherung aus 0.6.0 und einer aus 0.7.0 auf frischer Datenbank; dann von Hand mit dem echten
+Authentik des Autors: Admin-Anbieter (verknüpfen, lösen, wieder verknüpfen, Passkey), zentraler
+Familien-Anbieter (Einladung über den Anbieter, Verknüpfen per Adresse nach dem Lösen, Code und
+Passkey schließen, Selbst-Lösen abgelehnt, Anmeldeseite nur mit Anbieter, Rettung durch den
+Server-Admin), eigener Anbieter einer Familie (eingerichtet, geprüft, gewählt, Felder gesperrt;
+ausgesperrt und über die Adresse wieder herein) und die Trennung der Familien (ein Mitglied der einen
+Familie über den Anbieter der anderen: `no_account`). Zwischendurch kamen Slice 29 und zwei Fixes der
+Admin-Leiste (mitlaufend, Link zur offenen Seite führt nach oben). Die Prüfung fand, behoben vor dem
+Release:
+- Das Feld hieß „Beschriftung des Knopfs“, der Knopf aber schon „Mit {label} anmelden“; wer den
+  ganzen Satz eintrug, bekam ihn doppelt. **Entscheidung des Autors (2026-12-26):** das Feld ist der
+  **Anbietername** (Hinweis mit Beispiel), die Karten der Familienseite zitieren den ganzen Knopf.
+- Ein Profil von vor dem Schließen zeigte „Verknüpfung lösen“; die Ablehnung brachte einen Text für
+  Familien-Admins („Öffnet zuerst …“). Jetzt lädt die Seite die Sitzung neu und schließt den Dialog;
+  „Passkeys und Code per Mail gehen weiterhin“ steht nur noch, solange sie offen sind.
+- **Entscheidung des Autors (2026-12-26/27):** der Schließen-Dialog warnt einen Familien-Admin, der
+  selbst nicht mit dem Anbieter der Familie verknüpft ist (`FamilySettings.selfLinked`, Issuer ohne
+  abschließenden Schrägstrich verglichen), und rät, sich zuerst einmal über den Anbieter anzumelden;
+  Schließen bleibt erlaubt (Rettung durch den Betreiber oder Verknüpfen per Adresse).
+- README: eigene CA nur über ein Compose-Override (`NODE_EXTRA_CA_CERTS` und Zertifikat), Authentik
+  ab 2025.10 sendet `email_verified: false` (eigenes Scope-Mapping), Features ohne „Planned“.
+Veröffentlichung durch den Autor.
 
 ## Paket Betriebsreife (→ 0.8.0)
 

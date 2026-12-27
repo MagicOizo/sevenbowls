@@ -269,6 +269,11 @@ export interface FamilySettings {
   ownOidc: { label: string | null } | null;
   /** Whether code and passkey are closed, and whether they could be (Slice 28). */
   localSignIn: LocalSignInState;
+  /**
+   * Whether the family admin asking is linked to the provider the family
+   * signs in with now: closing code and passkey warns them when not.
+   */
+  selfLinked: boolean;
 }
 
 /**

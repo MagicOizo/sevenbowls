@@ -133,6 +133,42 @@ describe('the profile (Slice 9)', () => {
     wrapper.unmount();
   });
 
+  test('code and passkey closed since the page opened: unlinking brings the page up to date', async () => {
+    const linked = { ...TEST_SESSION, user: { ...TEST_SESSION.user, oidcLinked: true } };
+    const calls = stubFamilyApi({
+      session: linked,
+      handler: (call) => {
+        if (call.path === '/api/v1/me/oidc' && call.method === 'DELETE') {
+          return Response.json(
+            { error: { code: 'local_sign_in_closed', message: 'x' } },
+            { status: 409 },
+          );
+        }
+        if (call.path === '/api/v1/me' && call.method === 'GET') {
+          return Response.json({ ...linked, family: { ...linked.family!, localSignIn: false } });
+        }
+        return undefined;
+      },
+    });
+    const wrapper = await mountProfile();
+    const section = wrapper.get('section[aria-labelledby="oidc-title"]');
+    expect(section.text()).toContain('Passkeys und Code per Mail gehen weiterhin.');
+    await section.get('button').trigger('click');
+    await flushPromises();
+    const confirm = [...document.querySelectorAll<HTMLButtonElement>('dialog button')].find(
+      (button) => button.textContent?.trim() === 'Verknüpfung lösen',
+    );
+    confirm?.click();
+    await flushPromises();
+    expect(calls.some((call) => call.path === '/api/v1/me' && call.method === 'GET')).toBe(true);
+    expect(document.querySelector('[role="alert"]')).toBeNull();
+    const after = wrapper.get('section[aria-labelledby="oidc-title"]');
+    expect(after.find('button').exists()).toBe(false);
+    expect(after.text()).toContain('deshalb bleibt die Verknüpfung');
+    expect(after.text()).not.toContain('gehen weiterhin');
+    wrapper.unmount();
+  });
+
   test('an empty name is not sent', async () => {
     const calls = stubProfile();
     const wrapper = await mountProfile();

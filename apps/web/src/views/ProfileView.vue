@@ -8,6 +8,7 @@ import {
 } from '@fortawesome/free-solid-svg-icons';
 import {
   DISPLAY_NAME_MAX_LENGTH,
+  ERROR_CODES,
   LOCALES,
   type Locale,
   PASSKEY_NAME_MAX_LENGTH,
@@ -26,9 +27,11 @@ import SbTextField from '../design-system/components/SbTextField.vue';
 import { errorText, isCancelled } from '../lib/error-text';
 import { suggestPasskeyName } from '../lib/passkeys';
 import {
+  ApiError,
   addPasskey,
   api,
   isUnreachable,
+  reloadSession,
   saveProfile,
   session,
   signOut,
@@ -99,7 +102,9 @@ async function saveOwn(): Promise<void> {
  * undone here — the repair when the provider reports a conflict. Code and
  * passkeys stay, so nobody locks themself out. While the family has closed
  * them (Slice 28) the link stays: unlinking would be the way out of the
- * family, and the family admin can still unlink for a member.
+ * family, and the family admin can still unlink for a member. A page
+ * opened before they were closed still shows the button: the refusal then
+ * brings the session up to date instead of an error meant for family admins.
  */
 const localSignIn = computed(() => session.value?.family?.localSignIn !== false);
 const unlinkOpen = ref(false);
@@ -113,7 +118,12 @@ async function unlink(): Promise<void> {
     await unlinkOwnOidc();
     unlinkOpen.value = false;
   } catch (error) {
-    unlinkError.value = errorText(t, error);
+    if (error instanceof ApiError && error.code === ERROR_CODES.LOCAL_SIGN_IN_CLOSED) {
+      await reloadSession().catch(() => undefined);
+      unlinkOpen.value = false;
+    } else {
+      unlinkError.value = errorText(t, error);
+    }
   } finally {
     unlinking.value = false;
   }
@@ -347,7 +357,10 @@ const dialogTitle = (current: Dialog): string =>
       aria-labelledby="oidc-title"
     >
       <h2 id="oidc-title">{{ t('profile.oidcTitle') }}</h2>
-      <p class="sb-profile__muted">{{ t('profile.oidcLinked') }}</p>
+      <p class="sb-profile__muted">
+        {{ t('profile.oidcLinked') }}
+        <template v-if="localSignIn">{{ t('profile.oidcLinkedLocal') }}</template>
+      </p>
       <p v-if="!localSignIn" class="sb-profile__muted">{{ t('profile.oidcLinkedOnly') }}</p>
       <div v-else>
         <SbButton variant="secondary" :icon="faLinkSlash" @click="unlinkOpen = true">

@@ -92,7 +92,7 @@ describe('OidcSection', () => {
       'https://sevenbowls.example/api/v1/auth/oidc/callback',
     );
 
-    await field(wrapper, 'Beschriftung des Knopfs').setValue('Home login');
+    await field(wrapper, 'Anbietername').setValue('Home login');
     await wrapper.get('form').trigger('submit');
     await flushPromises();
     expect(calls.find((call) => call.method === 'PATCH')?.body).toEqual({

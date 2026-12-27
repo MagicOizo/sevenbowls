@@ -6,6 +6,49 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.7.0 — 2026-12-27
+
+Sign-in through an OpenID Connect provider such as Authentik or Keycloak, released as the seven
+previews below: for server admins, for families centrally, or through a family's own provider, and
+if a family wants, as its only way in.
+
+- **Server admins** set up a provider of their own under Settings, test the connection and sign in
+  with a second button. Passkeys stay: the provider is never their only way in.
+- **Families** sign in through the provider the operator set up centrally, through one of their own
+  that the family admin enters and tests on the family page, or with code and passkey only; the
+  family admin chooses. Invitations can be accepted through the provider as well.
+- **No account is ever created by a provider.** The first sign-in links an account by the address
+  the provider confirms (`email_verified`), an invitation accepted through it links exactly the
+  invited person, and from then on the identity at the provider counts. Identities never cross into
+  another family. Unlinking repairs an account that was made anew at the provider.
+- **Provider only:** a family admin can close code and passkey once the provider passed its
+  connection test. Should the family lose its provider, they open again by themselves, and a server
+  admin can open them when the provider fails.
+- **A family's own provider** is fetched from public addresses only, unless a switch under Settings
+  allows private networks.
+- **The settings page of the admin area** comes in five groups with a navigation, each with an
+  address of its own (`/admin/settings#sign-in`). The top bar of the admin area stays in view while
+  scrolling, and its link to the open page leads back to the top.
+- **Fixed since the previews:**
+  - The field for the button is now called **provider name**, as the button already read "Sign in
+    with <name>"; a whole sentence entered there showed twice. The family page quotes the button as
+    it is.
+  - A member who opened their profile before the family closed code and passkey could press
+    "Unlink" and got a message meant for family admins. The page now brings itself up to date and
+    explains that the link stays. While code and passkey are closed, the profile no longer says that
+    they still work.
+  - Closing code and passkey warns a family admin who is not linked to the provider themself yet:
+    once signed out, they would not get back in.
+- The README explains the three places to set up a provider, a certificate from your own authority
+  (`NODE_EXTRA_CA_CERTS` through a `docker-compose.override.yml`) and Authentik's unconfirmed
+  addresses since 2025.10.
+
+**Upgrading from 0.6.0:** migrations 020 to 023 run on start; `docker-compose.yml` and `.env` stay as
+they are. Nothing changes for anyone until a server admin switches a provider on: every family
+starts on "As set up by the operator" with code and passkey open. Secrets are stored encrypted with
+the `CONFIG_ENCRYPTION_KEY` you already have. Whoever entered a whole button text in a preview
+shortens it to the provider's name.
+
 ## 0.7.0-slice.7 — 2026-12-23
 
 The settings page of the admin area in groups, with a navigation to jump between them.

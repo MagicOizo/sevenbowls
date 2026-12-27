@@ -41,10 +41,11 @@ import {
 import { isEntityId } from '../lib/ids.js';
 import { createMailer } from '../mail/mailer.js';
 import { lockFamilyForSignIn, readFamilyProvider } from '../oidc/family-providers.js';
-import { unlinkOidcIdentities } from '../oidc/identities.js';
+import { hasFamilyOidcIdentity, unlinkOidcIdentities } from '../oidc/identities.js';
 import { parseBody } from '../passkeys/shared.js';
 import {
   enabledOidcProvider,
+  familyOidcProvider,
   localSignInState,
   oidcButtonOf,
   ownOidcProvider,
@@ -363,12 +364,14 @@ export function addMemberRoutes(router: Router, deps: ApiDeps): void {
   /**
    * The settings with the buttons `central` and `oidc` would show (Slices 25,
    * 27): their labels only, nothing about the providers; and the state of
-   * code and passkey (Slice 28).
+   * code and passkey (Slice 28); and whether the family admin asking is linked
+   * to the provider the family uses, so that closing can warn them.
    */
-  const familySettings = async (familyId: string): Promise<FamilySettings> => {
+  const familySettings = async (familyId: string, userId: string): Promise<FamilySettings> => {
     const { localSignInClosed: closed, ...stored } = await readFamilySettings(pool, familyId);
     const { settings } = await readSettings(pool, config.configEncryptionKey);
     const own = await readFamilyProvider(pool, familyId, config.configEncryptionKey);
+    const inUse = familyOidcProvider(settings, stored.signInMethod, own);
     return {
       ...stored,
       centralOidc: oidcButtonOf(enabledOidcProvider(settings, 'family')),
@@ -381,11 +384,14 @@ export function addMemberRoutes(router: Router, deps: ApiDeps): void {
         { signInMethod: stored.signInMethod, localSignInClosed: closed },
         stored.signInMethod === 'oidc' ? own : null,
       ),
+      selfLinked:
+        inUse !== null && (await hasFamilyOidcIdentity(pool, userId, familyId, inUse.issuer)),
     };
   };
 
   router.get('/family/settings', ...settingsGuards, async (_req, res) => {
-    const settings = await familySettings(familyOf(getAuthUser(res)).id);
+    const user = getAuthUser(res);
+    const settings = await familySettings(familyOf(user).id, user.id);
     res.set('Cache-Control', 'no-store');
     res.json(settings);
   });
@@ -467,7 +473,7 @@ export function addMemberRoutes(router: Router, deps: ApiDeps): void {
       ],
       ip: req.ip,
     });
-    const settings = await familySettings(family.id);
+    const settings = await familySettings(family.id, user.id);
     res.set('Cache-Control', 'no-store');
     res.json(settings);
   });

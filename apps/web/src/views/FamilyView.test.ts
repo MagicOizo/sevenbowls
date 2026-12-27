@@ -97,6 +97,8 @@ function stubMembers(
     /** Code and passkey (Slice 28): closed as stored, and whether they may close. */
     closed?: boolean;
     closable?: boolean;
+    /** Whether the family admin asking is linked to the provider in use. */
+    selfLinked?: boolean;
   } = {
     view: ownView(),
     method: 'central',
@@ -138,6 +140,7 @@ function stubMembers(
             open: own.closed !== true,
             closable: own.closable === true,
           },
+          selfLinked: own.selfLinked ?? true,
         };
         const { theme, locale } = body;
         return json({
@@ -306,7 +309,7 @@ describe('the family page', () => {
     const wrapper = await mountFamily();
     const section = wrapper.get('section[aria-labelledby="sign-in-title"]');
     expect(section.get<HTMLInputElement>('input[value="central"]').element.checked).toBe(true);
-    expect(section.text()).toContain('Code und Passkey, dazu „Home login“.');
+    expect(section.text()).toContain('Code und Passkey, dazu „Mit Home login anmelden“.');
     await section.get('input[value="local"]').setValue(true);
     await flushPromises();
     expect(calls.filter((call) => call.method === 'PATCH').at(-1)).toMatchObject({
@@ -315,6 +318,27 @@ describe('the family page', () => {
     });
     expect(section.text()).toContain('Eure Familie meldet sich jetzt nur mit Code und Passkey an.');
     expect(await axeViolations(wrapper.element)).toEqual([]);
+    wrapper.unmount();
+  });
+
+  test('closing warns a family admin who is not linked to the provider yet', async () => {
+    stubMembers(
+      TEST_SESSION,
+      { label: 'Home login' },
+      { view: ownView(), method: 'central', closable: true, selfLinked: false },
+    );
+    const wrapper = await mountFamily();
+    const section = wrapper.get('section[aria-labelledby="sign-in-title"]');
+    await section.get<HTMLInputElement>('input[role="switch"]').setValue(true);
+    await flushPromises();
+    const dialog = document.querySelector('dialog[open]');
+    expect(dialog?.textContent).toContain('Du bist selbst noch nicht mit dem Anbieter verknüpft');
+    // Closing stays possible: the operator can open them again.
+    expect(
+      [...(dialog?.querySelectorAll('button') ?? [])].some(
+        (button) => button.textContent?.trim() === 'Code und Passkey schließen' && !button.disabled,
+      ),
+    ).toBe(true);
     wrapper.unmount();
   });
 
@@ -339,6 +363,7 @@ describe('the family page', () => {
     expect(calls.some((call) => call.method === 'PATCH')).toBe(false);
     const dialog = document.querySelector('dialog[open]');
     expect(dialog?.textContent).toContain('Geräte, die schon angemeldet sind, bleiben angemeldet.');
+    expect(dialog?.textContent).not.toContain('noch nicht mit dem Anbieter verknüpft');
     const close = [...(dialog?.querySelectorAll('button') ?? [])].find(
       (button) => button.textContent?.trim() === 'Code und Passkey schließen',
     );
@@ -349,7 +374,7 @@ describe('the family page', () => {
       body: { localSignInClosed: true },
     });
     expect(section.text()).toContain('Code und Passkey sind geschlossen.');
-    expect(section.text()).toContain('Nur über „Home login“, ohne Code und Passkey.');
+    expect(section.text()).toContain('Nur über „Mit Home login anmelden“, ohne Code und Passkey.');
     expect(toggle().element.checked).toBe(true);
     // While closed: no other provider, `local` still.
     expect(section.get<HTMLInputElement>('input[value="oidc"]').element.disabled).toBe(true);

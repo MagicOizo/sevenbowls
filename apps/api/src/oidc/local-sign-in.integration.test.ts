@@ -272,6 +272,37 @@ describe('code and passkey closed for a family', () => {
     assert.equal(response.status, 200, JSON.stringify(response.body));
   });
 
+  test('the settings tell the family admin whether they are linked to the provider in use', async (t) => {
+    if (!pool) return t.skip('no database');
+    const selfLinked = async (): Promise<boolean> =>
+      (
+        (
+          await request(app)
+            .get('/api/v1/family/settings')
+            .auth(await familyToken(ADMIN_A.id), { type: 'bearer' })
+        ).body as FamilySettings
+      ).selfLinked;
+    assert.equal(await selfLinked(), false);
+    // Another member's link is not theirs.
+    await owner!.query(
+      `INSERT INTO oidc_identities (id, user_id, family_id, issuer, subject)
+       VALUES ($1, $2, $3, $4, 'sub-member')`,
+      [`o${MEMBER_A.id.slice(1)}`, MEMBER_A.id, FAMILY_A.id, ISSUER],
+    );
+    assert.equal(await selfLinked(), false);
+    // Theirs, kept with the discovery document's issuer: without the closing slash.
+    await owner!.query(
+      `INSERT INTO oidc_identities (id, user_id, family_id, issuer, subject)
+       VALUES ($1, $2, $3, $4, 'sub-admin')`,
+      [`o${ADMIN_A.id.slice(1)}`, ADMIN_A.id, FAMILY_A.id, ISSUER.replace(/\/$/, '')],
+    );
+    assert.equal(await selfLinked(), true);
+    assert.equal((await close()).selfLinked, true);
+    // On `local` there is no provider to be linked to.
+    const response = await patchSettings({ signInMethod: 'local' });
+    assert.equal((response.body as FamilySettings).selfLinked, false);
+  });
+
   test('unlinking oneself waits until they are open; the family admin can still unlink', async (t) => {
     if (!pool) return t.skip('no database');
     const link = async (userId: string) =>

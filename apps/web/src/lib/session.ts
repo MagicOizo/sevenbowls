@@ -429,6 +429,13 @@ export async function saveProfileLocale(locale: Locale): Promise<void> {
   }
 }
 
+/** Brings the session description up to date, as the server sees it now. */
+export async function reloadSession(): Promise<void> {
+  const answer = await api<SessionDescription>('/me');
+  session.value = answer;
+  remember(answer);
+}
+
 /** Unlinks the member's own account from their provider identity (Slice 26). */
 export async function unlinkOwnOidc(): Promise<void> {
   const answer = await api<SessionDescription>('/me/oidc', { method: 'DELETE' });

@@ -170,6 +170,26 @@ export async function unlinkOidcIdentities(db: Queryable, userId: string): Promi
   return result.rowCount ?? 0;
 }
 
+/**
+ * Whether a member is linked to the provider their family signs in with now:
+ * a row of that family for the provider's issuer. The row keeps the issuer
+ * of the discovery document, the provider the one entered; they may differ
+ * by a closing slash.
+ */
+export async function hasFamilyOidcIdentity(
+  db: Queryable,
+  userId: string,
+  familyId: string,
+  issuer: string,
+): Promise<boolean> {
+  const result = await db.query(
+    `SELECT 1 FROM oidc_identities
+      WHERE user_id = $1 AND family_id = $2 AND rtrim(issuer, '/') = rtrim($3, '/') LIMIT 1`,
+    [userId, familyId, issuer],
+  );
+  return (result.rowCount ?? 0) > 0;
+}
+
 /** Whether an account is linked to a provider identity. */
 export async function hasOidcIdentity(db: Queryable, userId: string): Promise<boolean> {
   const result = await db.query('SELECT 1 FROM oidc_identities WHERE user_id = $1 LIMIT 1', [
