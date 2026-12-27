@@ -50,6 +50,18 @@ describe('admin gate', () => {
     assert.equal(family.status, 401);
   });
 
+  test('/admin in another spelling never reaches the admin API, with no fence set', async () => {
+    // A proxy rule for /admin/ minds the case, Express does not: without this
+    // 404, `/ADMIN/…` would get past the proxy into the admin area.
+    const app = appWith({});
+    for (const path of ['/ADMIN/api/v1/me', '/Admin/api/v1/auth/refresh', '/aDmIn/']) {
+      const response = await request(app).get(path);
+      assert.equal(response.status, 404, path);
+      assert.equal(response.body.error.code, ERROR_CODES.NOT_FOUND, path);
+    }
+    assert.equal((await request(app).get('/admin/api/v1/me')).status, 401);
+  });
+
   test('an address inside passes the gate (and meets the sign-in check)', async () => {
     const app = appWith({ ADMIN_ALLOWED_NETWORKS: '192.168.0.0/16', TRUST_PROXY: 'loopback' });
     const response = await request(app)

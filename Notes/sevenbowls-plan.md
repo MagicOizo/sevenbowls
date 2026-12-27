@@ -581,16 +581,16 @@ Scheiben zugeordnet.
 
 | # | Hinweis | Entscheidung / Ort |
 |---|---|---|
-| 1 | `/admin/` per IP-Allowlist auf ein VPN: löst der Hostname öffentlich auf, kommt der Admin-PC mit seiner öffentlichen IP an und sperrt sich aus; Lösung Split-DNS | **Kein eigener Admin-Hostname** (RP-ID der Passkeys, Cookies und OIDC-Redirects hängen am Namen): fester Pfad `/admin/` auf derselben Origin bleibt (§2.5.1). README-Fallstrick → Betriebsreife |
+| 1 | `/admin/` per IP-Allowlist auf ein VPN: löst der Hostname öffentlich auf, kommt der Admin-PC mit seiner öffentlichen IP an und sperrt sich aus; Lösung Split-DNS | **Kein eigener Admin-Hostname** (RP-ID der Passkeys, Cookies und OIDC-Redirects hängen am Namen): fester Pfad `/admin/` auf derselben Origin bleibt (§2.5.1). README-Fallstrick → **erledigt in Slice 33** (0.8.0-slice.4) |
 | 2 | `TRUST_PROXY` heute nur Hop-Anzahl; ohne Proxy davor kann ein Client per `X-Forwarded-For` Allowlist und Rate-Limits umgehen | Nur Adressen/Netze (keine Hop-Anzahl: sie vertraut einer Position im Header, nicht dem Absender), App-Standard Loopback, im Compose zusätzlich das Gateway eines festen Subnetzes → **erledigt in Slice 4a** |
-| 3 | eine kanonische `PUBLIC_URL` für Passkeys, OIDC und Mail-Links, nie aus dem `Host`-Header | Pflicht seit Slice 7 (**erledigt**, 0.2.0-slice.5), Mail-Links seit Slice 5; Weiterleitung weiterer Domains → README (Betriebsreife) |
+| 3 | eine kanonische `PUBLIC_URL` für Passkeys, OIDC und Mail-Links, nie aus dem `Host`-Header | Pflicht seit Slice 7 (**erledigt**, 0.2.0-slice.5), Mail-Links seit Slice 5; Weiterleitung weiterer Domains → README, **erledigt in Slice 33** |
 | 4 | OIDC: Redirect-URIs dokumentieren, zwei getrennte Clients | Paket OIDC |
 | 5 | Datenbank-Speicherort wählbar (`DB_DATA`), ebenso das Datei-Volume | `DB_DATA` → Slice 4a, `FILES_DATA` → Slice 13 (**erledigt**, 0.3.0-slice.4) |
-| 6 | Proxy im Container erreicht `127.0.0.1:3000` des Hosts nicht | README „Proxy in Docker“ → Betriebsreife |
-| 7 | geprüfte Traefik-Regeln; `PathPrefix(/admin)` trifft auch `/administrator` | Regeln → Betriebsreife; `/admin*` außerhalb von `/admin/` antwortet `404` → **erledigt in Slice 4** |
+| 6 | Proxy im Container erreicht `127.0.0.1:3000` des Hosts nicht | README „Traefik in Docker“ mit `docker-compose.override.example.yml` → **erledigt in Slice 33** |
+| 7 | geprüfte Traefik-Regeln; `PathPrefix(/admin)` trifft auch `/administrator` | Regeln → **erledigt in Slice 33**, geprüft mit `check:proxy`; `/admin*` außerhalb von `/admin/` antwortet `404` → **erledigt in Slice 4** |
 | 8 | Mail: Absender = SMTP-Konto, 465 und 587, immer Textteil, Mails einzeln | Slice 5 (Versand einzeln auch für Einladungen in Slice 6/9) |
-| 9 | ausgehende Verbindungen dokumentieren; SSRF auch für IPv6 und Weiterleitungen | Liste → Betriebsreife; SSRF → Slice 14 (**erledigt**, 0.3.0-slice.5) |
-| 10 | Version pinnen statt `latest`; Healthcheck, `read_only`, `cap_drop`, Limits so lassen | README → Betriebsreife; Härtung bleibt |
+| 9 | ausgehende Verbindungen dokumentieren; SSRF auch für IPv6 und Weiterleitungen | Liste → **erledigt in Slice 33**; SSRF → Slice 14 (**erledigt**, 0.3.0-slice.5) |
+| 10 | Version pinnen statt `latest`; Healthcheck, `read_only`, `cap_drop`, Limits so lassen | README → **erledigt in Slice 33**; Härtung bleibt |
 
 ---
 
@@ -1410,7 +1410,7 @@ abgeschnittener Dump und ein komprimiertes Archiv abgelehnt, ohne etwas zu ände
 und `:latest` nicht bewegt; sein Build füllt den Cache, aus dem `image` baut. Damit ist der Handteil
 „Restore eines Backups der Vorgängerversion“ der Release-Prüfung abgedeckt.
 
-### Slice 33 — Betrieb hinter dem Proxy (`0.8.0-slice.4`)
+### Slice 33 — Betrieb hinter dem Proxy (umgesetzt 2026-12-27, `0.8.0-slice.4`)
 
 - Erste Zielumgebung ist der VPS des Autors (1.2): Traefik-Labels für `sevenbowls.de` und
   `sevenbowls.app` (eine Domain kanonisch, die andere leitet um — `.app` erzwingt HTTPS ohnehin per
@@ -1426,6 +1426,31 @@ und `:latest` nicht bewegt; sein Build füllt den Cache, aus dem `image` baut. D
   nginx-Beispiel, das `/admin/` auf ein Netz beschränkt.
 - Beispieldateien im Repo (Traefik-Labels als `compose.override.example.yaml`, ein
   nginx-Server-Block). Der Autor prüft sie auf seinem VPS; Befunde gehen vor dem Release ein.
+
+**Umgesetzt (0.8.0-slice.4, 2026-12-27).** Entscheidungen des Autors: **`sevenbowls.app` ist
+kanonisch**, `sevenbowls.de` leitet um; die Beispiele lesen ihre Werte **aus `.env`**, im Repo
+stehen nur Platzhalter (`sevenbowls.example`, `.example.org`); die Regeln prüft **`npm run
+check:proxy` lokal und in der CI**. Weitere Festlegungen: das Traefik-Beispiel heißt
+`docker-compose.override.example.yml` (wie das schon dokumentierte `docker-compose.override.yml`
+für die CA, Compose liest nur eine Override-Datei), drei Router `sevenbowls`, `sevenbowls-admin`
+(Priorität 100, `ipAllowList` aus demselben `ADMIN_ALLOWED_NETWORKS` wie der Zaun der App, ohne
+Wert bricht Compose ab) und `sevenbowls-redirect` (`redirectregex`, `noop@internal`); neue
+Variablen `SEVENBOWLS_HOST`, `SEVENBOWLS_REDIRECT_HOST`, `PROXY_NETWORK`, `TRAEFIK_ENTRYPOINT`,
+`TRAEFIK_CERTRESOLVER`. nginx-Beispiel `deploy/nginx/sevenbowls.conf` (Host-nginx, `allow`/`deny`
+für `= /admin` und `/admin/`, `default_server` mit `return 444`). **Befund beim Erkunden:** Express
+hängt `/admin` ohne Groß-/Kleinschreibung ein, Proxy-Regeln unterscheiden sie; `/ADMIN/…` kam also
+am Proxy-Zaun vorbei in den Admin-Bereich (nicht am Zaun der App). Jetzt antwortet jede andere
+Schreibweise mit 404 (`isAdminCaseVariant`, `app.ts`); im CHANGELOG als Sicherheitshinweis.
+`scripts/proxy-check.ts` startet das echte `docker-compose.yml` mit dem Traefik-Beispiel
+unverändert, dazu Traefik v3.8 (nur Labels dieses Projekts, ein Resolver ohne erreichbares ACME,
+also das Standardzertifikat), nginx 1.30 mit dem Beispiel (nur Upstream, Admin-Netz und
+Zertifikatspfade ersetzt) und zwei curl-Clients mit festen Adressen; Phase A mit abgeschaltetem
+Zaun der App (der Proxy hält allein, auch gegen `/ADMIN/`, `//admin/`, `/x/../admin/`, `/%61dmin/`),
+Phase B mit eingeschaltetem (der Admin-Client kommt durch, also passt `TRUST_PROXY`; ein
+gefälschtes `X-Forwarded-For` hilft niemandem). Gegenprobe gegen das Image von 0.8.0-slice.3: die
+drei Schreibweisen fallen auf beiden Proxys durch. In `docker.yml` steht der Job `proxy` neben
+`backup` vor `image`. Der Autor prüft die Beispiele auf seinem VPS; Befunde gehen vor dem Release
+ein.
 
 **Release 0.8.0** — wie bisher nach Prüfung im Produktions-Image (Upgrade von 0.7.0, Restore eines
 0.7.0-Backups, Frist und Export in einer Prüfinstanz). Veröffentlichung durch den Autor.

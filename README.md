@@ -44,8 +44,16 @@ docker compose up -d
 curl http://127.0.0.1:3000/api/v1/version
 ```
 
-The app is bound to `127.0.0.1` and expects a reverse proxy on the same host for TLS. It updates
-its database schema on start. Operating details (proxy rules, updates) follow as the features arrive.
+The app is bound to `127.0.0.1` and expects a reverse proxy for TLS: nginx on the same host or
+Traefik in a container, both with a checked example below ("Behind a reverse proxy"). It updates its
+database schema on start.
+
+**Pin a version.** Set `SEVENBOWLS_VERSION` in `.env` to a release (`SEVENBOWLS_VERSION=0.8.0`)
+instead of leaving it on `latest`, so the host updates when you decide and not whenever the image is
+pulled. `latest` only ever names a finished release, never a preview. To update: read the version's
+section in `CHANGELOG.md` (some ask for a step before the update), take a backup (below), change
+`SEVENBOWLS_VERSION`, then `docker compose pull && docker compose up -d`. Going back to an older
+version is not supported once the newer one has migrated the database: restore the backup instead.
 
 The database lives in the Docker volume `db_data`, which usually ends up on the system disk. To
 keep it on a disk of your choice (an encrypted data volume, a ZFS dataset), set `DB_DATA` in `.env`
@@ -78,29 +86,106 @@ network. From anyone else the header is ignored, so a client cannot pick its own
 longer header only the address the trusted proxy appended counts. Never list more than your
 proxies:
 
-- **Proxy on the same host** (the documented setup): nothing to set. In Docker the proxy reaches
-  the app from the gateway of the compose network, which has a fixed subnet (`172.30.247.0/24`),
-  and the default trusts exactly `loopback,172.30.247.1`. If that subnet collides with one of your
-  networks, set `NETWORK_SUBNET` and `NETWORK_GATEWAY`; the default follows the gateway.
-- **Proxy in a container** (e.g. Traefik on a shared Docker network): the address or network of
-  that proxy, e.g. `TRUST_PROXY=172.30.0.0/16`. Traefik replaces any `X-Forwarded-For` a client
-  sends with its own, as long as `forwardedHeaders.trustedIPs` is not set on the entrypoint. Never
-  set it to the internet.
+- **Proxy on the same host** (nginx, Caddy, a Traefik outside Docker): nothing to set. A proxy on the
+  host reaches the published port from loopback or from the gateway of the compose network, which has
+  a fixed subnet (`172.30.247.0/24`), and the default trusts exactly `loopback,172.30.247.1`. If that
+  subnet collides with one of your networks, set `NETWORK_SUBNET` and `NETWORK_GATEWAY`; the default
+  follows the gateway.
+- **Proxy in a container** (Traefik on a shared Docker network, below): the address of that proxy on
+  the shared network, or that network, e.g. `TRUST_PROXY=172.31.0.2`. Traefik replaces any
+  `X-Forwarded-For` a client sends with its own, as long as `forwardedHeaders.trustedIPs` is not set
+  on the entrypoint. Never set it to the internet.
 - **No proxy** (`BIND_ADDRESS=0.0.0.0`): `TRUST_PROXY=none`.
+
+A number of proxy hops, as 0.1.0 took it, is refused at start: a count trusts a position in the
+header, not the sender actually connected.
+
+Both examples below are checked against a real Traefik and a real nginx in front of the built image
+before an image is published (`npm run check:proxy`): the instance answers, `/admin/` is closed to
+everyone outside the admin network and open inside it, no other spelling of the path gets round
+that, a forged `X-Forwarded-For` changes nothing, and the further domain is redirected.
+
+#### Traefik in Docker
+
+[`docker-compose.override.example.yml`](docker-compose.override.example.yml) puts the app on
+Traefik's Docker network and gives it the labels; copy it to `docker-compose.override.yml` next to
+`docker-compose.yml`, which Compose then reads by itself. It takes its values from `.env`, so the file
+itself stays as it is:
+
+```bash
+# .env, besides PUBLIC_URL=https://sevenbowls.example
+SEVENBOWLS_HOST=sevenbowls.example            # the host of PUBLIC_URL
+SEVENBOWLS_REDIRECT_HOST=sevenbowls.example.org
+ADMIN_ALLOWED_NETWORKS=10.8.0.0/24,fd00::/8   # your VPN or LAN: Traefik and the app both use it
+PROXY_NETWORK=proxy                           # Traefik's network (docker network ls)
+TRUST_PROXY=172.31.0.2                        # Traefik's address on it
+# TRAEFIK_ENTRYPOINT=websecure  TRAEFIK_CERTRESOLVER=letsencrypt  (these are the defaults)
+```
+
+- **Not on a host port.** With Traefik in a container, the published `127.0.0.1:3000` of the base
+  file is of no use: a container's `127.0.0.1` is its own, not the host's. The override drops the
+  port (`ports: !reset []`, Docker Compose 2.24 or later) and puts the app on `PROXY_NETWORK`, which
+  must already exist (`external`); the database stays on the instance's own network. Give Traefik a
+  fixed address on that network (`ipv4_address`) so that `TRUST_PROXY` can name exactly it; trusting
+  the whole network trusts every other container on it as well.
+- **Three routers.** `sevenbowls` takes everything on `SEVENBOWLS_HOST`. `sevenbowls-admin`, with the
+  rule ``Host(…) && (Path(`/admin`) || PathPrefix(`/admin/`))`` and priority 100 so it always comes
+  first, adds an `ipAllowList` of `ADMIN_ALLOWED_NETWORKS`: anyone else gets `403` from Traefik.
+  ``PathPrefix(`/admin/`)`` rather than ``PathPrefix(`/admin`)`` leaves `/administrator` to the main
+  router, where the app answers it with `404`. `sevenbowls-redirect` answers the further domain with
+  a `301` to the same path on `SEVENBOWLS_HOST` and serves nothing (`noop@internal`).
+- The routers expect TLS on the entrypoint `TRAEFIK_ENTRYPOINT` with the certificate resolver
+  `TRAEFIK_CERTRESOLVER`, and HTTP to be sent to HTTPS on Traefik's side (an entrypoint redirection),
+  as most Traefik setups already do.
+- Compose reads **one** override file. Anything else you keep there — the CA certificate of a sign-in
+  provider (below), say — goes into the same file.
+
+#### nginx on the host
+
+[`deploy/nginx/sevenbowls.conf`](deploy/nginx/sevenbowls.conf) is a complete configuration: HTTP sent
+to HTTPS, the instance, `/admin/` (and `/admin` itself) with `allow`/`deny`, the live updates without
+buffering, the further domain redirected, and a default server that closes connections for any other
+name. Replace the host names, the admin networks and the certificate paths; `TRUST_PROXY` stays as it
+is. Its `location /admin/` is exact on purpose, as with Traefik.
+
+#### Further domains
+
+The instance lives on the one name in `PUBLIC_URL`: passkeys are bound to it, and every link in a
+mail is built from it. Any further domain (another top-level domain, `www.`) answers with a
+permanent redirect (`301`) to the same path there and serves nothing itself: a passkey made on the
+further name would not work on the canonical one, and a sign-in started there would fail. Both
+examples do this. A domain under HSTS preload (`.app`, `.dev`) can only be reached over HTTPS, so it
+needs a certificate even just to redirect.
+
+#### Live updates
 
 The shopping list stays live over one long answer per device, `GET /api/v1/events` (Server-Sent
 Events). The app sends something every 25 seconds, so a read timeout above that is enough (nginx:
 60 s by default), and asks nginx not to buffer it (`X-Accel-Buffering: no`). A proxy that buffers or
 compresses answers must leave this path alone; without it the app still works, but shows the changes
-of others only when somebody comes back to it.
+of others only when somebody comes back to it. Traefik does neither by default.
 
 **Without a network** the app opens the shopping list: every list is kept on the device, ticking off
 and adding go on, and both are sent once the app is open with a connection again. Browsers allow this
 only over HTTPS (and on `localhost`), so an instance reached over plain HTTP has no offline start.
 Open the app once with a connection after signing in; on a phone, install it to the home screen.
 
-A number of proxy hops, as 0.1.0 took it, is refused at start: a count trusts a position in the
-header, not the sender actually connected.
+#### Outgoing connections
+
+For a host with an egress firewall, these are all the connections the app opens:
+
+| To                              | What for                                                  | Port                                                         |
+| ------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------ |
+| your mail server                | mail codes, invitations, notices (`/admin/settings#mail`) | as set there (465 or 587)                                    |
+| sign-in providers               | discovery, signing keys, token exchange (OIDC, below)     | as in the issuer URL, usually 443                            |
+| recipe pages and their pictures | the recipe import (below)                                 | 80 and 443 of public addresses; private ones only if allowed |
+| the DNS resolver of the host    | names of all of the above                                 | 53                                                           |
+
+There is nothing else: no telemetry, no update check, no fonts or scripts from elsewhere. The
+database is reached on the instance's own Docker network. The host itself needs `ghcr.io` to pull
+the image, and the proxy its ACME server for certificates. A family's own sign-in provider and the
+recipe import go to addresses the families choose; both refuse private addresses unless
+`/admin/settings` allows them.
 
 ### Backup & restore
 
@@ -188,13 +273,25 @@ cannot be read back in, it is the family's own copy of what is stored.
 Everything that belongs to the server admin — the admin pages, their API and the admin sign-in —
 lives under the one path prefix `/admin/`, and nothing of it anywhere else. So one rule at the reverse
 proxy can keep it to your own network or VPN, and that is the recommended setup on any instance
-reachable from the internet. With Traefik, a router for ``PathPrefix(`/admin`)`` with an
-`ipAllowList` middleware; with nginx, a `location /admin/` with `allow`/`deny`. Complete examples
-follow with the operations documentation.
+reachable from the internet: both examples under "Behind a reverse proxy" do it, an `ipAllowList` on
+``Path(`/admin`) || PathPrefix(`/admin/`)`` for Traefik and `allow`/`deny` in `location /admin/`
+for nginx.
 
 The admin pages are at `/admin/` of your instance. Other paths that merely start with `/admin`
-(such as `/administrator`) answer `404`, so a ``PathPrefix(`/admin`)`` rule hides nothing the
-family app needs.
+(such as `/administrator`) answer `404`, and so does `/admin` in any other spelling (`/ADMIN/`):
+proxy rules match the path with case, and such a path must not get into the admin area past them.
+**Up to 0.8.0-slice.3 it did**: an instance that keeps `/admin/` to a network only at the proxy, with
+`ADMIN_ALLOWED_NETWORKS` empty, should update, or set `ADMIN_ALLOWED_NETWORKS` meanwhile.
+
+**Only over a VPN, and locked out?** A VPN client still asks the public DNS for the instance's name,
+gets the public address, and so comes to the proxy through the internet, with its public address —
+not the VPN's, and the allow list turns it away. The instance needs to be reached through the tunnel:
+give the name an internal answer on the VPN's DNS (split DNS) that points to the host's address in
+the VPN. Keep the same name; a second host name for the admin area does not work, because passkeys,
+cookies and sign-in redirects are bound to the one in `PUBLIC_URL`. Check what address arrives: the
+proxy's access log, or the audit line `ADMIN_ACCESS_BLOCKED` with the app's fence set. Docker can hide
+it too: where it forwards a published port with its userland proxy (often for IPv6), the proxy in a
+container sees the gateway of its network instead of the client.
 
 Behind the proxy, the app has a fence of its own (in `.env`):
 
@@ -296,7 +393,8 @@ Each place has an optional **provider name**: the button then reads "Sign in wit
 
 **A provider with a certificate from your own authority** needs that authority in the container.
 `docker-compose.yml` passes neither the certificate nor `NODE_EXTRA_CA_CERTS`, so add them in a
-`docker-compose.override.yml` beside it, which Compose reads by itself:
+`docker-compose.override.yml` beside it, which Compose reads by itself (with Traefik, the same file
+as its labels):
 
 ```yaml
 services:

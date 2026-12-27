@@ -73,8 +73,37 @@ jobs:
       - name: Back up, restore and compare
         run: node scripts/backup-check.ts --image sevenbowls:backup-check
 
+  # The proxy examples (docker-compose.override.example.yml for Traefik,
+  # deploy/nginx/sevenbowls.conf) against a real Traefik and nginx in front of
+  # this commit's image (scripts/proxy-check.ts): /admin/ only from the admin
+  # network, in no other spelling, the further domain redirected. Before
+  # `image` like `backup`, from the same build cache.
+  proxy:
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Build the image into the local Docker
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          load: true
+          tags: sevenbowls:proxy-check
+          cache-from: type=gha
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - name: Check the proxy rules
+        run: node scripts/proxy-check.ts --image sevenbowls:proxy-check
+
   image:
-    needs: [version, backup]
+    needs: [version, backup, proxy]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

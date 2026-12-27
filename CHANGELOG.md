@@ -6,6 +6,29 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.8.0-slice.4 — 2026-12-27
+
+Running Sevenbowls behind a reverse proxy, with examples that are checked.
+
+- **Security: `/admin` in another spelling no longer gets into the admin area.** `/ADMIN/` or
+  `/Admin/api/v1/…` reached the admin pages and their API, because the app matched the path without
+  case while proxy rules (Traefik's `PathPrefix`, nginx's `location`) match it with case. An
+  instance that kept `/admin/` to a network only at its proxy, with `ADMIN_ALLOWED_NETWORKS` empty,
+  was open to that spelling from anywhere; the app's own fence was not affected. Such paths now
+  answer `404`. Update, or set `ADMIN_ALLOWED_NETWORKS` until you do.
+- **Traefik example** `docker-compose.override.example.yml`: copied to `docker-compose.override.yml`,
+  it takes its values from `.env` (`SEVENBOWLS_HOST`, `SEVENBOWLS_REDIRECT_HOST`, `PROXY_NETWORK`,
+  `ADMIN_ALLOWED_NETWORKS`, …), drops the host port, puts the app on Traefik's network, keeps
+  `/admin/` to `ADMIN_ALLOWED_NETWORKS` and redirects a further domain with a `301`.
+- **nginx example** `deploy/nginx/sevenbowls.conf` with the same rules for nginx on the host.
+- **Both are checked** against a real Traefik and nginx in front of the built image
+  (`npm run check:proxy`), before an image is published: `/admin/` only from the admin network and in
+  no other spelling, a forged `X-Forwarded-For` changes nothing, the further domain is redirected.
+- README "Behind a reverse proxy": Traefik in Docker, nginx on the host, further domains, the
+  connections the app opens (for an egress firewall), and pinning a version with the steps of an
+  update. "Admin area": why a VPN client can lock itself out (split DNS) and how to see which
+  address arrives.
+
 ## 0.8.0-slice.3 — 2026-12-27
 
 Backups are now checked on every push: they come back as they were taken.

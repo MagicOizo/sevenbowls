@@ -112,6 +112,16 @@ function isSettingsPath(path: string): boolean {
 }
 
 /**
+ * `/admin` in any spelling but its own (`/ADMIN/`, `/Admin/api/v1/…`).
+ * Express mounts without case, so such a path would reach the admin area —
+ * past a proxy rule like Traefik's ``PathPrefix(`/admin/`)`` or nginx's
+ * `location /admin/`, which both do mind the case (README, "Admin area").
+ */
+export function isAdminCaseVariant(path: string): boolean {
+  return /^\/admin(\/|$)/i.test(path) && !/^\/admin(\/|$)/.test(path);
+}
+
+/**
  * Path prefixes whose unknown paths end in the JSON 404: the APIs', and the
  * admin area's while its page is not built.
  */
@@ -235,6 +245,12 @@ export function createApp(options: AppOptions = {}): Express {
       xFrameOptions: { action: 'deny' },
     }),
   );
+  // Before anything else under /admin: the proxy's rule for /admin/ is the
+  // first fence, and a spelling it does not match must not get round it.
+  app.use((req, res, next) => {
+    if (isAdminCaseVariant(req.path)) sendNotFound(res);
+    else next();
+  });
   // Written out rather than left to the default, so a major upgrade cannot move
   // the limit without anyone noticing. The settings route takes more (the
   // legal pages' Markdown); its parser is mounted behind the admin gate below,

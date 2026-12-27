@@ -9,6 +9,9 @@ coverage/
 .env.*
 !.env.example
 
+# The host's own override (docker-compose.override.example.yml is the template)
+docker-compose.override.yml
+
 *.log
 npm-debug.log*
 

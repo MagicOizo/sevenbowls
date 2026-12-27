@@ -111,6 +111,17 @@ describe('SPA serving', () => {
     }
   });
 
+  test('/admin in another spelling is a 404, never the admin page', async () => {
+    const app = createApp({ webRoot });
+
+    for (const path of ['/ADMIN/', '/Admin/families', '/aDmIn', '/ADMIN/api/v1/me']) {
+      const response = await request(app).get(path);
+      assert.equal(response.status, 404, path);
+      assert.equal(response.body.error.code, ERROR_CODES.NOT_FOUND, path);
+      assert.doesNotMatch(response.text, /<title>/, path);
+    }
+  });
+
   test('without the admin build, its pages are a 404', async () => {
     const familyOnly = mkdtempSync(join(tmpdir(), 'sevenbowls-web-'));
     try {
