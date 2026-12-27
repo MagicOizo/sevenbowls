@@ -1301,20 +1301,74 @@ Veröffentlichung durch den Autor.
 
 ## Paket Betriebsreife (→ 0.8.0)
 
-- Aufbewahrungsfrist je Familie (Vorgabe aus, Probelauf), Datenexport einer Familie (Auskunft),
-  Backup/Restore mit Dateien dokumentiert und geprüft, Betriebsdoku im `README.md` inkl.
-  Beispiel-Regeln für Traefik und nginx, die `/admin/` auf ein Netz beschränken.
+Aufbewahrungsfrist, Auskunft, geprüftes Backup und die Doku für den Betrieb hinter einem Proxy.
+Vorbild für Frist und Auskunft ist eunomias §2.11 (Aufbewahrung, Löschung, Auskunft).
+
+**Entscheidungen des Autors (2026-12-27):**
+
+- Eine Frist gibt es für den **Papierkorb je Familie** und **instanzweit für gelöschte Familien**;
+  beide sind anfangs aus und haben einen Probelauf.
+- Der Export einer Familie ist eine **ZIP-Datei mit JSON und Dateien**; herunterladen darf ihn der
+  **Familien-Admin** (`family.settings`), der Server-Admin nicht (I-2).
+- Backup-Prüfung und Proxy-Doku sind **zwei Scheiben**. Scheibenschnitt:
+  - Slice 30 — Aufbewahrungsfrist
+  - Slice 31 — Datenexport einer Familie
+  - Slice 32 — Backup und Restore geprüft
+  - Slice 33 — Betrieb hinter dem Proxy
+
+### Slice 30 — Aufbewahrungsfrist (`0.8.0-slice.1`)
+
+- **Papierkorb je Familie:** `families.trash_retention_days` (NULL = aus, vorgeschlagen 90 Tage),
+  eingestellt vom Familien-Admin (`family.settings`), mit Probelauf, der zählt und nichts löscht.
+- **Gelöschte Familien:** Systemeinstellungen `retention.familiesEnabled`/`retention.familiesDays`
+  (Vorgabe aus) in einer Gruppe der Admin-Einstellungsseite, ebenfalls mit Probelauf.
+- **Ein täglicher Lauf** neben `sweepFiles` (`index.ts`) nimmt nur die vorhandenen Löschwege:
+  `purgeDishes`/`purgeIngredient`/`emptyTrash` (`trash/repository.ts`; eine verwendete Zutat bleibt
+  stehen) und `purgeFamily` mit `store.removeFamily` wie die Route `POST /families/:id/purge`. Es
+  gibt keinen zweiten Löschweg mit eigenen Regeln.
+- **Ohne `deleted_at` keine Frist.** Audit `TRASH_PURGED` und `ADMIN_FAMILY_PURGED` mit
+  `by=retention`, nur Anzahlen bzw. IDs. Die Datenschutzvorlage nennt die Frist (§2.5.2).
+
+### Slice 31 — Datenexport einer Familie (`0.8.0-slice.2`)
+
+- `GET /api/v1/family/export` (`family.settings`) liefert eine gestreamte ZIP-Datei, der Knopf
+  steht auf der Familienseite; die ZIP-Abhängigkeit wählt der Slice-Plan.
+- Inhalt: `family.json` mit allen Tabellen der Familie (Werte wie gespeichert, gelöschte Zeilen mit
+  Status und Löschdatum, Mitglieder ohne Geheimnisse: keine Hashes, Tokens, Passkey-Schlüssel,
+  kein OIDC-Secret) und die Dateien unter `files/`.
+- **Vollständigkeit geprüft:** ein Inventar-Test gegen `information_schema` (Vorbild eunomias
+  `account-export` und `db/rls-inventory.ts`); jede Tabelle ist im Export oder trägt einen Satz,
+  warum nicht.
+- Audit `FAMILY_EXPORTED` (nur IDs); die Datenschutzvorlage nennt die Auskunft.
+
+### Slice 32 — Backup und Restore geprüft (`0.8.0-slice.3`)
+
+- Ein automatischer Rundlauf gegen das gebaute Image: Daten mit Dateien anlegen, `backup.sh` und
+  `backup-files.sh`, auf frischer Datenbank `restore.sh` und `restore-files.sh`, dann Zeilen und
+  Datei-Hashes vergleichen; dazu das Einspielen eines Backups der Vorgängerversion. Er ersetzt den
+  Handteil früherer Release-Prüfungen; ob er in die CI kommt, entscheidet der Slice-Plan.
+- README „Backup & restore“ geschärft: was zusammengehört (`CONFIG_ENCRYPTION_KEY`), Reihenfolge,
+  Aufbewahrung der Backups, der Export als Weg für eine einzelne Familie.
+
+### Slice 33 — Betrieb hinter dem Proxy (`0.8.0-slice.4`)
+
 - Erste Zielumgebung ist der VPS des Autors (1.2): Traefik-Labels für `sevenbowls.de` und
   `sevenbowls.app` (eine Domain kanonisch, die andere leitet um — `.app` erzwingt HTTPS ohnehin per
   HSTS-Preload), `/admin/` per Traefik-Middleware nur über den vorhandenen Admin-Zugang erreichbar,
-  `trust proxy` passend zu Traefik. Die Beispiel-Regeln oben werden daran geprüft.
+  `trust proxy` passend zu Traefik.
 - README aus den Betriebshinweisen (§2.14): Split-DNS-Fallstrick bei `/admin/` nur per VPN
   (Punkt 1); weitere Domains per 301 auf die kanonische `PUBLIC_URL`, dort keine Auslieferung
   (Punkt 3); „Proxy in Docker“ mit `compose.override.yaml` (`ports: !reset []`, externes
   Proxy-Netz) und `TRUST_PROXY` auf dessen Netz (Punkt 6); geprüfte Traefik-Regeln mit
   Hauptrouter, Admin-Router mit höherer Priorität und Weiterleitungs-Router, Admin-Regel
   ``Path(`/admin`) || PathPrefix(`/admin/`)`` (Punkt 7); Liste der ausgehenden Verbindungen für
-  Hosts mit Egress-Firewall (Punkt 9); Version pinnen statt `latest` (Punkt 10).
+  Hosts mit Egress-Firewall (Punkt 9); Version pinnen statt `latest` (Punkt 10); dazu ein
+  nginx-Beispiel, das `/admin/` auf ein Netz beschränkt.
+- Beispieldateien im Repo (Traefik-Labels als `compose.override.example.yaml`, ein
+  nginx-Server-Block). Der Autor prüft sie auf seinem VPS; Befunde gehen vor dem Release ein.
+
+**Release 0.8.0** — wie bisher nach Prüfung im Produktions-Image (Upgrade von 0.7.0, Restore eines
+0.7.0-Backups, Frist und Export in einer Prüfinstanz). Veröffentlichung durch den Autor.
 
 ## Weg zu 1.0.0
 
