@@ -1,4 +1,5 @@
 import type { DishImage } from './files.js';
+import type { RetentionDays } from './retention.js';
 
 /**
  * The trash of a family (Notes/sevenbowls-plan.md §2.3, Slice 15): its softly
@@ -34,6 +35,11 @@ export interface TrashedIngredient {
 export interface Trash {
   dishes: TrashedDish[];
   ingredients: TrashedIngredient[];
+  /**
+   * The family's retention (Slice 30): after how many days an entry goes for
+   * good by itself; null while it is off.
+   */
+  retentionDays: RetentionDays | null;
 }
 
 /** What restoring takes: another name, when the old one was given away meanwhile. */

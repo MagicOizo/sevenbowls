@@ -6,6 +6,23 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.8.0-slice.1 — 2026-12-27
+
+Deleted things can go for good by themselves after a while. Both retentions are off until somebody
+chooses one, so updating to this version deletes nothing.
+
+- **A family's trash:** the family admin chooses on the family page after how many days (30, 90,
+  180 or 365) deleted dishes and ingredients are removed for good, with their pictures and recipe
+  files. A dry run first counts what would go today. An ingredient a dish still uses stays until
+  that dish is gone. The trash shows the day each entry goes.
+- **Deleted families:** a new group under Settings (`/admin/settings#retention`) removes a family a
+  server admin deleted that many days later, with everything in it. Active and locked families are
+  never touched, and the family list shows the day a deleted family goes.
+- The run comes at the start and then once a day, removes the way a click does, and waits while
+  maintenance mode is on. Its log lines are the usual `TRASH_PURGED` and `ADMIN_FAMILY_PURGED`, with
+  `by=retention`.
+- The privacy policy template mentions both retentions.
+
 ## 0.7.0 — 2026-12-27
 
 Sign-in through an OpenID Connect provider such as Authentik or Keycloak, released as the seven

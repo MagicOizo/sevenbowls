@@ -12,6 +12,7 @@ import {
   type PublicFamily,
   ROLES,
   familySlugProblem,
+  retentionDaysOfSetting,
 } from '@sevenbowls/shared';
 import type { Request, Router } from 'express';
 import { z } from 'zod';
@@ -21,7 +22,7 @@ import { isLocalSignInOpen } from '../auth/local-sign-in.js';
 import { createRequireAuth, createRequirePermission, getAuthUser } from '../auth/middleware.js';
 import type { PoolClient } from '../db/pool.js';
 import { withTransaction } from '../db/transaction.js';
-import { filesOf } from '../files/service.js';
+import { filesOf, removeFamilyFiles } from '../files/service.js';
 import { ApiError, badRequest, notFound } from '../lib/api-error.js';
 import {
   auditDefaultFamilySet,
@@ -37,7 +38,7 @@ import { isEntityId } from '../lib/ids.js';
 import { createMailer, isMailReady } from '../mail/mailer.js';
 import { signInWaysOfFamily } from '../oidc/family-providers.js';
 import { oidcButtonOf } from '../settings/oidc.js';
-import { readSettings } from '../settings/repository.js';
+import { readRawValues, readSettings } from '../settings/repository.js';
 import { deliverInvitation, invitationLink, issueInvitation } from './invitations.js';
 import {
   clearDefaultIf,
@@ -236,10 +237,14 @@ export function addFamilyAdminRoutes(router: Router, deps: ApiDeps): void {
   router.get('/families', ...guards, async (req, res) => {
     const query = listSchema.safeParse(req.query);
     if (!query.success) throw badRequest('Expected ?q=…&after=…');
-    const page: AdminFamilyPage = await listFamilies(pool, {
-      ...(query.data.q ? { query: query.data.q } : {}),
-      ...(query.data.after !== undefined ? { after: query.data.after } : {}),
-    });
+    const [retention] = await readRawValues(pool, ['retention.deletedFamilies']);
+    const page: AdminFamilyPage = {
+      ...(await listFamilies(pool, {
+        ...(query.data.q ? { query: query.data.q } : {}),
+        ...(query.data.after !== undefined ? { after: query.data.after } : {}),
+      })),
+      retentionDays: retentionDaysOfSetting(retention),
+    };
     res.set('Cache-Control', 'no-store');
     res.json(page);
   });
@@ -386,13 +391,8 @@ export function addFamilyAdminRoutes(router: Router, deps: ApiDeps): void {
       }
       await purgeFamily(client, id);
     });
-    // Its pictures and recipes after the rows: a failure here leaves files
-    // nobody can reach, and the sweep at the next start takes them.
-    try {
-      await filesOf(deps).store.removeFamily(id);
-    } catch (error) {
-      console.error(`Could not remove the files of family ${id}:`, error);
-    }
+    // Its pictures and recipes after the rows.
+    await removeFamilyFiles(filesOf(deps).store, id);
     auditFamilyPurged({ user: user.id, family: id, ip: req.ip });
     res.status(204).end();
   });

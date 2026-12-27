@@ -15,6 +15,7 @@ import { sweepFiles } from './files/service.js';
 import { checkWritableDirectory, createDirectoryStore } from './files/store.js';
 import { createLiveHub } from './live/hub.js';
 import { listenFirst } from './lib/listen-first.js';
+import { runRetention } from './retention/sweep.js';
 
 /**
  * Brings the database up to date as its owner, then hands the API a pool that
@@ -68,19 +69,37 @@ async function main(): Promise<void> {
       api: { pool, config, keys, files, live },
     }),
   );
-  // In the background, at the start and once a day: files no row names any
-  // more (files/service.ts).
-  const sweep = () => {
-    sweepFiles(pool, files.store)
-      .then((removed) => {
-        if (removed > 0) console.log(`Removed ${String(removed)} unreferenced file(s)`);
-      })
-      .catch((error: unknown) => {
-        console.error('File sweep failed:', error);
+  // In the background, at the start and once a day: first what the
+  // retention lets go (retention/sweep.ts, Slice 30), then files no row
+  // names any more (files/service.ts).
+  const daily = async (): Promise<void> => {
+    try {
+      const done = await runRetention({
+        pool,
+        store: files.store,
+        live,
+        maintenanceFile: config.maintenanceFile,
       });
+      if (done.dishes + done.ingredients > 0) {
+        console.log(
+          `Retention removed ${String(done.dishes)} dish(es) and ${String(done.ingredients)} ingredient(s) from the trash of ${String(done.trashFamilies)} family(ies)`,
+        );
+      }
+      if (done.families > 0) {
+        console.log(`Retention removed ${String(done.families)} deleted family(ies)`);
+      }
+    } catch (error) {
+      console.error('Retention run failed:', error);
+    }
+    try {
+      const removed = await sweepFiles(pool, files.store);
+      if (removed > 0) console.log(`Removed ${String(removed)} unreferenced file(s)`);
+    } catch (error) {
+      console.error('File sweep failed:', error);
+    }
   };
-  sweep();
-  setInterval(sweep, 24 * 60 * 60 * 1000).unref();
+  void daily();
+  setInterval(() => void daily(), 24 * 60 * 60 * 1000).unref();
   console.log(`${PRODUCT_NAME} API listening on port ${String(config.port)}`);
   console.log(`Trusting X-Forwarded-For from: ${config.trustProxy.entries.join(', ')}`);
   const { enabled, allowedNetworks } = config.admin;

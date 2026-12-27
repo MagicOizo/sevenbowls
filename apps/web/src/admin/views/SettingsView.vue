@@ -12,6 +12,7 @@ import LegalSection from '../settings/LegalSection.vue';
 import MailSection from '../settings/MailSection.vue';
 import OidcSection from '../settings/OidcSection.vue';
 import RegistrationSection from '../settings/RegistrationSection.vue';
+import RetentionSection from '../settings/RetentionSection.vue';
 import { errorText } from '../settings/error-text';
 
 /**
@@ -31,6 +32,7 @@ const GROUPS = [
   { id: 'registration', label: 'admin.settings.registration.title' },
   { id: 'legal', label: 'admin.legal.title' },
   { id: 'import', label: 'admin.settings.import.title' },
+  { id: 'retention', label: 'admin.settings.retention.title' },
 ] as const;
 type GroupId = (typeof GROUPS)[number]['id'];
 
@@ -162,6 +164,9 @@ onBeforeUnmount(() => {
         </div>
         <div id="import" class="sb-settings__group">
           <ImportSection :snapshot="snapshot" @saved="snapshot = $event" />
+        </div>
+        <div id="retention" class="sb-settings__group">
+          <RetentionSection :snapshot="snapshot" @saved="snapshot = $event" />
         </div>
       </div>
     </div>

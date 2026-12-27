@@ -35,6 +35,7 @@ export const SETTING_KEYS = [
   'registration.enabled',
   'registration.dailyLimit',
   'import.privateNetworks',
+  'retention.deletedFamilies',
   'oidc.adminEnabled',
   'oidc.adminIssuer',
   'oidc.adminClientId',

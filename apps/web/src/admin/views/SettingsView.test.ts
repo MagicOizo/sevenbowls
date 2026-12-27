@@ -53,8 +53,9 @@ describe('SettingsView', () => {
       ['Selbstregistrierung', '#registration'],
       ['Impressum und Datenschutz', '#legal'],
       ['Rezept-Import', '#import'],
+      ['Aufbewahrung', '#retention'],
     ]);
-    for (const id of ['mail', 'sign-in', 'registration', 'legal', 'import']) {
+    for (const id of ['mail', 'sign-in', 'registration', 'legal', 'import', 'retention']) {
       expect(document.getElementById(id), id).not.toBeNull();
     }
     const signIn = wrapper.get('#sign-in');

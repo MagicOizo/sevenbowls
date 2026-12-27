@@ -3,6 +3,7 @@ import {
   MAIL_SECURITY,
   REGISTRATION_DAILY_LIMIT_DEFAULT,
   REGISTRATION_DAILY_LIMIT_MAX,
+  RETENTION_SETTING_VALUES,
   type SettingKey,
   SETTING_KEYS,
   type SettingValue,
@@ -228,6 +229,13 @@ export const SETTINGS = {
    * otherwise make the server talk to its neighbours.
    */
   'import.privateNetworks': { type: 'bool', fallback: false },
+  /**
+   * After how many days a family a server admin deleted goes for good by
+   * itself (Slice 30), or `off`: the default, so an update never starts
+   * deleting on its own. A string, as the choice is fixed
+   * (`RETENTION_SETTING_VALUES`); `retentionDaysOfSetting` reads it.
+   */
+  'retention.deletedFamilies': { type: 'enum', fallback: 'off', values: RETENTION_SETTING_VALUES },
   ...oidcSettings('admin'),
   ...oidcSettings('family'),
   /**

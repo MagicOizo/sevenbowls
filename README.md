@@ -27,7 +27,8 @@ Hestia; those images stay at `ghcr.io/magicoizo/hestia`.
 - Ideas from the ingredients at hand, with what is missing put on the shopping list
 - Recipes taken over from a web page by their link
 - An ingredient catalogue per family, ordered by store section
-- A trash to bring deleted dishes and ingredients back
+- A trash to bring deleted dishes and ingredients back, emptied by itself after a period of the
+  family's choosing
 - A server-admin area under `/admin/` that can be restricted to one network at the reverse proxy
 - German and English user interface
 
@@ -296,9 +297,27 @@ right for a home-lab instance — and the admin area points out what is missing.
 The privacy policy can start from a template that lists what Sevenbowls itself processes (only
 technically necessary cookies, no tracking, fonts from your own server, mail through your SMTP
 server, server logs with IP addresses, passkeys, family data). It is not binding and not legal
-advice: fill in the controller, the hosting and the retention periods, and check it for your
-instance. Markdown is shown without raw HTML and without images; links go only to http(s), mail
+advice: fill in the controller, the hosting and the retention periods (see Retention below), and
+check it for your instance. Markdown is shown without raw HTML and without images; links go only to http(s), mail
 addresses and this site.
+
+### Retention
+
+Deleted things are kept until somebody removes them for good, unless a retention says otherwise.
+There are two, both **off** by default, each a fixed choice of 30, 90, 180 or 365 days with a dry
+run that counts what would go today and removes nothing:
+
+- **A family's trash**, set by its family admin on the family page: dishes and ingredients deleted
+  longer ago go for good, with their pictures and recipe files. An ingredient a dish still uses
+  stays until that dish is gone.
+- **Deleted families**, set at `/admin/settings#retention`: a family a server admin deleted goes for
+  good, with everything in it, that many days after it was deleted. Active and locked families are
+  never touched. The family list shows the day.
+
+The run comes at the start and then once a day, takes the same way as deleting by hand, and skips
+while maintenance mode is on. Each removal leaves `TRASH_PURGED` or `ADMIN_FAMILY_PURGED` with
+`by=retention` in the log, in numbers only. Your backups keep what they hold for as long as you keep
+them; the retention does not reach into them.
 
 ### Recipe import
 

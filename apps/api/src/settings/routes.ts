@@ -1,6 +1,7 @@
 import {
   DEFAULT_LOCALE,
   ERROR_CODES,
+  type FamilyRetentionPreview,
   OIDC_CONFIGS,
   PERMISSIONS,
   type MailTestAnswer,
@@ -25,7 +26,10 @@ import { createMailer, mailConfigProblem, mailStatusFrom } from '../mail/mailer.
 import { testMail } from '../mail/templates.js';
 import { testOidcConnection } from '../oidc/connection-test.js';
 import type { ProviderCache } from '../oidc/flow.js';
+import { parseBody } from '../passkeys/shared.js';
 import { registrationProblems } from '../registration/availability.js';
+import { dueFamilies } from '../retention/families.js';
+import { retentionPreviewQuery } from '../retention/query.js';
 import { SETTING_KEYS, isReadonlyKey, isSecretKey, validateIncoming } from './registry.js';
 import {
   assertOidcConfigurations,
@@ -112,6 +116,19 @@ export function addSettingsRoutes(
   router.get('/settings', ...guards, async (_req, res) => {
     res.set('Cache-Control', 'no-store');
     res.json(await snapshot());
+  });
+
+  /**
+   * The dry run of the retention of deleted families (Slice 30): how many a
+   * retention of `?days=` would remove now. Counts, and changes nothing.
+   */
+  router.get('/settings/retention/preview', ...guards, async (req, res) => {
+    const { days } = parseBody(retentionPreviewQuery, req.query);
+    const preview: FamilyRetentionPreview = {
+      families: (await dueFamilies(pool, days, new Date())).length,
+    };
+    res.set('Cache-Control', 'no-store');
+    res.json(preview);
   });
 
   router.patch('/settings', ...guards, async (req, res) => {

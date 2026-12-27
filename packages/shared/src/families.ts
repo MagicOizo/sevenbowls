@@ -1,5 +1,6 @@
 import type { Locale } from './locales.js';
 import type { FamilyRole } from './permissions.js';
+import type { RetentionDays } from './retention.js';
 import type { MailSendStatus } from './settings.js';
 import type { FamilyTheme } from './themes.js';
 
@@ -155,6 +156,11 @@ export interface AdminFamilyPage {
   families: AdminFamily[];
   /** Pass as `after` for the next page; null on the last. */
   next: string | null;
+  /**
+   * After how many days a deleted family goes for good by itself (Slice 30);
+   * null while that is off. The list shows the day from `deletedAt`.
+   */
+  retentionDays: RetentionDays | null;
 }
 
 /** A member as the server admin sees them: name, address, role, status. */
@@ -274,6 +280,11 @@ export interface FamilySettings {
    * signs in with now: closing code and passkey warns them when not.
    */
   selfLinked: boolean;
+  /**
+   * After how many days the trash empties itself of what was deleted that
+   * long ago (Slice 30); null while it is off, which is the default.
+   */
+  trashRetentionDays: RetentionDays | null;
 }
 
 /**

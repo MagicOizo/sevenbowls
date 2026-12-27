@@ -11,9 +11,8 @@ import type { ApiDeps } from '../auth/deps.js';
 import { createRequireAuth, createRequirePermission, getAuthUser } from '../auth/middleware.js';
 import { idOf } from '../catalog/routes.js';
 import { withFamily } from '../db/transaction.js';
-import { fileLinks, filesOf, removeFile } from '../files/service.js';
+import { fileLinks, filesOf } from '../files/service.js';
 import { notFound } from '../lib/api-error.js';
-import { auditTrashPurged } from '../lib/audit.js';
 import { type EntityName, isEntityId } from '../lib/ids.js';
 import { liveOf } from '../live/hub.js';
 import { parseBody } from '../passkeys/shared.js';
@@ -26,6 +25,7 @@ import {
   restoreDish,
   restoreIngredient,
 } from './repository.js';
+import { afterTrashPurge } from './service.js';
 
 /**
  * The trash under /api/v1 (Notes/sevenbowls-plan.md §2.4, Slice 15), for
@@ -68,12 +68,10 @@ export function addTrashRoutes(router: Router, deps: ApiDeps): void {
     res: Response,
     { dishes, ingredients, files }: { dishes: number; ingredients: number; files: PurgedFile[] },
   ): Promise<void> {
-    if (dishes === 0 && ingredients === 0) return;
-    const family = familyOf(res);
-    // A shopping list keeps a purged ingredient as a free entry.
-    if (ingredients > 0) live.publish(family, 'shopping');
-    auditTrashPurged({ user: getAuthUser(res).id, family, dishes, ingredients });
-    for (const file of files) await removeFile(store, family, file.id, file.kind);
+    await afterTrashPurge(
+      { store, live },
+      { family: familyOf(res), user: getAuthUser(res).id, dishes, ingredients, files },
+    );
   }
 
   router.get('/trash', ...manage, async (_req, res) => {

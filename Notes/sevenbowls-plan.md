@@ -1316,7 +1316,7 @@ Vorbild für Frist und Auskunft ist eunomias §2.11 (Aufbewahrung, Löschung, Au
   - Slice 32 — Backup und Restore geprüft
   - Slice 33 — Betrieb hinter dem Proxy
 
-### Slice 30 — Aufbewahrungsfrist (`0.8.0-slice.1`)
+### Slice 30 — Aufbewahrungsfrist (umgesetzt 2026-12-27, `0.8.0-slice.1`)
 
 - **Papierkorb je Familie:** `families.trash_retention_days` (NULL = aus, vorgeschlagen 90 Tage),
   eingestellt vom Familien-Admin (`family.settings`), mit Probelauf, der zählt und nichts löscht.
@@ -1328,6 +1328,23 @@ Vorbild für Frist und Auskunft ist eunomias §2.11 (Aufbewahrung, Löschung, Au
   gibt keinen zweiten Löschweg mit eigenen Regeln.
 - **Ohne `deleted_at` keine Frist.** Audit `TRASH_PURGED` und `ADMIN_FAMILY_PURGED` mit
   `by=retention`, nur Anzahlen bzw. IDs. Die Datenschutzvorlage nennt die Frist (§2.5.2).
+
+**Umgesetzt (0.8.0-slice.1, 2026-12-27).** Entscheidungen des Autors: die Frist des Papierkorbs
+steht in den **Familien-Einstellungen** (`PATCH /family/settings`, `family.settings`), gezeigt im
+Abschnitt „Papierkorb“ der Familienseite; die Dauer ist eine **feste Auswahl** (aus, 30, 90, 180,
+365 Tage, `RETENTION_DAYS` in `shared/retention.ts`) für beide Fristen. Deshalb gibt es statt zweier
+Schlüssel nur **einen**, `retention.deletedFamilies` (enum `off|30|90|180|365`), in der neuen Gruppe
+„Aufbewahrung“ (`#retention`). Weitere Festlegungen: Migration 024 gibt `families` die Spalte
+`trash_retention_days` (NULL = aus, CHECK auf die Auswahl). Der Lauf `retention/sweep.ts` kommt mit
+dem Datei-Sweep beim Start und alle 24 Stunden, ruft `emptyTrash` mit den fälligen IDs auf und die
+Nachbehandlung `afterTrashPurge` (`trash/service.ts`, auch von der Route benutzt); eine gelöschte
+Familie wird unter Zeilensperre noch einmal beurteilt, dann `purge_family` und `removeFamilyFiles`
+wie beim Klick. Jede Familie ist eine eigene Transaktion, ein Fehler hält die anderen nicht auf; im
+Wartungsmodus läuft nichts. Der Probelauf des Papierkorbs führt denselben Löschweg aus und rollt auf
+einen Savepoint zurück, damit Zählen und Löschen nicht auseinanderlaufen können. Gesperrte
+Familien behalten ihre Frist für den Papierkorb. Die Papierkorb-Seite nennt je Eintrag den Tag (schon fällig: „in Kürze“, bis der nächste Lauf kommt), eine
+noch verwendete Zutat keinen; die Familienliste im Admin-Bereich ebenso für eine gelöschte Familie
+(`AdminFamilyPage.retentionDays`).
 
 ### Slice 31 — Datenexport einer Familie (`0.8.0-slice.2`)
 

@@ -92,7 +92,7 @@ export function stubApi(options: { signedIn: boolean; handler?: Handler }): Call
       if (answer) return answer;
       // The families page opens first; without a handler it finds none.
       if (input.startsWith('/admin/api/v1/families?') || input === '/admin/api/v1/families') {
-        return Response.json({ families: [], next: null });
+        return Response.json({ families: [], next: null, retentionDays: null });
       }
       return Response.json({ name: 'Sevenbowls', version: '1', environment: 'test' });
     }),

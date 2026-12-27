@@ -196,6 +196,17 @@
         "intro": "Families can take over a recipe by its link. This server then fetches the page. It does not open addresses in private networks.",
         "privateNetworks": "Also allow addresses in private networks",
         "warning": "Only for a home network where you trust every family, e.g. for a recipe collection of your own in the LAN. Every member who may change dishes can then make the server call addresses in its network. The server itself and link-local addresses always stay blocked."
+      },
+      "retention": {
+        "title": "Retention",
+        "intro": "A deleted family is kept at first and can be restored. With a retention it is then deleted for good, with everything it stored. Each family sets the retention of its own trash of dishes and ingredients.",
+        "legend": "Delete deleted families for good",
+        "hint": "Counted from the deletion; the run comes once a day. Active and locked families are never touched.",
+        "off": "Never",
+        "days": "after {n} day | after {n} days",
+        "preview": "Dry run",
+        "familyCount": "no family | {n} family | {n} families",
+        "previewAnswer": "With {days} day, {families} would be deleted for good now. | With {days} days, {families} would be deleted for good now."
       }
     },
     "legal": {
@@ -245,6 +256,8 @@
         "locked": "Locked",
         "deleted": "Deleted"
       },
+      "purgeOn": "deleted for good on {date}",
+      "purgeSoon": "deleted for good shortly",
       "userStatus": {
         "pending": "Invited",
         "active": "Active",

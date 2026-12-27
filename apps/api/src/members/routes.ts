@@ -9,7 +9,10 @@ import {
   type InvitationAnswer,
   LOCALES,
   PERMISSIONS,
+  type RetentionDays,
+  type TrashRetentionPreview,
   isLocale,
+  isRetentionDays,
 } from '@sevenbowls/shared';
 import type { Request, Response, Router } from 'express';
 import { z } from 'zod';
@@ -18,7 +21,7 @@ import type { ApiDeps } from '../auth/deps.js';
 import { createRequireAuth, createRequirePermission, getAuthUser } from '../auth/middleware.js';
 import { type AuthUser, findUserById, revokeUserRefreshTokens } from '../auth/repository.js';
 import { describeUser } from '../auth/session-routes.js';
-import { withTransaction } from '../db/transaction.js';
+import { withFamily, withTransaction } from '../db/transaction.js';
 import { deliverInvitation, invitationLink, issueInvitation } from '../families/invitations.js';
 import {
   getInvitation,
@@ -28,6 +31,8 @@ import {
   withdrawInvitation,
 } from '../families/repository.js';
 import { ApiError, notFound } from '../lib/api-error.js';
+import { retentionPreviewQuery } from '../retention/query.js';
+import { previewTrashRetention } from '../retention/trash.js';
 import {
   auditFamilySettingsChanged,
   auditMemberInvitationRevoked,
@@ -93,13 +98,19 @@ const settingsSchema = z
     locale: z.enum(LOCALES).optional(),
     signInMethod: z.enum(FAMILY_SIGN_IN_METHODS).optional(),
     localSignInClosed: z.boolean().optional(),
+    /** One of the fixed durations, or null for off (Slice 30). */
+    trashRetentionDays: z
+      .custom<RetentionDays>(isRetentionDays, 'One of the retention durations')
+      .nullable()
+      .optional(),
   })
   .refine(
     (body) =>
       body.theme !== undefined ||
       body.locale !== undefined ||
       body.signInMethod !== undefined ||
-      body.localSignInClosed !== undefined,
+      body.localSignInClosed !== undefined ||
+      body.trashRetentionDays !== undefined,
   );
 
 const localSignInClosed = (message: string): ApiError =>
@@ -396,6 +407,20 @@ export function addMemberRoutes(router: Router, deps: ApiDeps): void {
     res.json(settings);
   });
 
+  /**
+   * The dry run of the trash's retention (Slice 30): what a retention of
+   * `?days=` would remove now. Counts, and changes nothing.
+   */
+  router.get('/family/settings/trash-retention/preview', ...settingsGuards, async (req, res) => {
+    const { days } = parseBody(retentionPreviewQuery, req.query);
+    const family = familyOf(getAuthUser(res));
+    const preview: TrashRetentionPreview = await withFamily(pool, family.id, (client) =>
+      previewTrashRetention(client, family.id, days, new Date()),
+    );
+    res.set('Cache-Control', 'no-store');
+    res.json(preview);
+  });
+
   router.patch('/family/settings', ...settingsGuards, async (req, res) => {
     const body = parseBody(settingsSchema, req.body);
     const user = getAuthUser(res);
@@ -459,6 +484,9 @@ export function addMemberRoutes(router: Router, deps: ApiDeps): void {
         ...(body.locale !== undefined ? { locale: body.locale } : {}),
         ...(body.signInMethod !== undefined ? { signInMethod: body.signInMethod } : {}),
         ...(closed !== before.localSignInClosed ? { localSignInClosed: closed } : {}),
+        ...(body.trashRetentionDays !== undefined
+          ? { trashRetentionDays: body.trashRetentionDays }
+          : {}),
       });
       return { closedChanged: closed !== before.localSignInClosed, closed };
     });
@@ -470,6 +498,11 @@ export function addMemberRoutes(router: Router, deps: ApiDeps): void {
         ...(body.locale !== undefined ? ['locale'] : []),
         ...(body.signInMethod !== undefined ? [`signInMethod=${body.signInMethod}`] : []),
         ...(written.closedChanged ? [`localSignIn=${written.closed ? 'closed' : 'open'}`] : []),
+        ...(body.trashRetentionDays !== undefined
+          ? [
+              `trashRetention=${body.trashRetentionDays === null ? 'off' : String(body.trashRetentionDays)}`,
+            ]
+          : []),
       ],
       ip: req.ip,
     });

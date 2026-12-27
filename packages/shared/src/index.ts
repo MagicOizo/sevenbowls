@@ -23,6 +23,7 @@ export * from './permissions.js';
 export * from './plan.js';
 export * from './recipe-import.js';
 export * from './registration.js';
+export * from './retention.js';
 export * from './sessions.js';
 export * from './settings.js';
 export * from './live.js';

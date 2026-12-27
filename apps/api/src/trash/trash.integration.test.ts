@@ -183,7 +183,11 @@ describe('trash', () => {
     await discard(`/dishes/${pizza.id}`);
     await discard(`/ingredients/${salt.id}`);
     const stranger = await as(STRANGER.id);
-    assert.deepEqual(await trash(STRANGER.id), { dishes: [], ingredients: [] });
+    assert.deepEqual(await trash(STRANGER.id), {
+      dishes: [],
+      ingredients: [],
+      retentionDays: null,
+    });
     assert.equal((await stranger.post(`/trash/dishes/${pizza.id}/restore`)).status, 404);
     assert.equal((await stranger.post(`/trash/ingredients/${salt.id}/restore`)).status, 404);
     assert.equal((await stranger.delete(`/trash/dishes/${pizza.id}`)).status, 404);

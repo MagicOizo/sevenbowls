@@ -104,6 +104,8 @@ function stubMembers(
     method: 'central',
   },
 ): Call[] {
+  // The trash's retention (Slice 30), as the stub keeps it.
+  let trashRetention: FamilySettings['trashRetentionDays'] = null;
   const button = (): FamilySettings['ownOidc'] =>
     own.view.lastTest?.result === 'ok' || own.method === 'oidc'
       ? { label: own.view.buttonLabel }
@@ -129,6 +131,7 @@ function stubMembers(
         if (body.signInMethod) own.method = body.signInMethod;
         if (patch.localSignInClosed !== undefined) own.closed = patch.localSignInClosed;
         if (body.signInMethod === 'local') own.closed = false;
+        if (body.trashRetentionDays !== undefined) trashRetention = body.trashRetentionDays;
         const settings: FamilySettings = {
           theme: 'paprika',
           locale: 'de',
@@ -141,6 +144,7 @@ function stubMembers(
             closable: own.closable === true,
           },
           selfLinked: own.selfLinked ?? true,
+          trashRetentionDays: trashRetention,
         };
         const { theme, locale } = body;
         return json({
@@ -148,6 +152,9 @@ function stubMembers(
           ...(theme ? { theme } : {}),
           ...(locale ? { locale } : {}),
         });
+      }
+      if (call.path === '/api/v1/family/settings/trash-retention/preview?days=90') {
+        return json({ dishes: 2, ingredients: 1, kept: 1 });
       }
       if (call.path === '/api/v1/family/oidc') {
         if (call.method === 'PUT') {
@@ -551,6 +558,43 @@ describe('the family page', () => {
       method: 'DELETE',
       path: '/api/v1/family/members/uAAAAAAAAAAB/oidc',
     });
+    wrapper.unmount();
+  });
+
+  test('the trash empties itself only once chosen; a dry run counts first (Slice 30)', async () => {
+    const calls = stubMembers();
+    const wrapper = await mountFamily();
+    const section = wrapper.get('section[aria-labelledby="trash-title"]');
+    expect(section.get<HTMLInputElement>('input[value="off"]').element.checked).toBe(true);
+    const [preview, save] = section.findAll('.sb-retention__actions button');
+    // Off: nothing to count, nothing to save.
+    expect(preview!.attributes('disabled')).toBeDefined();
+    expect(save!.attributes('disabled')).toBeDefined();
+
+    await section.get('input[value="90"]').setValue(true);
+    await preview!.trigger('click');
+    await flushPromises();
+    expect(calls.some((call) => call.method === 'PATCH')).toBe(false);
+    expect(section.text()).toContain(
+      'Mit 90 Tagen würden jetzt 2 Gerichte und 1 Zutat endgültig gelöscht.',
+    );
+    expect(section.text()).toContain('1 Zutat bleibt');
+
+    await section.get('form').trigger('submit');
+    await flushPromises();
+    expect(calls.at(-1)).toMatchObject({
+      method: 'PATCH',
+      path: '/api/v1/family/settings',
+      body: { trashRetentionDays: 90 },
+    });
+    expect(section.text()).toContain('länger als 90 Tage im Papierkorb liegt');
+
+    await section.get('input[value="off"]').setValue(true);
+    await section.get('form').trigger('submit');
+    await flushPromises();
+    expect(calls.at(-1)).toMatchObject({ body: { trashRetentionDays: null } });
+    expect(section.text()).toContain('nicht mehr automatisch geleert');
+    expect(await axeViolations(wrapper.element)).toEqual([]);
     wrapper.unmount();
   });
 

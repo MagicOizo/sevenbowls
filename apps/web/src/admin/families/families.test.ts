@@ -134,6 +134,44 @@ describe('admin families', () => {
     wrapper.unmount();
   });
 
+  test('with a retention, a deleted family names the day it goes for good (Slice 30)', async () => {
+    stubApi({
+      signedIn: true,
+      handler: (call) =>
+        call.path === '/admin/api/v1/families'
+          ? json({
+              families: [
+                FAMILY,
+                {
+                  ...FAMILY,
+                  id: 'fBBBBBBBBBBB',
+                  name: 'Zander',
+                  slug: 'zander',
+                  isDefault: false,
+                  status: 'deleted',
+                  deletedAt: '2026-12-20T10:00:00Z',
+                },
+              ],
+              next: null,
+              retentionDays: 30,
+            })
+          : undefined,
+    });
+    const now = vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2027-01-10T00:00:00Z'));
+    let wrapper = await mountAdmin('/families');
+    expect(wrapper.findAll('tbody tr')[0]?.text()).not.toContain('endgültig gelöscht');
+    expect(wrapper.findAll('tbody tr')[1]?.text()).toContain(
+      'wird am 19.01.2027 endgültig gelöscht',
+    );
+    wrapper.unmount();
+    // Past its day it waits for the next run.
+    now.mockReturnValue(Date.parse('2027-01-20T00:00:00Z'));
+    wrapper = await mountAdmin('/families');
+    now.mockRestore();
+    expect(wrapper.findAll('tbody tr')[1]?.text()).toContain('wird in Kürze endgültig gelöscht');
+    wrapper.unmount();
+  });
+
   test('creating proposes the slug from the name and shows the link once', async () => {
     let created: Call | undefined;
     stubApi({

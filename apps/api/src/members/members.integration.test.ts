@@ -352,6 +352,7 @@ describe('family members', () => {
       ownOidc: null,
       localSignIn: { closed: false, open: true, closable: false },
       selfLinked: false,
+      trashRetentionDays: null,
     });
     assert.equal((await admin.patch('/family/settings', { theme: 'lila' })).status, 400);
     assert.equal((await admin.patch('/family/settings', {})).status, 400);
@@ -366,6 +367,7 @@ describe('family members', () => {
       ownOidc: null,
       localSignIn: { closed: false, open: true, closable: false },
       selfLinked: false,
+      trashRetentionDays: null,
     });
 
     const me = (await (await as(USERS.child.id)).get('/me')).body as SessionDescription;
@@ -390,6 +392,7 @@ describe('family members', () => {
       ownOidc: null,
       localSignIn: { closed: false, open: true, closable: false },
       selfLinked: false,
+      trashRetentionDays: null,
     });
     const me = (await (await as(USERS.child.id)).get('/me')).body as SessionDescription;
     assert.equal(me.family?.locale, 'en');

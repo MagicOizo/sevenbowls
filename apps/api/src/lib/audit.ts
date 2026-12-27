@@ -469,12 +469,19 @@ export function auditFamilyStatusChanged(fields: {
   });
 }
 
-/** A deleted family was removed for good, with everything in it. */
-export function auditFamilyPurged(fields: { user: string; family: string; ip: SourceIp }): void {
+/**
+ * A deleted family was removed for good, with everything in it: by a server
+ * admin, or by the retention of deleted families (Slice 30), which has no
+ * user and no address.
+ */
+export function auditFamilyPurged(
+  fields: { user: string; family: string; ip: SourceIp } | { family: string; by: 'retention' },
+): void {
   logEvent('warn', 'ADMIN_FAMILY_PURGED', {
-    user: fields.user,
+    ...('user' in fields ? { user: fields.user } : {}),
     family: fields.family,
-    ip: fields.ip,
+    ...('by' in fields ? { by: fields.by } : {}),
+    ...('ip' in fields ? { ip: fields.ip } : {}),
   });
 }
 
@@ -903,17 +910,18 @@ export function auditImportFailed(fields: { user: string; host: string; reason: 
 /**
  * A family admin deleted dishes or ingredients for good (Slice 15): how many,
  * never which (rule 1). The one thing a family does with its contents that
- * leaves a line, because nothing but a backup brings them back.
+ * leaves a line, because nothing but a backup brings them back. The family's
+ * retention (Slice 30) writes the same line without a user, `by=retention`.
  */
-export function auditTrashPurged(fields: {
-  user: string;
-  family: string;
-  dishes: number;
-  ingredients: number;
-}): void {
+export function auditTrashPurged(
+  fields: { family: string; dishes: number; ingredients: number } & (
+    { user: string } | { by: 'retention' }
+  ),
+): void {
   logEvent('warn', 'TRASH_PURGED', {
-    user: fields.user,
+    ...('user' in fields ? { user: fields.user } : {}),
     family: fields.family,
+    ...('by' in fields ? { by: fields.by } : {}),
     dishes: fields.dishes,
     ingredients: fields.ingredients,
   });

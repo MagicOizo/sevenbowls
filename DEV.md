@@ -217,7 +217,7 @@ machine, and the Dockerfile deletes it from the image.
 | `ADMIN_FAMILY_CREATED`             | info      | a server admin created a family                                            |
 | `ADMIN_FAMILY_CHANGED`             | info      | a family was renamed or got a new slug (field names only)                  |
 | `ADMIN_FAMILY_STATUS_CHANGED`      | warn      | a family was locked, unlocked, deleted or restored; sessions ended         |
-| `ADMIN_FAMILY_PURGED`              | warn      | a deleted family was removed for good                                      |
+| `ADMIN_FAMILY_PURGED`              | warn      | a deleted family was removed for good; by its retention: `by=retention`    |
 | `ADMIN_LOCAL_SIGN_IN_OPENED`       | warn      | a server admin opened a family's code and passkey again (`changed`)        |
 | `ADMIN_DEFAULT_FAMILY_SET`         | info      | the default family behind `/` was set or cleared                           |
 | `ADMIN_INVITATION_CREATED`         | warn      | an invitation link was issued (or issued again)                            |
@@ -236,7 +236,7 @@ machine, and the Dockerfile deletes it from the image.
 | `FAMILY_MEMBER_REMOVED`            | warn      | a family admin deleted a member's account                                  |
 | `FAMILY_SETTINGS_CHANGED`          | info      | a family admin changed the family's settings (keys only)                   |
 | `FAMILY_PROFILE_CHANGED`           | info      | a member changed their own name or language (field names only)             |
-| `TRASH_PURGED`                     | warn      | a family admin deleted dishes or ingredients for good (numbers only)       |
+| `TRASH_PURGED`                     | warn      | dishes or ingredients went for good (numbers only); `by=retention`: by age |
 | `REGISTRATION_REQUESTED`           | info/warn | a family registration was asked for: code made, or why not (no address)    |
 | `REGISTRATION_FAILED`              | warn      | a registration code or link did not work, or the slug went meanwhile       |
 | `FAMILY_REGISTERED`                | warn      | a family registered itself; its first family admin is signed in            |

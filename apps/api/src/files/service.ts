@@ -52,6 +52,19 @@ export async function putFile(
 }
 
 /**
+ * Removes the files of a family removed for good, after the commit of its
+ * rows — by a server admin or by the retention of deleted families (Slice
+ * 30). A failure leaves files nobody can reach; the next sweep takes them.
+ */
+export async function removeFamilyFiles(store: FileStore, familyId: string): Promise<void> {
+  try {
+    await store.removeFamily(familyId);
+  } catch (error) {
+    console.error(`Could not remove the files of family ${familyId}:`, error);
+  }
+}
+
+/**
  * Removes every variant of a file. Never throws: it runs after a commit or
  * while cleaning up after a failure, and whatever stays behind is the sweep's.
  */

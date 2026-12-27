@@ -39,12 +39,13 @@ import { api, permissions, session } from '../lib/session';
 import { TRASH_PATH } from '../router/paths';
 import RoleOptions from './family/RoleOptions.vue';
 import SignInSection from './family/SignInSection.vue';
+import TrashRetentionSection from './family/TrashRetentionSection.vue';
 
 /**
  * The family's own page (Notes/sevenbowls-plan.md §2.4, Slice 9), for its
  * family admins: the members — invite, change a role, disable, enable,
  * remove —, the open invitations, the family's look, language and sign-in
- * (Slice 25), and the way to its trash. Nobody acts on
+ * (Slice 25), and the way to its trash with the trash's retention (Slice 30). Nobody acts on
  * themselves (decided 2026-12-18), so an active family admin always stays.
  * A list rather than a table: it is used on a phone.
  */
@@ -532,14 +533,21 @@ function confirmLabel(current: Dialog): string {
 
     <SignInSection v-if="mayChooseTheme" />
 
-    <section v-if="mayOpenTrash" class="sb-family__section" aria-labelledby="trash-title">
+    <section
+      v-if="mayOpenTrash || mayChooseTheme"
+      class="sb-family__section"
+      aria-labelledby="trash-title"
+    >
       <h2 id="trash-title">{{ t('trash.title') }}</h2>
-      <p class="sb-family__muted">{{ t('trash.sectionIntro') }}</p>
-      <div>
-        <SbButton variant="secondary" :icon="faTrashCan" :to="TRASH_PATH">
-          {{ t('trash.open') }}
-        </SbButton>
-      </div>
+      <template v-if="mayOpenTrash">
+        <p class="sb-family__muted">{{ t('trash.sectionIntro') }}</p>
+        <div>
+          <SbButton variant="secondary" :icon="faTrashCan" :to="TRASH_PATH">
+            {{ t('trash.open') }}
+          </SbButton>
+        </div>
+      </template>
+      <TrashRetentionSection v-if="mayChooseTheme" />
     </section>
 
     <SbDialog :open="dialog !== null" :title="dialog ? dialogTitle(dialog) : ''" @close="close">

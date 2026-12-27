@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import { faPlus, faHouse } from '@fortawesome/free-solid-svg-icons';
-import type { AdminFamily, AdminFamilyPage } from '@sevenbowls/shared';
+import {
+  type AdminFamily,
+  type AdminFamilyPage,
+  type RetentionDays,
+  retentionDueAt,
+} from '@sevenbowls/shared';
 import { onMounted, ref, useId } from 'vue';
 import { useI18n } from 'vue-i18n';
 
@@ -15,9 +20,10 @@ import { adminPageName } from '../router';
 /**
  * The families of the instance (Notes/sevenbowls-plan.md §2.4, Slice 6): name,
  * slug and status — never anything a family holds. Searching asks the API;
- * the list pages on with "show more".
+ * the list pages on with "show more". A deleted family names the day its
+ * retention removes it (Slice 30).
  */
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const searchId = useId();
 
 const families = ref<AdminFamily[]>([]);
@@ -27,6 +33,21 @@ const loading = ref(false);
 const loaded = ref(false);
 const loadError = ref<string | null>(null);
 const creating = ref(false);
+/** The retention of deleted families (Slice 30), with the list; null while off. */
+const retentionDays = ref<RetentionDays | null>(null);
+
+/** When a deleted family goes for good by itself, in words; null when it does not. */
+function purgeDay(family: AdminFamily): string | null {
+  if (family.status !== 'deleted' || family.deletedAt === null || retentionDays.value === null) {
+    return null;
+  }
+  const due = retentionDueAt(family.deletedAt, retentionDays.value);
+  // Due already: the next daily run takes it.
+  if (due.getTime() <= Date.now()) return t('admin.families.purgeSoon');
+  return t('admin.families.purgeOn', {
+    date: new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium' }).format(due),
+  });
+}
 
 async function load({ more = false }: { more?: boolean } = {}): Promise<void> {
   loading.value = true;
@@ -39,6 +60,7 @@ async function load({ more = false }: { more?: boolean } = {}): Promise<void> {
     const page = await adminApi<AdminFamilyPage>(`/families${search ? `?${search}` : ''}`);
     families.value = more ? [...families.value, ...page.families] : page.families;
     next.value = page.next;
+    retentionDays.value = page.retentionDays ?? null;
     loaded.value = true;
   } catch (error) {
     loadError.value = familyErrorText(t, error);
@@ -113,6 +135,9 @@ onMounted(load);
             <SbBadge :tone="statusTone(family.status)">
               {{ t(`admin.families.status.${family.status}`) }}
             </SbBadge>
+            <span v-if="purgeDay(family)" class="sb-families__purge">
+              {{ purgeDay(family) }}
+            </span>
           </td>
           <td>
             {{ t(`admin.families.signIn.short.${family.signInMethod}`) }}
@@ -138,6 +163,13 @@ onMounted(load);
 
 <style scoped>
 .sb-families__only {
+  color: var(--sb-color-text-muted);
+  font-size: 0.9rem;
+}
+
+.sb-families__purge {
+  display: block;
+  margin-top: 0.25rem;
   color: var(--sb-color-text-muted);
   font-size: 0.9rem;
 }

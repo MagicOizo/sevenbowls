@@ -11,6 +11,7 @@ import {
   INGREDIENT_NAME_MAX_LENGTH,
   PERMISSIONS,
   type Trash,
+  retentionDueAt,
 } from '@sevenbowls/shared';
 import { computed, nextTick, onMounted, ref, useTemplateRef } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -64,8 +65,24 @@ onMounted(async () => {
   if (mayManage.value) await load();
 });
 
-function day(iso: string): string {
+function day(iso: string | Date): string {
   return new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium' }).format(new Date(iso));
+}
+
+/**
+ * When it was deleted, and with a retention (Slice 30) when it goes by
+ * itself. An ingredient a dish still has waits for that dish, so it gets no
+ * date of its own.
+ */
+function deletedText(deletedAt: string, inUse = false): string {
+  const deleted = t('trash.deletedOn', { date: day(deletedAt) });
+  const days = trash.value?.retentionDays ?? null;
+  if (days === null || inUse) return deleted;
+  const due = retentionDueAt(deletedAt, days);
+  // Due already: the next daily run takes it, so a day in the past would mislead.
+  const goes =
+    due.getTime() <= Date.now() ? t('trash.goesSoon') : t('trash.goesOn', { date: day(due) });
+  return `${deleted} · ${goes}`;
 }
 
 // --- dialogs ----------------------------------------------------------------
@@ -252,6 +269,9 @@ const brokenPictures = ref(new Set<string>());
     <p v-if="!mayManage">{{ t('trash.noRight') }}</p>
     <template v-else>
       <p class="sb-trash__muted">{{ t('trash.intro') }}</p>
+      <p v-if="trash && trash.retentionDays !== null" class="sb-trash__muted">
+        {{ t('trash.retention', { days: trash.retentionDays }, trash.retentionDays) }}
+      </p>
       <p class="sb-trash__notice" role="status">
         <template v-if="notice">
           {{ notice.text }}
@@ -283,7 +303,7 @@ const brokenPictures = ref(new Set<string>());
               <div class="sb-trash__text">
                 <strong>{{ dish.name }}</strong>
                 <span class="sb-trash__muted">
-                  {{ t('trash.deletedOn', { date: day(dish.deletedAt) }) }}
+                  {{ deletedText(dish.deletedAt) }}
                 </span>
               </div>
               <div class="sb-trash__actions">
@@ -322,7 +342,7 @@ const brokenPictures = ref(new Set<string>());
               <div class="sb-trash__text">
                 <strong>{{ ingredient.name }}</strong>
                 <span class="sb-trash__muted">
-                  {{ t('trash.deletedOn', { date: day(ingredient.deletedAt) }) }}
+                  {{ deletedText(ingredient.deletedAt, ingredient.dishes.length > 0) }}
                 </span>
                 <template v-if="ingredient.dishes.length > 0">
                   <span :id="`uses-${ingredient.id}`" class="sb-trash__muted">

@@ -7,6 +7,8 @@ import {
   type FamilyTheme,
   type Locale,
   ROLES,
+  type RetentionDays,
+  isRetentionDays,
   isRole,
 } from '@sevenbowls/shared';
 
@@ -123,9 +125,12 @@ export async function readFamilySettings(
     locale: string;
     sign_in_method: string;
     local_sign_in_closed: boolean;
-  }>('SELECT theme, locale, sign_in_method, local_sign_in_closed FROM families WHERE id = $1', [
-    familyId,
-  ]);
+    trash_retention_days: number | null;
+  }>(
+    `SELECT theme, locale, sign_in_method, local_sign_in_closed, trash_retention_days
+       FROM families WHERE id = $1`,
+    [familyId],
+  );
   const row = result.rows[0];
   if (!row) throw notFound();
   return {
@@ -133,10 +138,15 @@ export async function readFamilySettings(
     locale: localeOf(row.locale),
     signInMethod: signInMethodOf(row.sign_in_method),
     localSignInClosed: row.local_sign_in_closed,
+    trashRetentionDays: isRetentionDays(row.trash_retention_days) ? row.trash_retention_days : null,
   };
 }
 
-/** Changes the family's theme, language, sign-in method and/or the switch of code and passkey. */
+/**
+ * Changes the family's theme, language, sign-in method, the switch of code
+ * and passkey and/or the retention of its trash. Where null is a value
+ * (retention off), a flag says whether to write it at all.
+ */
 export async function writeFamilySettings(
   db: Queryable,
   familyId: string,
@@ -145,13 +155,15 @@ export async function writeFamilySettings(
     locale?: Locale;
     signInMethod?: FamilySignInMethod;
     localSignInClosed?: boolean;
+    trashRetentionDays?: RetentionDays | null;
   },
 ): Promise<void> {
   await db.query(
     `UPDATE families
         SET theme = COALESCE($2, theme), locale = COALESCE($3, locale),
             sign_in_method = COALESCE($4, sign_in_method),
-            local_sign_in_closed = COALESCE($5, local_sign_in_closed)
+            local_sign_in_closed = COALESCE($5, local_sign_in_closed),
+            trash_retention_days = CASE WHEN $6 THEN $7::integer ELSE trash_retention_days END
       WHERE id = $1`,
     [
       familyId,
@@ -159,6 +171,8 @@ export async function writeFamilySettings(
       changes.locale ?? null,
       changes.signInMethod ?? null,
       changes.localSignInClosed ?? null,
+      changes.trashRetentionDays !== undefined,
+      changes.trashRetentionDays ?? null,
     ],
   );
 }
