@@ -303,7 +303,7 @@ for nginx.
 The admin pages are at `/admin/` of your instance. Other paths that merely start with `/admin`
 (such as `/administrator`) answer `404`, and so does `/admin` in any other spelling (`/ADMIN/`):
 proxy rules match the path with case, and such a path must not get into the admin area past them.
-**Up to 0.8.0-slice.3 it did**: an instance that keeps `/admin/` to a network only at the proxy, with
+**Up to 0.7.0 (and 0.8.0-slice.3) it did**: an instance that keeps `/admin/` to a network only at the proxy, with
 `ADMIN_ALLOWED_NETWORKS` empty, should update, or set `ADMIN_ALLOWED_NETWORKS` meanwhile.
 
 **Only over a VPN, and locked out?** A VPN client still asks the public DNS for the instance's name,

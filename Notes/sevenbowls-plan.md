@@ -1496,8 +1496,15 @@ Fallback nicht. Ebenso bei `/f/<kürzel>/` und einem Tippfehler wie `/f/<kürzel
 der eigenen Familie geht weiter in die App (`skipOwnLogin`). Der Service Worker bleibt: der nackte
 Link geht ans Netz, der Server liefert die App aus.
 
-**Release 0.8.0** — wie bisher nach Prüfung im Produktions-Image (Upgrade von 0.7.0, Restore eines
-0.7.0-Backups, Frist und Export in einer Prüfinstanz). Veröffentlichung durch den Autor.
+**Release 0.8.0** — die sechs Vorschauen als volles Release; Release-Commit 2026-12-29. Geprüft im
+Produktions-Image von 0.8.0-slice.4 (2026-12-27): Upgrade einer Instanz von 0.7.0 bei offenen
+Browsern, Papierkorb-Frist (Probelauf, Speichern, Löschtage, Löschen beim Neustart mit
+`by=retention`), Frist für gelöschte Familien, Export (ZIP ohne Geheimnisse, `FAMILY_EXPORTED`),
+`/ADMIN/` → `404`, Rückspielen einer Sicherung aus 0.7.0 auf frischer 0.8.0 mit alter Sitzung. Die
+Befunde des öffentlichen VPS kamen als Slice 34 und 35; 0.8.0-slice.6 läuft dort hinter Traefik mit
+File-Provider: Anmeldung über den Anbieter, Weiterleitung des Familienlinks und „Familie nicht
+gefunden“ vom Autor geprüft. README: „bis 0.7.0“ beim Hinweis zu `/ADMIN/`. Veröffentlichung durch
+den Autor.
 
 ## Paket Admin-Host (→ 0.9.0)
 

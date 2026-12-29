@@ -6,6 +6,33 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.8.0 — 2026-12-29
+
+Ready for running in the open: deleted things go by themselves when a family wants, a family can
+take its data with it, backups are checked to come back as they were taken, and the examples for a
+reverse proxy are checked against a real Traefik and nginx. Released as the six previews below.
+
+- **Retention:** a family admin chooses after how many days the family's trash empties itself, and
+  a server admin after how many days a deleted family goes for good (`/admin/settings#retention`).
+  Both start off, with a dry run that counts what would go today.
+- **Export of a family:** a family admin downloads everything the instance stores about the family
+  as one ZIP, with all pictures and recipe files and without hashes, tokens or secrets.
+- **Backups checked:** every image is published only once a backup of the previous release and one
+  of this version came back on a fresh instance exactly as taken (`npm run check:backup`).
+- **Behind a reverse proxy:** examples for Traefik with labels, Traefik with the file provider only
+  (no Docker socket) and nginx, each checked before an image is published (`npm run check:proxy`).
+  The README explains the security headers the app sets itself, split DNS for a VPN and pinning a
+  version.
+- **Security:** `/admin` in another spelling (`/ADMIN/`) no longer gets into the admin area past a
+  proxy rule that matches the path with case.
+- **Fixed:** pages answer `HEAD` as they answer `GET` (it was a `404`), and a family's link without
+  `/login` leads to its login page instead of an empty card.
+
+**Upgrading from 0.7.0:** migration 024 runs on start; `docker-compose.yml` and `.env` stay as they
+are. Nothing is deleted by the update: both retentions are off until somebody chooses one. If your
+proxy keeps `/admin/` to a network and `ADMIN_ALLOWED_NETWORKS` is empty, update soon: up to 0.7.0
+`/ADMIN/` got past such a rule. A host folder for `DB_DATA` must belong to UID 70.
+
 ## 0.8.0-slice.6 — 2026-12-29
 
 - **Fixed: a family's link without `/login` showed an empty card.** `/f/<slug>`, the address one
