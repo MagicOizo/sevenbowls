@@ -18,6 +18,10 @@
 # Traefik replaces any X-Forwarded-For a client sends with the address it
 # actually sees, and the app believes only that (TRUST_PROXY).
 #
+# A Traefik with the file provider only ignores the labels: it takes the same
+# rules from deploy/traefik/sevenbowls.yml, and this file still gives the app
+# its network and port (README, "Traefik with the file provider").
+#
 # The rules are checked against a real Traefik by `npm run check:proxy`.
 
 services:

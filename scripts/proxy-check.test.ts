@@ -1,7 +1,7 @@
 /**
  * The pure parts of the proxy check (scripts/proxy-check.ts): how an answer
- * is read and judged, what the cases demand, and that the nginx example still
- * has what the check replaces. The check itself needs Docker and runs in the
+ * is read and judged, what the cases demand, and that the nginx and Traefik
+ * file examples still have what the check replaces. The check itself needs Docker and runs in the
  * `Image & release` workflow and with `npm run check:proxy`.
  */
 
@@ -21,6 +21,8 @@ import {
   parseAnswer,
   phaseA,
   phaseB,
+  PROXIES,
+  traefikFileConfig,
 } from './proxy-check.ts';
 import { ROOT } from './repo-files.ts';
 
@@ -95,6 +97,13 @@ describe('the cases', () => {
     }
   });
 
+  test('a page asked with HEAD must come from the app (Slice 34)', () => {
+    const head = phaseA().find((c) => c.method === 'HEAD');
+    assert.equal(head?.url, `https://${HOST}/`);
+    assert.equal(head?.expect.status, 200);
+    assert.equal(head?.expect.fromApp, true);
+  });
+
   test('phase B forges X-Forwarded-For both ways', () => {
     const forged = phaseB().filter((c) => c.headers?.['X-Forwarded-For']);
     assert.ok(forged.some((c) => c.client === 'outside' && c.expect.status === 403));
@@ -114,6 +123,29 @@ describe('the examples', () => {
 
   test('a changed nginx example is refused, not checked half', () => {
     assert.throws(() => nginxConfig('server { }', '/certs'), /no longer contains/);
+  });
+
+  test('the Traefik file example still has what the check replaces', () => {
+    const example = readFileSync(join(ROOT, 'deploy/traefik/sevenbowls.yml'), 'utf8');
+    const config = traefikFileConfig(example);
+    assert.ok(config.includes("url: 'http://app:3000'"));
+    assert.ok(config.includes(`sourceRange: ['${ADDRESSES.allowed}/32']`));
+    assert.ok(!config.includes("sourceRange: ['10.8.0.0"));
+    // The same names and admin rule as the labels and the nginx example.
+    assert.ok(example.includes(`Host(\`${HOST}\`)`));
+    assert.ok(example.includes('(Path(`/admin`) || PathPrefix(`/admin/`))'));
+  });
+
+  test('a changed Traefik file example is refused, not checked half', () => {
+    assert.throws(() => traefikFileConfig('http: {}'), /no longer contains/);
+  });
+
+  test('the app trusts every proxy of the check, and only those', () => {
+    const trusted = /^TRUST_PROXY=(.+)$/m.exec(envFile('key', ''))?.[1]?.split(',');
+    assert.deepEqual(
+      trusted,
+      PROXIES.map((proxy) => ADDRESSES[proxy].proxy),
+    );
   });
 
   test('the env file gives the Traefik example everything it requires', () => {

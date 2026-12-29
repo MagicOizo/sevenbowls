@@ -1453,7 +1453,7 @@ drei Schreibweisen fallen auf beiden Proxys durch. In `docker.yml` steht der Job
 `backup` vor `image`. Der Autor prüft die Beispiele auf seinem VPS; Befunde gehen vor dem Release
 ein.
 
-### Slice 34 — Befunde vom VPS
+### Slice 34 — Befunde vom VPS (umgesetzt 2026-12-29, `0.8.0-slice.5`)
 
 Beim Aufsetzen von `sevenbowls.app` auf dem öffentlichen VPS (0.8.0-slice.4) fielen auf
 (`Notes/sevenbowls-anforderung-admin-host.md` §4 und §6):
@@ -1467,6 +1467,18 @@ Beim Aufsetzen von `sevenbowls.app` auf dem öffentlichen VPS (0.8.0-slice.4) fi
 - Eine allgemeine Header-Middleware am Proxy schwächt die Header der App (`X-Frame-Options`,
   `Referrer-Policy`). → README: die App setzt ihre Header selbst, am Proxy höchstens HSTS.
 - `DB_DATA` als Host-Ordner muss UID 70 gehören (`postgres:18-alpine`). → README, `.env.example`.
+
+**Umgesetzt (0.8.0-slice.5, 2026-12-29).** Die Auslieferung der Seiten (`app.ts`) bedient `GET` und
+`HEAD`, andere Methoden weiter nicht. `deploy/traefik/sevenbowls.yml` hat dieselben drei Router und
+zwei Middlewares wie die Labels, mit den Platzhaltern des nginx-Beispiels; die Labels im Override
+bleiben, ohne Docker-Provider tun sie nichts. `check:proxy` startet einen zweiten Traefik v3.8 nur mit
+dem File-Provider (ohne Docker-Socket, `.4` in beiden Netzen, auch in `TRUST_PROXY`), die Datei
+nur in Upstream (`app:3000`) und Admin-Netz ersetzt (`traefikFileConfig`); jeder Fall läuft durch
+alle drei Proxys, dazu „HEAD on a page answers like GET“. Ergebnis 63/63 und 12/12; Gegenprobe gegen
+das Image von 0.8.0-slice.4: nur der `HEAD`-Fall fällt durch, auf allen drei Proxys. README: neuer
+Abschnitt „Traefik with the file provider“, Absatz „Security headers“ (keine allgemeine
+Header-Middleware, höchstens HSTS mit `includeSubDomains`, für weitere Domains am Redirect-Router),
+UID 70 für `DB_DATA`.
 
 **Release 0.8.0** — wie bisher nach Prüfung im Produktions-Image (Upgrade von 0.7.0, Restore eines
 0.7.0-Backups, Frist und Export in einer Prüfinstanz). Veröffentlichung durch den Autor.

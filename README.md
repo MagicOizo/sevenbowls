@@ -57,7 +57,9 @@ version is not supported once the newer one has migrated the database: restore t
 
 The database lives in the Docker volume `db_data`, which usually ends up on the system disk. To
 keep it on a disk of your choice (an encrypted data volume, a ZFS dataset), set `DB_DATA` in `.env`
-to an absolute path before the first start. Whichever it is, the backup below is what you keep, not
+to an absolute path before the first start. PostgreSQL runs there as UID 70 (`postgres:18-alpine`),
+so the folder must belong to it (`install -d -o 70 -g 70 /srv/data/sevenbowls/db`), or the database
+stops at start with `Permission denied`. Whichever it is, the backup below is what you keep, not
 a copy of that folder: files copied from a running database are not a consistent snapshot.
 
 Uploaded pictures and recipe files live in a second volume, `files_data`, mounted at `/data/files`
@@ -100,8 +102,9 @@ proxies:
 A number of proxy hops, as 0.1.0 took it, is refused at start: a count trusts a position in the
 header, not the sender actually connected.
 
-Both examples below are checked against a real Traefik and a real nginx in front of the built image
-before an image is published (`npm run check:proxy`): the instance answers, `/admin/` is closed to
+The examples below are checked against a real Traefik (with labels and with the file provider) and a
+real nginx in front of the built image before an image is published (`npm run check:proxy`): the
+instance answers, a page asked with `HEAD` is the page, `/admin/` is closed to
 everyone outside the admin network and open inside it, no other spelling of the path gets round
 that, a forged `X-Forwarded-For` changes nothing, and the further domain is redirected.
 
@@ -140,6 +143,17 @@ TRUST_PROXY=172.31.0.2                        # Traefik's address on it
 - Compose reads **one** override file. Anything else you keep there — the CA certificate of a sign-in
   provider (below), say — goes into the same file.
 
+#### Traefik with the file provider
+
+A Traefik without the Docker provider, so without access to the Docker socket, ignores the labels.
+[`deploy/traefik/sevenbowls.yml`](deploy/traefik/sevenbowls.yml) has the same three routers as a
+dynamic file: put it into the directory of `providers.file.directory` and replace the host names,
+the admin networks, the certificate resolver and the entrypoint. The app still takes
+`docker-compose.override.example.yml` as its `docker-compose.override.yml`, for the network and
+the port (the labels in it then do nothing); Traefik reaches it as `sevenbowls` on
+`PROXY_NETWORK`. In `.env`, set `TRUST_PROXY` to Traefik's fixed address on that network and
+`ADMIN_ALLOWED_NETWORKS` to the networks of the file, for the app's own fence.
+
 #### nginx on the host
 
 [`deploy/nginx/sevenbowls.conf`](deploy/nginx/sevenbowls.conf) is a complete configuration: HTTP sent
@@ -147,6 +161,15 @@ to HTTPS, the instance, `/admin/` (and `/admin` itself) with `allow`/`deny`, the
 buffering, the further domain redirected, and a default server that closes connections for any other
 name. Replace the host names, the admin networks and the certificate paths; `TRUST_PROXY` stays as it
 is. Its `location /admin/` is exact on purpose, as with Traefik.
+
+#### Security headers
+
+The app sends its own security headers on every answer: a Content-Security-Policy, `X-Frame-Options:
+DENY`, `Referrer-Policy: no-referrer`, the cross-origin policies and HSTS (180 days, with
+subdomains). Do not put a general headers middleware of the proxy in front of it: such a set
+replaces them with weaker values (`SAMEORIGIN`, `strict-origin-when-cross-origin`). If you want a
+longer HSTS, raise only that, and keep `includeSubDomains`; for a further domain, which only the
+proxy answers, the redirect router is where it goes.
 
 #### Further domains
 

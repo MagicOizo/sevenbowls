@@ -321,7 +321,9 @@ export function createApp(options: AppOptions = {}): Express {
     // the admin pages are simply not there.
     const hasAdminPage = existsSync(join(webRoot, 'admin', 'index.html'));
     app.use((req, res, next) => {
-      if (req.method !== 'GET') {
+      // HEAD as GET, without the body: a monitor or `curl -I` asking for a page
+      // must see the page, not the framework's 404 (Slice 34).
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
         next();
         return;
       }

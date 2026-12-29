@@ -2,7 +2,8 @@
  * The proxy rules, checked against a real Traefik and a real nginx in front of
  * the built image (Notes/sevenbowls-plan.md, Slice 33). It answers one
  * question: do the examples the README hands out — docker-compose.override.
- * example.yml and deploy/nginx/sevenbowls.conf — do what it says they do?
+ * example.yml, deploy/traefik/sevenbowls.yml and deploy/nginx/sevenbowls.conf
+ * — do what it says they do?
  *
  *   node scripts/proxy-check.ts                       # builds the image first
  *   node scripts/proxy-check.ts --image sevenbowls:x  # an image there is (CI)
@@ -12,19 +13,22 @@
  * docker-compose.yml, the Traefik example as it is, and an override of the
  * check's own that adds
  *   - the network `edge` (172.30.250.0/24), where clients meet the proxies:
- *     Traefik .2, nginx .3, a client `allowed` .10 (the admin network) and a
- *     client `outside` .20;
- *   - the proxy network (172.30.251.0/24, Traefik .2, nginx .3), created here
- *     because the example takes it as external;
+ *     Traefik .2, nginx .3, Traefik with the file provider .4, a client
+ *     `allowed` .10 (the admin network) and a client `outside` .20;
+ *   - the proxy network (172.30.251.0/24, the proxies on the same last
+ *     numbers), created here because the example takes it as external;
  *   - Traefik, pinned, reading only this project's labels; its certificate
  *     resolver reaches no ACME server, so it serves its default certificate;
+ *   - a second Traefik of the same version with the file provider only (no
+ *     Docker socket) and the file example — only the upstream and the admin
+ *     network replaced (Slice 34);
  *   - nginx, pinned, with the nginx example — only the upstream, the admin
  *     network and the certificate paths replaced — and a self-signed
  *     certificate made with openssl.
  * Every request is curl in a client container, with `--path-as-is`, so a
  * `/x/../admin/` reaches the proxy as written.
  *
- * Two phases, each through both proxies:
+ * Two phases, each through all three proxies:
  *   A. the app's own fence off (ADMIN_ALLOWED_NETWORKS empty in the app, the
  *      Traefik label keeps it): the proxy alone keeps /admin/ to the admin
  *      network, and no other spelling of the path gets round it;
@@ -64,11 +68,13 @@ export const NETWORKS = {
 export const ADDRESSES = {
   traefik: { edge: '172.30.250.2', proxy: '172.30.251.2' },
   nginx: { edge: '172.30.250.3', proxy: '172.30.251.3' },
+  'traefik-file': { edge: '172.30.250.4', proxy: '172.30.251.4' },
   allowed: '172.30.250.10',
   outside: '172.30.250.20',
 } as const;
 
-export type Proxy = 'traefik' | 'nginx';
+export const PROXIES = ['traefik', 'nginx', 'traefik-file'] as const;
+export type Proxy = (typeof PROXIES)[number];
 export type Client = 'allowed' | 'outside';
 
 /** One answer as the check sees it. */
@@ -94,6 +100,8 @@ export interface Case {
   name: string;
   client: Client;
   url: string;
+  /** HEAD instead of GET (curl -I). */
+  method?: 'HEAD';
   headers?: Readonly<Record<string, string>>;
   expect: Expectation;
 }
@@ -203,6 +211,14 @@ export function phaseA(): Case[] {
       },
     },
     {
+      // A monitor or `curl -I` must see the page, not a 404 (Slice 34).
+      name: 'HEAD on a page answers like GET',
+      client: 'outside',
+      url: https(HOST, '/'),
+      method: 'HEAD',
+      expect: { status: 200, fromApp: true },
+    },
+    {
       name: 'an unknown name is not handed to the app',
       client: 'outside',
       url: https(UNKNOWN_HOST, '/api/v1/version'),
@@ -308,7 +324,7 @@ export function envFile(key: string, appAdminNetworks: string): string {
     `CONFIG_ENCRYPTION_KEY=${key}`,
     `NETWORK_SUBNET=${NETWORKS.app}`,
     `NETWORK_GATEWAY=${NETWORKS.appGateway}`,
-    `TRUST_PROXY=${ADDRESSES.traefik.proxy},${ADDRESSES.nginx.proxy}`,
+    `TRUST_PROXY=${PROXIES.map((proxy) => ADDRESSES[proxy].proxy).join(',')}`,
     // What the Traefik example reads.
     `SEVENBOWLS_HOST=${HOST}`,
     `SEVENBOWLS_REDIRECT_HOST=${REDIRECT_HOST}`,
@@ -321,6 +337,29 @@ export function envFile(key: string, appAdminNetworks: string): string {
 }
 
 // ---------------------------------------------------------------- docker
+
+/**
+ * The file example as the check runs it: the app is `app` on the proxy
+ * network here, not the `sevenbowls` of the base file's container name, and
+ * the admin network is the check's. Throws like nginxConfig.
+ */
+export function traefikFileConfig(example: string): string {
+  const replacements: Array<[RegExp, string]> = [
+    [/url: 'http:\/\/sevenbowls:3000'/g, "url: 'http://app:3000'"],
+    [
+      /sourceRange: \['10\.8\.0\.0\/24', 'fd00::\/8'\]/g,
+      `sourceRange: ['${ADDRESSES.allowed}/32']`,
+    ],
+  ];
+  let config = example;
+  for (const [pattern, replacement] of replacements) {
+    if (!pattern.test(config)) {
+      throw new Error(`deploy/traefik/sevenbowls.yml no longer contains ${pattern}`);
+    }
+    config = config.replace(pattern, replacement);
+  }
+  return config;
+}
 
 const PROJECT = 'sevenbowls-proxycheck';
 
@@ -368,6 +407,17 @@ function override(ctx: Run): string {
     entrypoint: ['sleep', 'infinity'],
     networks: { edge: { ipv4_address: address } },
   });
+  const traefikEntrypoints = [
+    '--entrypoints.web.address=:80',
+    '--entrypoints.web.http.redirections.entrypoint.to=websecure',
+    '--entrypoints.web.http.redirections.entrypoint.scheme=https',
+    '--entrypoints.websecure.address=:443',
+    // A resolver of the name the examples use, with no ACME server to
+    // reach: Traefik serves its default certificate meanwhile.
+    '--certificatesresolvers.letsencrypt.acme.tlschallenge=true',
+    '--certificatesresolvers.letsencrypt.acme.caserver=https://127.0.0.1:9/directory',
+    '--certificatesresolvers.letsencrypt.acme.storage=/tmp/acme.json',
+  ];
   // JSON is YAML, so no YAML writer is needed — but `!reset` is not JSON:
   // container names are taken away by giving each service one of its own.
   const config = {
@@ -385,20 +435,26 @@ function override(ctx: Run): string {
           '--providers.docker=true',
           '--providers.docker.exposedByDefault=false',
           `--providers.docker.constraints=Label(\`com.docker.compose.project\`,\`${PROJECT}\`)`,
-          '--entrypoints.web.address=:80',
-          '--entrypoints.web.http.redirections.entrypoint.to=websecure',
-          '--entrypoints.web.http.redirections.entrypoint.scheme=https',
-          '--entrypoints.websecure.address=:443',
-          // A resolver of the name the example uses, with no ACME server to
-          // reach: Traefik serves its default certificate meanwhile.
-          '--certificatesresolvers.letsencrypt.acme.tlschallenge=true',
-          '--certificatesresolvers.letsencrypt.acme.caserver=https://127.0.0.1:9/directory',
-          '--certificatesresolvers.letsencrypt.acme.storage=/tmp/acme.json',
+          ...traefikEntrypoints,
         ],
         volumes: ['/var/run/docker.sock:/var/run/docker.sock:ro'],
         networks: {
           edge: { ipv4_address: ADDRESSES.traefik.edge },
           proxy: { ipv4_address: ADDRESSES.traefik.proxy },
+        },
+      },
+      // No Docker provider and no socket: only the file example.
+      'traefik-file': {
+        image: IMAGES.traefik,
+        command: [
+          '--log.level=ERROR',
+          '--providers.file.directory=/etc/traefik/dynamic',
+          ...traefikEntrypoints,
+        ],
+        volumes: [`${join(ctx.dir, 'traefik')}:/etc/traefik/dynamic:ro`],
+        networks: {
+          edge: { ipv4_address: ADDRESSES['traefik-file'].edge },
+          proxy: { ipv4_address: ADDRESSES['traefik-file'].proxy },
         },
       },
       nginx: {
@@ -490,6 +546,7 @@ function request(ctx: Run, proxy: Proxy, test: Case): Answer {
       '-T',
       test.client,
       'curl',
+      ...(test.method === 'HEAD' ? ['-I'] : []),
       '-sk',
       '--path-as-is',
       '--max-time',
@@ -512,7 +569,7 @@ function request(ctx: Run, proxy: Proxy, test: Case): Answer {
 
 function runCases(ctx: Run, phase: string, cases: Case[]): string[] {
   const failures: string[] = [];
-  for (const proxy of ['traefik', 'nginx'] as const) {
+  for (const proxy of PROXIES) {
     for (const test of cases) {
       const problems = judge(test.expect, request(ctx, proxy, test));
       if (problems.length > 0) {
@@ -520,11 +577,12 @@ function runCases(ctx: Run, phase: string, cases: Case[]): string[] {
       }
     }
   }
-  log(`${phase}: ${cases.length * 2 - failures.length}/${cases.length * 2} as expected`);
+  const total = cases.length * PROXIES.length;
+  log(`${phase}: ${total - failures.length}/${total} as expected`);
   return failures;
 }
 
-/** Waits until both proxies hand the app's version through. */
+/** Waits until every proxy hands the app's version through. */
 async function waitForProxies(ctx: Run): Promise<void> {
   const probe: Case = {
     name: 'ready',
@@ -533,7 +591,7 @@ async function waitForProxies(ctx: Run): Promise<void> {
     expect: { status: 200, fromApp: true },
   };
   const deadline = Date.now() + 90_000;
-  for (const proxy of ['traefik', 'nginx'] as const) {
+  for (const proxy of PROXIES) {
     for (;;) {
       if (judge(probe.expect, request(ctx, proxy, probe)).length === 0) break;
       if (Date.now() > deadline) {
@@ -591,6 +649,11 @@ async function check(options: Options): Promise<void> {
       join(ctx.dir, 'nginx.conf'),
       nginxConfig(readFileSync(join(ROOT, 'deploy/nginx/sevenbowls.conf'), 'utf8'), '/certs'),
     );
+    mkdirSync(join(ctx.dir, 'traefik'));
+    writeFileSync(
+      join(ctx.dir, 'traefik', 'sevenbowls.yml'),
+      traefikFileConfig(readFileSync(join(ROOT, 'deploy/traefik/sevenbowls.yml'), 'utf8')),
+    );
     run('docker', [
       'network',
       'create',
@@ -601,9 +664,9 @@ async function check(options: Options): Promise<void> {
       `${PROJECT}-proxy`,
     ]);
 
-    log('starting the instance, Traefik and nginx');
+    log('starting the instance, both Traefiks and nginx');
     compose(ctx, ['up', '-d', '--wait', '--wait-timeout', '180', 'app', 'db']);
-    compose(ctx, ['up', '-d', 'traefik', 'nginx', 'allowed', 'outside']);
+    compose(ctx, ['up', '-d', ...PROXIES, 'allowed', 'outside']);
     await waitForProxies(ctx);
 
     const failures = runCases(ctx, 'A (proxy alone)', phaseA());
@@ -611,8 +674,9 @@ async function check(options: Options): Promise<void> {
     log("B: the app's own fence on");
     configure(ctx, image, `${ADDRESSES.allowed}/32`);
     compose(ctx, ['up', '-d', '--wait', '--wait-timeout', '180', 'app']);
-    // The app has a new address: nginx resolved the old one at its start.
-    compose(ctx, ['restart', 'nginx']);
+    // The app has a new address: nginx resolved the old one at its start,
+    // and the file Traefik may keep a connection to it.
+    compose(ctx, ['restart', 'nginx', 'traefik-file']);
     await waitForProxies(ctx);
     failures.push(...runCases(ctx, 'B (app fence on)', phaseB()));
 

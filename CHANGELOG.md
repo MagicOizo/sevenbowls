@@ -6,6 +6,22 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.8.0-slice.5 — 2026-12-29
+
+What setting up a public instance behind Traefik found.
+
+- **Fixed: `HEAD` on a page answered `404`.** `HEAD /` or `HEAD /plan` got a not-found with a
+  stray `Content-Security-Policy: default-src 'none'`, while `GET` got the page; an uptime monitor
+  or `curl -I` took the instance for broken. Pages now answer `HEAD` as they answer `GET`, without
+  the body.
+- **Traefik with the file provider** `deploy/traefik/sevenbowls.yml`: the same rules as the labels,
+  for a Traefik without the Docker provider and so without the Docker socket. The override example
+  still gives the app its network and port. `npm run check:proxy` now runs every case through this
+  Traefik as well, and asks a page with `HEAD`.
+- README "Behind a reverse proxy": the app sends its own security headers, so a general headers
+  middleware of the proxy only weakens them; raise HSTS at most. "Running it": a `DB_DATA` folder
+  must belong to UID 70, PostgreSQL's in its image, or the database does not start.
+
 ## 0.8.0-slice.4 — 2026-12-27
 
 Running Sevenbowls behind a reverse proxy, with examples that are checked.

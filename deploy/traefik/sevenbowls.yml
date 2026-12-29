@@ -1,0 +1,70 @@
+# Sevenbowls behind Traefik with the file provider (README, "Traefik with the
+# file provider") — for a Traefik that has no Docker provider and so no access
+# to the Docker socket. The same rules as the labels of
+# docker-compose.override.example.yml.
+#
+# Put it into the directory of `providers.file.directory`, then replace:
+#   sevenbowls.example          the host of PUBLIC_URL
+#   sevenbowls.example.org      a further domain, sent there with a 301
+#   10.8.0.0/24, fd00::/8       the networks of your VPN or LAN, for /admin/
+#   letsencrypt, websecure      your certificate resolver and HTTPS entrypoint
+#
+# The app still needs docker-compose.override.example.yml as its override, for
+# the network and the port: copied to docker-compose.override.yml, it takes the
+# app off the host port and puts it on Traefik's network (PROXY_NETWORK), where
+# Traefik finds it as `sevenbowls`. Its labels do nothing without the Docker
+# provider; leave them or delete them. Set ADMIN_ALLOWED_NETWORKS in .env to
+# the same networks as below: the app's own fence.
+#
+# Leave `forwardedHeaders.trustedIPs` unset on the entrypoint: then Traefik
+# replaces any X-Forwarded-For a client sends with the address it actually
+# sees, and the app believes only that (TRUST_PROXY, Traefik's fixed address
+# on its network).
+#
+# The rules are checked against a real Traefik by `npm run check:proxy`.
+
+http:
+  routers:
+    # Everything on the canonical host.
+    sevenbowls:
+      entryPoints: [websecure]
+      rule: Host(`sevenbowls.example`)
+      service: sevenbowls
+      tls: { certResolver: letsencrypt }
+
+    # The admin area, only from the admin networks (403 for anyone else).
+    # `Path(/admin) || PathPrefix(/admin/)`, not `PathPrefix(/admin)`: so
+    # /administrator stays the main router's (the app answers it with 404).
+    # The priority keeps this router ahead of the main one.
+    sevenbowls-admin:
+      entryPoints: [websecure]
+      rule: Host(`sevenbowls.example`) && (Path(`/admin`) || PathPrefix(`/admin/`))
+      priority: 100
+      middlewares: [sevenbowls-admin-allow]
+      service: sevenbowls
+      tls: { certResolver: letsencrypt }
+
+    # A further domain: a permanent redirect to the same path on the canonical
+    # host, and nothing served there (passkeys hang on one name).
+    sevenbowls-redirect:
+      entryPoints: [websecure]
+      rule: Host(`sevenbowls.example.org`)
+      middlewares: [sevenbowls-redirect]
+      service: noop@internal
+      tls: { certResolver: letsencrypt }
+
+  middlewares:
+    sevenbowls-admin-allow:
+      ipAllowList:
+        sourceRange: ['10.8.0.0/24', 'fd00::/8']
+    sevenbowls-redirect:
+      redirectRegex:
+        regex: '^https?://[^/]+/(.*)'
+        replacement: 'https://sevenbowls.example/${1}'
+        permanent: true
+
+  services:
+    sevenbowls:
+      loadBalancer:
+        servers:
+          - url: 'http://sevenbowls:3000'

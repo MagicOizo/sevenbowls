@@ -95,6 +95,28 @@ describe('SPA serving', () => {
     assert.equal(bare.headers.location, '/admin/');
   });
 
+  test('HEAD on a page answers as GET does, without the body', async () => {
+    const app = createApp({ webRoot });
+
+    for (const path of ['/', '/plan', '/admin/', '/admin/families']) {
+      const response = await request(app).head(path);
+      assert.equal(response.status, 200, path);
+      assert.match(response.headers['content-type'] ?? '', /^text\/html/, path);
+      assert.match(response.headers['content-security-policy'] ?? '', /script-src 'self'/, path);
+      assert.equal(response.text, undefined, path);
+    }
+
+    const bare = await request(app).head('/admin');
+    assert.equal(bare.status, 308);
+    assert.equal(bare.headers.location, '/admin/');
+
+    for (const path of ['/api/v1/nothing', '/ADMIN/', '/administrator']) {
+      assert.equal((await request(app).head(path)).status, 404, path);
+    }
+    // Other methods still get no page.
+    assert.equal((await request(app).post('/plan')).status, 404);
+  });
+
   test('unknown API paths, and /admin… outside the admin area, get a 404, not a page', async () => {
     const app = createApp({ webRoot });
 

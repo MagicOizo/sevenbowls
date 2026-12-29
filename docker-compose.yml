@@ -93,7 +93,8 @@ services:
       # PostgreSQL 18 images keep their data in a version-specific directory
       # below /var/lib/postgresql, so the volume goes on the parent.
       # DB_DATA in .env: an absolute host path makes this a bind mount on a
-      # disk of your choice; unset, it is the named volume db_data.
+      # disk of your choice (owned by UID 70, README); unset, it is the named
+      # volume db_data.
       - ${DB_DATA:-db_data}:/var/lib/postgresql
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
