@@ -1316,6 +1316,7 @@ Vorbild für Frist und Auskunft ist eunomias §2.11 (Aufbewahrung, Löschung, Au
   - Slice 32 — Backup und Restore geprüft
   - Slice 33 — Betrieb hinter dem Proxy
   - Slice 34 — Befunde vom VPS (nachträglich, 2026-12-29)
+  - Slice 35 — Familienlink ohne `/login` (nachträglich, 2026-12-29)
 
 ### Slice 30 — Aufbewahrungsfrist (umgesetzt 2026-12-27, `0.8.0-slice.1`)
 
@@ -1479,6 +1480,21 @@ das Image von 0.8.0-slice.4: nur der `HEAD`-Fall fällt durch, auf allen drei Pr
 Abschnitt „Traefik with the file provider“, Absatz „Security headers“ (keine allgemeine
 Header-Middleware, höchstens HSTS mit `includeSubDomains`, für weitere Domains am Redirect-Router),
 UID 70 für `DB_DATA`.
+
+### Slice 35 — Familienlink ohne `/login` (umgesetzt 2026-12-29, `0.8.0-slice.6`)
+
+Befund beim ersten Anmelden auf dem VPS (0.8.0-slice.5): `/f/<kürzel>` ohne `/login`, die Adresse,
+die man aus dem Kopf tippt, zeigte den Anmelderahmen mit **leerer Karte**. Unter `/f/:slug` gab es nur
+die Kinder `login` und `invite`, der Elternpfad passte selbst, also griff auch der allgemeine
+Fallback nicht. Ebenso bei `/f/<kürzel>/` und einem Tippfehler wie `/f/<kürzel>/logn`.
+
+**Entscheidung des Autors (2026-12-29):** weiterleiten, nicht nur eine Fehlermeldung.
+
+**Umgesetzt (0.8.0-slice.6, 2026-12-29).** Zwei weitere Kinder unter `/f/:slug` (`''` und
+`:rest(.*)*`) leiten mit `toFamilyLogin` auf `/f/<kürzel>/login`, die Query bleibt (`redirect`,
+`oidc_error`). Eine unbekannte Familie sagt dort „Familie nicht gefunden“, ein angemeldetes Mitglied
+der eigenen Familie geht weiter in die App (`skipOwnLogin`). Der Service Worker bleibt: der nackte
+Link geht ans Netz, der Server liefert die App aus.
 
 **Release 0.8.0** — wie bisher nach Prüfung im Produktions-Image (Upgrade von 0.7.0, Restore eines
 0.7.0-Backups, Frist und Export in einer Prüfinstanz). Veröffentlichung durch den Autor.

@@ -6,6 +6,12 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.8.0-slice.6 — 2026-12-29
+
+- **Fixed: a family's link without `/login` showed an empty card.** `/f/<slug>`, the address one
+  types from memory, and any unknown page below it (`/f/<slug>/`, a typo) now lead to the family's
+  login page, keeping the query. An unknown family is told so there.
+
 ## 0.8.0-slice.5 — 2026-12-29
 
 What setting up a public instance behind Traefik found.

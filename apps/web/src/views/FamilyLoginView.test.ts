@@ -101,6 +101,37 @@ describe('signing in to a family', () => {
       expect(other.router.currentRoute.value.path).toBe('/f/schmidt/login');
       other.wrapper.unmount();
     });
+
+    test('the family link without a page, or with an unknown one, leads to its login page (Slice 35)', async () => {
+      stubFamilyApi({ active: ['mueller'] });
+      for (const path of ['/f/mueller', '/f/mueller/', '/f/mueller/logn', '/f/mueller/a/b']) {
+        const { router, wrapper } = await mountAt(path);
+        expect(router.currentRoute.value.fullPath, path).toBe('/f/mueller/login');
+        expect(wrapper.get('h1').text(), path).toBe('Anmelden bei Familie mueller');
+        wrapper.unmount();
+      }
+      const kept = await mountAt('/f/mueller?redirect=/dishes');
+      expect(kept.router.currentRoute.value.fullPath).toBe('/f/mueller/login?redirect=/dishes');
+      kept.wrapper.unmount();
+      const invite = await mountAt('/f/mueller/invite');
+      expect(invite.router.currentRoute.value.name).toBe('family-invite');
+      invite.wrapper.unmount();
+    });
+
+    test('an unknown family behind a bare link is told so on the login page', async () => {
+      stubFamilyApi({ active: ['mueller'] });
+      const { router, wrapper } = await mountAt('/f/gibtsnicht');
+      expect(router.currentRoute.value.path).toBe('/f/gibtsnicht/login');
+      expect(wrapper.get('h1').text()).toBe('Familie nicht gefunden');
+      wrapper.unmount();
+    });
+
+    test('with a session, the bare link of the own family leads to the week plan', async () => {
+      stubFamilyApi({ session: TEST_SESSION, active: ['mueller'] });
+      const { router, wrapper } = await mountAt('/f/mueller');
+      expect(router.currentRoute.value.path).toBe('/plan');
+      wrapper.unmount();
+    });
   });
 
   describe('the login page', () => {

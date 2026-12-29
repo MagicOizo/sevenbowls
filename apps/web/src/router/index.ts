@@ -2,6 +2,7 @@ import { type Component, watch } from 'vue';
 import {
   createRouter,
   createWebHistory,
+  type RouteLocation,
   type RouteLocationNormalized,
   type RouteLocationRaw,
   type Router,
@@ -193,10 +194,20 @@ async function skipOwnLogin(to: RouteLocationNormalized): Promise<RouteLocationR
 }
 
 /**
+ * The family's own link without a page (`/f/<slug>`, the address one types
+ * from memory) and any page the family does not have lead to its login page,
+ * not to an empty frame (Slice 35). An unknown family is told there.
+ */
+function toFamilyLogin(to: RouteLocation): RouteLocationRaw {
+  return { path: familyPath(String(to.params.slug), 'login'), query: to.query };
+}
+
+/**
  * The route table, fixed with the navigation in Slice 4
  * (Notes/sevenbowls-plan.md §2.9). Every area and the profile sit inside the
  * app layout and need a session; the family pages `/f/<slug>/login` and
  * `/f/<slug>/invite` and the welcome page sit outside it, in the sign-in frame.
+ * Every other path below `/f/<slug>` leads to the login page.
  */
 export const routes: RouteRecordRaw[] = [
   // The empty component is never rendered: the guard always sends the browser on.
@@ -264,6 +275,8 @@ export const routes: RouteRecordRaw[] = [
         component: FamilyInviteView,
         meta: { familyPage: 'invite' },
       },
+      { path: '', redirect: toFamilyLogin },
+      { path: ':rest(.*)*', redirect: toFamilyLogin },
     ],
   },
   {
