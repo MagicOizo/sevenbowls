@@ -581,7 +581,7 @@ Scheiben zugeordnet.
 
 | # | Hinweis | Entscheidung / Ort |
 |---|---|---|
-| 1 | `/admin/` per IP-Allowlist auf ein VPN: löst der Hostname öffentlich auf, kommt der Admin-PC mit seiner öffentlichen IP an und sperrt sich aus; Lösung Split-DNS | **Kein eigener Admin-Hostname** (RP-ID der Passkeys, Cookies und OIDC-Redirects hängen am Namen): fester Pfad `/admin/` auf derselben Origin bleibt (§2.5.1). README-Fallstrick → **erledigt in Slice 33** (0.8.0-slice.4) |
+| 1 | `/admin/` per IP-Allowlist auf ein VPN: löst der Hostname öffentlich auf, kommt der Admin-PC mit seiner öffentlichen IP an und sperrt sich aus; Lösung Split-DNS | **Kein eigener Admin-Hostname** (RP-ID der Passkeys, Cookies und OIDC-Redirects hängen am Namen): fester Pfad `/admin/` auf derselben Origin bleibt (§2.5.1). README-Fallstrick → **erledigt in Slice 33** (0.8.0-slice.4). **Abgelöst am 2026-12-29:** optionaler eigener Admin-Host → Paket Admin-Host (→ 0.9.0) |
 | 2 | `TRUST_PROXY` heute nur Hop-Anzahl; ohne Proxy davor kann ein Client per `X-Forwarded-For` Allowlist und Rate-Limits umgehen | Nur Adressen/Netze (keine Hop-Anzahl: sie vertraut einer Position im Header, nicht dem Absender), App-Standard Loopback, im Compose zusätzlich das Gateway eines festen Subnetzes → **erledigt in Slice 4a** |
 | 3 | eine kanonische `PUBLIC_URL` für Passkeys, OIDC und Mail-Links, nie aus dem `Host`-Header | Pflicht seit Slice 7 (**erledigt**, 0.2.0-slice.5), Mail-Links seit Slice 5; Weiterleitung weiterer Domains → README, **erledigt in Slice 33** |
 | 4 | OIDC: Redirect-URIs dokumentieren, zwei getrennte Clients | Paket OIDC |
@@ -1315,6 +1315,7 @@ Vorbild für Frist und Auskunft ist eunomias §2.11 (Aufbewahrung, Löschung, Au
   - Slice 31 — Datenexport einer Familie
   - Slice 32 — Backup und Restore geprüft
   - Slice 33 — Betrieb hinter dem Proxy
+  - Slice 34 — Befunde vom VPS (nachträglich, 2026-12-29)
 
 ### Slice 30 — Aufbewahrungsfrist (umgesetzt 2026-12-27, `0.8.0-slice.1`)
 
@@ -1452,8 +1453,45 @@ drei Schreibweisen fallen auf beiden Proxys durch. In `docker.yml` steht der Job
 `backup` vor `image`. Der Autor prüft die Beispiele auf seinem VPS; Befunde gehen vor dem Release
 ein.
 
+### Slice 34 — Befunde vom VPS
+
+Beim Aufsetzen von `sevenbowls.app` auf dem öffentlichen VPS (0.8.0-slice.4) fielen auf
+(`Notes/sevenbowls-anforderung-admin-host.md` §4 und §6):
+
+- Der Traefik des Autors hat **nur den File-Provider** (kein Docker-Socket, mit Absicht); die Labels
+  des Beispiels bewirken dort nichts. → `deploy/traefik/sevenbowls.yml` mit denselben Regeln, als
+  dritter Proxy in `check:proxy` geprüft; das Override bleibt für Netz und Port.
+- `HEAD` auf eine Seite der App (`/`, `/plan`, `/admin/`) gab `404` mit der CSP von Express
+  (`default-src 'none'`), weil die Auslieferung der Seiten nur `GET` bediente. → `HEAD` wie `GET`;
+  ein Fall in `check:proxy`.
+- Eine allgemeine Header-Middleware am Proxy schwächt die Header der App (`X-Frame-Options`,
+  `Referrer-Policy`). → README: die App setzt ihre Header selbst, am Proxy höchstens HSTS.
+- `DB_DATA` als Host-Ordner muss UID 70 gehören (`postgres:18-alpine`). → README, `.env.example`.
+
 **Release 0.8.0** — wie bisher nach Prüfung im Produktions-Image (Upgrade von 0.7.0, Restore eines
 0.7.0-Backups, Frist und Export in einer Prüfinstanz). Veröffentlichung durch den Autor.
+
+## Paket Admin-Host (→ 0.9.0)
+
+Anforderung aus dem Betrieb: `Notes/sevenbowls-anforderung-admin-host.md` (2026-12-29). Ein
+optionaler eigener Host für den Admin-Bereich (`ADMIN_URL`, z. B. `admin.sevenbowls.app`), dessen
+Name im DNS auf eine VPN-Adresse zeigt: Split-DNS entfällt, die App bleibt für alle unter
+`PUBLIC_URL`; ohne `ADMIN_URL` alles wie bisher.
+
+**Entscheidung des Autors (2026-12-29):** eigenes Paket nach 0.8.0. Es löst §2.14 Punkt 1 („kein
+eigener Admin-Hostname“) ab: die RP-ID der Passkeys bleibt der Host von `PUBLIC_URL`, der Admin-Host
+muss derselbe oder eine Subdomain sein, also gelten vorhandene Admin-Passkeys weiter; nur der
+erwartete Origin der Admin-Zeremonien wird `ADMIN_URL`.
+
+Offen bis zur Planung des Pakets (Anmerkungen zur Anforderung):
+- kein Präfix `__Host-`: es verlangt `Path=/`, die Cookies hängen bewusst an engen Pfaden; host-only
+  ohne `Domain` trennt die Hosts schon;
+- der Host entscheidet nur über den Admin-Bereich, nicht „unbekannter Host → 404“ überall:
+  Healthcheck (`localhost`), Skripte und Home-Labs per IP schicken andere Namen;
+- der rohe `Host`-Header, nicht `req.hostname` (mit `TRUST_PROXY` liest Express dort
+  `X-Forwarded-Host`);
+- der Admin-Name ist nicht geheim (öffentliches DNS, CT-Logs bei einem öffentlichen Zertifikat);
+  der Schutz bleiben Tunnel und die zwei Zäune.
 
 ## Weg zu 1.0.0
 
