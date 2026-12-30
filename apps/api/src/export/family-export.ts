@@ -1,7 +1,7 @@
 import { finished, pipeline } from 'node:stream/promises';
 import type { Writable } from 'node:stream';
 
-import type { FileKind } from '@sevenbowls/shared';
+import type { FileKind, RetentionDays, TrashRetentionRule } from '@sevenbowls/shared';
 import { ZipFile } from 'yazl';
 
 import type { Pool, Queryable } from '../db/pool.js';
@@ -45,6 +45,11 @@ export interface FamilyDocument {
   files: ExportedFile[];
   /** Objects a `files` row names that the store no longer had when the archive was written. */
   missingFiles: Array<{ fileId: string; variant: string }>;
+  /**
+   * The retention of the trash (Slice 37): the family's choice, the server
+   * admin's bound and the days in force when the archive was written.
+   */
+  trashRetention?: TrashRetentionRule & { effective: RetentionDays | null };
 }
 
 const EXTENSION: Readonly<Record<string, string>> = { card: 'webp', full: 'webp', pdf: 'pdf' };
@@ -148,6 +153,7 @@ function storedObjects(tables: Record<string, ExportRow[]>): Array<{
 export async function writeFamilyArchive(options: {
   familyId: string;
   tables: Record<string, ExportRow[]>;
+  trashRetention?: TrashRetentionRule & { effective: RetentionDays | null };
   store: FileStore;
   out: Writable;
   now?: Date;
@@ -195,6 +201,7 @@ export async function writeFamilyArchive(options: {
     tables,
     files,
     missingFiles,
+    ...(options.trashRetention ? { trashRetention: options.trashRetention } : {}),
   };
   zip.addBuffer(Buffer.from(`${JSON.stringify(document, null, 2)}\n`), 'family.json', {
     mtime: now,

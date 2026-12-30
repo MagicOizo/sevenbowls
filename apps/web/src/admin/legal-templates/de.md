@@ -56,7 +56,9 @@ Protokolle werden nach [Anzahl] Tagen gelöscht.
 Konto und Inhalte bleiben, bis sie gelöscht werden: von euch selbst oder auf Anfrage an die oben
 genannte Stelle. Gelöschte Gerichte und Zutaten liegen im Papierkorb der Familie, bis ein
 Familien-Admin sie dort endgültig löscht oder, wenn die Familie eine Frist eingestellt hat, bis sie
-nach dieser Frist automatisch endgültig gelöscht werden. [Eine gelöschte Familie wird nach [Anzahl]
+nach dieser Frist automatisch endgültig gelöscht werden. [Mit einer Höchstfrist statt des Satzes
+davor: Gelöschte Gerichte und Zutaten werden spätestens nach [Höchstfrist] Tagen endgültig
+gelöscht; eine Familie kann eine kürzere Frist einstellen.] [Eine gelöschte Familie wird nach [Anzahl]
 Tagen samt allen Inhalten endgültig gelöscht.] [Datensicherungen werden nach [Anzahl] Tagen
 überschrieben.]
 

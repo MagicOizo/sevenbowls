@@ -54,7 +54,9 @@ and fend off abuse (Art. 6(1)(f) GDPR). The logs are deleted after [number] days
 Accounts and content stay until they are deleted: by you, or on request to the controller named
 above. Deleted dishes and ingredients stay in the family's trash until a family admin deletes them
 there for good or, if the family has set a retention period, until they are deleted for good
-automatically once it has passed. [A deleted family is deleted for good with all its content after
+automatically once it has passed. [With a longest retention, instead of the sentence before:
+Deleted dishes and ingredients are deleted for good after [longest retention] days at the latest;
+a family can choose a shorter period.] [A deleted family is deleted for good with all its content after
 [number] days.] [Backups are overwritten after [number] days.]
 
 ## Your rights

@@ -89,7 +89,8 @@
           "admin_invitation": "Admin-Einladung",
           "login_code": "Anmelde-Code",
           "registration_code": "Registrierungs-Code",
-          "registration_notice": "Hinweis auf neue Familie"
+          "registration_notice": "Hinweis auf neue Familie",
+          "trash_max_notice": "Hinweis auf die Höchstfrist des Papierkorbs"
         },
         "serverAnswer": "Antwort des Servers",
         "lastSendSummary": "{purpose} am {at}"
@@ -199,7 +200,7 @@
       },
       "retention": {
         "title": "Aufbewahrung",
-        "intro": "Eine gelöschte Familie bleibt zunächst erhalten und lässt sich wiederherstellen. Mit einer Frist wird sie danach samt allem, was sie gespeichert hat, endgültig gelöscht. Den Papierkorb ihrer Gerichte und Zutaten stellt jede Familie selbst ein.",
+        "intro": "Eine gelöschte Familie bleibt zunächst erhalten und lässt sich wiederherstellen. Mit einer Frist wird sie danach samt allem, was sie gespeichert hat, endgültig gelöscht. Den Papierkorb ihrer Gerichte und Zutaten stellt jede Familie selbst ein; eine Höchstfrist dafür setzt du unten.",
         "legend": "Gelöschte Familien endgültig löschen",
         "hint": "Gezählt wird ab dem Löschen; der Lauf kommt einmal am Tag. Aktive und gesperrte Familien sind nie betroffen.",
         "off": "Nie",
@@ -207,6 +208,15 @@
         "preview": "Probelauf",
         "familyCount": "keine Familie | {n} Familie | {n} Familien",
         "previewAnswer": "Mit {days} Tag würden jetzt {families} endgültig gelöscht. | Mit {days} Tagen würden jetzt {families} endgültig gelöscht."
+      },
+      "trashMax": {
+        "legend": "Höchstfrist für den Papierkorb der Familien",
+        "hint": "Familien können kürzer wählen, aber nicht länger und nicht „Nie“; ihre eigene Wahl bleibt gespeichert. Gesetzt oder verkürzt, gilt sie nach {grace} Tagen, und die betroffenen Familien-Admins bekommen vorher eine Mail.",
+        "off": "Keine",
+        "days": "{n} Tag | {n} Tage",
+        "preview": "Probelauf",
+        "entryCount": "kein Eintrag | {n} Eintrag | {n} Einträge",
+        "previewAnswer": "Mit höchstens {days} Tag sind {families} betroffen; nach {grace} Tagen würden {entries} aus ihren Papierkörben endgültig gelöscht. | Mit höchstens {days} Tagen sind {families} betroffen; nach {grace} Tagen würden {entries} aus ihren Papierkörben endgültig gelöscht."
       }
     },
     "legal": {

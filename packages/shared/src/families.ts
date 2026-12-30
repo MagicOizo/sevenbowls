@@ -1,6 +1,6 @@
 import type { Locale } from './locales.js';
 import type { FamilyRole } from './permissions.js';
-import type { RetentionDays } from './retention.js';
+import type { RetentionDays, TrashRetentionCap } from './retention.js';
 import type { MailSendStatus } from './settings.js';
 import type { FamilyTheme } from './themes.js';
 
@@ -285,6 +285,12 @@ export interface FamilySettings {
    * long ago (Slice 30); null while it is off, which is the default.
    */
   trashRetentionDays: RetentionDays | null;
+  /**
+   * The server admin's bound for the trash (Slice 37): the family chooses at
+   * most this many days and not off; null while there is none. `from` is when
+   * it starts to bite, after the grace period.
+   */
+  trashRetentionMax: TrashRetentionCap | null;
 }
 
 /**

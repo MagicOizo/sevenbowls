@@ -41,6 +41,7 @@ const KNOWN = [
   'oidc_not_tested',
   'local_sign_in_closed',
   'local_sign_in_not_closable',
+  'retention_above_server_max',
   'oidc_config_incomplete',
   'forbidden',
   'not_found',

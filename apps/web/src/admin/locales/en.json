@@ -89,7 +89,8 @@
           "admin_invitation": "admin invitation",
           "login_code": "sign-in code",
           "registration_code": "registration code",
-          "registration_notice": "new-family notice"
+          "registration_notice": "new-family notice",
+          "trash_max_notice": "notice of the longest trash retention"
         },
         "serverAnswer": "Server's answer",
         "lastSendSummary": "{purpose} on {at}"
@@ -199,7 +200,7 @@
       },
       "retention": {
         "title": "Retention",
-        "intro": "A deleted family is kept at first and can be restored. With a retention it is then deleted for good, with everything it stored. Each family sets the retention of its own trash of dishes and ingredients.",
+        "intro": "A deleted family is kept at first and can be restored. With a retention it is then deleted for good, with everything it stored. Each family sets the retention of its own trash of dishes and ingredients; you can bound it below.",
         "legend": "Delete deleted families for good",
         "hint": "Counted from the deletion; the run comes once a day. Active and locked families are never touched.",
         "off": "Never",
@@ -207,6 +208,15 @@
         "preview": "Dry run",
         "familyCount": "no family | {n} family | {n} families",
         "previewAnswer": "With {days} day, {families} would be deleted for good now. | With {days} days, {families} would be deleted for good now."
+      },
+      "trashMax": {
+        "legend": "Longest retention of the families' trash",
+        "hint": "Families can choose less, not more and not “Never”; their own choice stays stored. Set or shortened, it applies after {grace} days, and the family admins concerned get a mail first.",
+        "off": "None",
+        "days": "{n} day | {n} days",
+        "preview": "Dry run",
+        "entryCount": "no entry | {n} entry | {n} entries",
+        "previewAnswer": "At most {days} day concerns {families}; after {grace} days {entries} would be deleted from their trash for good. | At most {days} days concerns {families}; after {grace} days {entries} would be deleted from their trash for good."
       }
     },
     "legal": {

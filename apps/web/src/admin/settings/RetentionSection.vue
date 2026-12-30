@@ -12,13 +12,15 @@ import SbButton from '../../design-system/components/SbButton.vue';
 import SbChoiceChips, { type ChoiceChip } from '../../design-system/components/SbChoiceChips.vue';
 import { adminApi } from '../api';
 import { errorText } from './error-text';
+import TrashMaxForm from './TrashMaxForm.vue';
 
 /**
  * The retention of deleted families on the settings page
  * (Notes/sevenbowls-plan.md, Slice 30): off, or after how many days a family
  * a server admin deleted goes for good by itself, with everything in it. A
  * dry run first counts the families that would go today. The families' own
- * trash has a retention of its own, set by each family admin.
+ * trash has a retention of its own, set by each family admin, with a bound
+ * set here below (TrashMaxForm, Slice 37).
  */
 const props = defineProps<{ snapshot: SettingsSnapshot }>();
 const emit = defineEmits<{ saved: [snapshot: SettingsSnapshot] }>();
@@ -140,6 +142,7 @@ async function save(): Promise<void> {
       <p class="sb-retention__preview" role="status">{{ previewText }}</p>
       <p v-if="formError" class="sb-retention__error" role="alert">{{ formError }}</p>
     </form>
+    <TrashMaxForm :snapshot="snapshot" @saved="emit('saved', $event)" />
   </section>
 </template>
 

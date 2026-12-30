@@ -2,6 +2,8 @@ import {
   DEFAULT_LOCALE,
   ERROR_CODES,
   type FamilyRetentionPreview,
+  type RetentionDays,
+  type TrashMaxPreview,
   OIDC_CONFIGS,
   PERMISSIONS,
   type MailTestAnswer,
@@ -11,25 +13,31 @@ import {
   type SettingValue,
   type SettingsSnapshot,
   isLocale,
+  isRetentionDays,
+  retentionDaysOfSetting,
+  trashCapFrom,
 } from '@sevenbowls/shared';
 import type { Router } from 'express';
 import { z } from 'zod';
 
 import type { ApiDeps } from '../auth/deps.js';
 import { createRequireAuth, createRequirePermission, getAuthUser } from '../auth/middleware.js';
-import { withTransaction } from '../db/transaction.js';
+import { withFamily, withTransaction } from '../db/transaction.js';
 import { ApiError, badRequest } from '../lib/api-error.js';
 import { auditOidcTested, auditSettingsChanged } from '../lib/audit.js';
 import { createGuardedFetch } from '../lib/guarded-fetch.js';
 import { missingLegalPages, readLegal } from '../legal/routes.js';
 import { createMailer, mailConfigProblem, mailStatusFrom } from '../mail/mailer.js';
-import { testMail } from '../mail/templates.js';
+import { broadcast, listFamilyAdmins } from '../mail/broadcast.js';
+import { mailLink, testMail, trashMaxNoticeMail } from '../mail/templates.js';
 import { testOidcConnection } from '../oidc/connection-test.js';
 import type { ProviderCache } from '../oidc/flow.js';
 import { parseBody } from '../passkeys/shared.js';
 import { registrationProblems } from '../registration/availability.js';
+import { readTrashCap } from '../retention/cap.js';
 import { dueFamilies } from '../retention/families.js';
 import { retentionPreviewQuery } from '../retention/query.js';
+import { previewTrashRetention } from '../retention/trash.js';
 import { SETTING_KEYS, isReadonlyKey, isSecretKey, validateIncoming } from './registry.js';
 import {
   assertOidcConfigurations,
@@ -131,6 +139,68 @@ export function addSettingsRoutes(
     res.json(preview);
   });
 
+  /**
+   * The dry run of the bound for the families' trash (Slice 37): how many
+   * families choose off or longer than `?days=`, and what the first run
+   * after the grace period would remove from their trash — counted at that
+   * moment, with each family's own way out of the trash rolled back.
+   */
+  router.get('/settings/retention/trash-max/preview', ...guards, async (req, res) => {
+    const { days } = parseBody(retentionPreviewQuery, req.query);
+    const at = trashCapFrom(new Date());
+    const cap = { days, from: at.toISOString() };
+    const above = await pool.query<{ id: string; days: number | null }>(
+      `SELECT id, trash_retention_days AS days FROM families
+        WHERE status <> 'deleted' AND (trash_retention_days IS NULL OR trash_retention_days > $1)
+        ORDER BY id`,
+      [days],
+    );
+    const preview: TrashMaxPreview = { families: above.rows.length, dishes: 0, ingredients: 0 };
+    for (const family of above.rows) {
+      const counted = await withFamily(pool, family.id, (client) =>
+        previewTrashRetention(
+          client,
+          family.id,
+          { family: isRetentionDays(family.days) ? family.days : null, cap },
+          at,
+        ),
+      );
+      preview.dishes += counted.dishes;
+      preview.ingredients += counted.ingredients;
+    }
+    res.set('Cache-Control', 'no-store');
+    res.json(preview);
+  });
+
+  /**
+   * After the bound for the trash was set or shortened (Slice 37): the family
+   * admins of every family it shortens hear by mail from when it applies.
+   * Loosened or removed, nobody loses anything, so nobody is written to.
+   */
+  function noticeTrashMax(before: RetentionDays | null, after: RetentionDays | null): void {
+    if (after === null || (before !== null && after >= before)) return;
+    void (async () => {
+      const cap = await readTrashCap(pool);
+      if (cap === null) return;
+      const from = new Date(cap.from);
+      const recipients = await listFamilyAdmins(pool, {
+        sql: 'f.trash_retention_days IS NULL OR f.trash_retention_days > $1',
+        params: [cap.days],
+      });
+      await broadcast(mailer, recipients, 'trash_max_notice', (recipient) =>
+        trashMaxNoticeMail(recipient.locale, {
+          name: recipient.displayName,
+          familyName: recipient.familyName,
+          days: cap.days,
+          from,
+          link: mailLink(config.publicUrl, '/family/trash'),
+        }),
+      );
+    })().catch((error: unknown) => {
+      console.error('The notice of the bound for the trash failed:', error);
+    });
+  }
+
   router.patch('/settings', ...guards, async (req, res) => {
     const parsed = updateSchema.safeParse(req.body);
     if (!parsed.success) throw badRequest('Expected { values: { key: value } }');
@@ -141,12 +211,17 @@ export function addSettingsRoutes(
       updates.set(validKey, validValue);
     }
     const user = getAuthUser(res);
+    const [trashMaxBefore] = await readRawValues(pool, ['retention.familyTrashMax']);
     await writeSettings(pool, updates, config.configEncryptionKey, user.id, {
       also: voidedOidcStatus,
       check: assertOidcConfigurations,
     });
     // A corrected issuer must count for the next sign-in, not after a restart.
     providers?.invalidate();
+    if (updates.has('retention.familyTrashMax')) {
+      const [trashMaxAfter] = await readRawValues(pool, ['retention.familyTrashMax']);
+      noticeTrashMax(retentionDaysOfSetting(trashMaxBefore), retentionDaysOfSetting(trashMaxAfter));
+    }
 
     const changed = [...updates.entries()];
     if (changed.length > 0) {

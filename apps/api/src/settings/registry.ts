@@ -236,6 +236,12 @@ export const SETTINGS = {
    * (`RETENTION_SETTING_VALUES`); `retentionDaysOfSetting` reads it.
    */
   'retention.deletedFamilies': { type: 'enum', fallback: 'off', values: RETENTION_SETTING_VALUES },
+  /**
+   * The longest retention a family may choose for its trash (Slice 37), or
+   * `off` for no bound: the default, so an update changes nothing. A bound
+   * set or tightened bites after a grace period (`TRASH_MAX_GRACE_DAYS`).
+   */
+  'retention.familyTrashMax': { type: 'enum', fallback: 'off', values: RETENTION_SETTING_VALUES },
   ...oidcSettings('admin'),
   ...oidcSettings('family'),
   /**

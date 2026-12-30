@@ -110,7 +110,7 @@ export async function deleteMember(db: Queryable, userId: string): Promise<void>
 /** The family's settings as stored; the providers' buttons are the route's to add. */
 export type StoredFamilySettings = Omit<
   FamilySettings,
-  'centralOidc' | 'ownOidc' | 'localSignIn' | 'selfLinked'
+  'centralOidc' | 'ownOidc' | 'localSignIn' | 'selfLinked' | 'trashRetentionMax'
 > & {
   /** The family admin's switch (Slice 28); the route answers with `localSignInState`. */
   localSignInClosed: boolean;

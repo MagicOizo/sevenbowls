@@ -106,6 +106,8 @@ function stubMembers(
     view: ownView(),
     method: 'central',
   },
+  /** The server admin's bound for the trash (Slice 37). */
+  trashRetentionMax: FamilySettings['trashRetentionMax'] = null,
 ): Call[] {
   // The trash's retention (Slice 30), as the stub keeps it.
   let trashRetention: FamilySettings['trashRetentionDays'] = null;
@@ -148,6 +150,7 @@ function stubMembers(
           },
           selfLinked: own.selfLinked ?? true,
           trashRetentionDays: trashRetention,
+          trashRetentionMax,
         };
         const { theme, locale } = body;
         return json({
@@ -600,6 +603,34 @@ describe('the family page', () => {
     await flushPromises();
     expect(calls.at(-1)).toMatchObject({ body: { trashRetentionDays: null } });
     expect(section.text()).toContain('nicht mehr automatisch geleert');
+    expect(await axeViolations(wrapper.element)).toEqual([]);
+    wrapper.unmount();
+  });
+
+  test("under the server admin's bound, off and longer cannot be chosen (Slice 37)", async () => {
+    stubMembers(
+      TEST_SESSION,
+      null,
+      { view: ownView(), method: 'central' },
+      {
+        days: 90,
+        from: '2099-01-08T10:00:00.000Z',
+      },
+    );
+    const wrapper = await mountFamily();
+    const section = wrapper.get('section[aria-labelledby="trash-title"]');
+    expect(section.get('input[value="off"]').attributes('disabled')).toBeDefined();
+    expect(section.get('input[value="180"]').attributes('disabled')).toBeDefined();
+    expect(section.get('input[value="365"]').attributes('disabled')).toBeDefined();
+    expect(section.get('input[value="90"]').attributes('disabled')).toBeUndefined();
+    expect(section.get('input[value="30"]').attributes('disabled')).toBeUndefined();
+    expect(section.text()).toContain(
+      'Höchstens 90 Tage – vom Betreiber dieser Instanz festgelegt.',
+    );
+    // Stored off: from when the bound applies, and that it does.
+    expect(section.get('.sb-retention__cap').text()).toContain(
+      'Ab dem 8. Januar 2099 gelten 90 Tage',
+    );
     expect(await axeViolations(wrapper.element)).toEqual([]);
     wrapper.unmount();
   });

@@ -33,6 +33,7 @@ const TRASH: Trash = {
     },
   ],
   retentionDays: null,
+  retention: { family: null, cap: null },
 };
 
 const MEMBER: SessionDescription = {
@@ -193,7 +194,7 @@ describe('the trash', () => {
     // On 16 Jan 2027: Pizza (deleted 18 Dec) goes on 17 Jan; Zimt (16 Dec) was due on 15 Jan
     // and waits for the next run; Lauch is still in a dish and has no day.
     const now = vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2027-01-16T00:00:00.000Z'));
-    stubTrash({ trash: { ...TRASH, retentionDays: 30 } });
+    stubTrash({ trash: { ...TRASH, retentionDays: 30, retention: { family: 30, cap: null } } });
     const view = await mountAt('/family/trash');
     now.mockRestore();
     expect(view.text()).toContain('nach 30 Tagen endgültig gelöscht');
@@ -203,8 +204,26 @@ describe('the trash', () => {
     expect(items[2]!.text()).toContain('wird in Kürze endgültig gelöscht');
   });
 
+  test("under the server admin's bound, an entry goes when the bound bites (Slice 37)", async () => {
+    // Off for the family, at most 30 days from 20 Jan 2027: Pizza (deleted 18 Dec) and
+    // Zimt (16 Dec) are past 30 days, but wait for the bound; on 16 Jan both name 20 Jan.
+    const now = vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2027-01-16T00:00:00.000Z'));
+    stubTrash({
+      trash: {
+        ...TRASH,
+        retentionDays: null,
+        retention: { family: null, cap: { days: 30, from: '2027-01-20T09:00:00.000Z' } },
+      },
+    });
+    const view = await mountAt('/family/trash');
+    now.mockRestore();
+    const items = view.findAll('.sb-trash__item');
+    expect(items[0]!.text()).toContain('wird am 20.01.2027 endgültig gelöscht');
+    expect(items[2]!.text()).toContain('wird am 20.01.2027 endgültig gelöscht');
+  });
+
   test('an empty trash says so; a failure is not an empty trash', async () => {
-    stubTrash({ trash: { dishes: [], ingredients: [], retentionDays: null } });
+    stubTrash({ trash: { ...TRASH, dishes: [], ingredients: [] } });
     let view = await mountAt('/family/trash');
     expect(view.text()).toContain('Der Papierkorb ist leer.');
     expect(view.find('.sb-trash__head button').exists()).toBe(false);
@@ -216,7 +235,7 @@ describe('the trash', () => {
   });
 
   test('nothing to empty while a dish still has all that is left', async () => {
-    stubTrash({ trash: { dishes: [], ingredients: [TRASH.ingredients[0]!], retentionDays: null } });
+    stubTrash({ trash: { ...TRASH, dishes: [], ingredients: [TRASH.ingredients[0]!] } });
     const view = await mountAt('/family/trash');
     expect(view.text()).toContain('Lauch');
     expect(view.find('.sb-trash__head button').exists()).toBe(false);

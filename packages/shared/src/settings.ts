@@ -36,6 +36,7 @@ export const SETTING_KEYS = [
   'registration.dailyLimit',
   'import.privateNetworks',
   'retention.deletedFamilies',
+  'retention.familyTrashMax',
   'oidc.adminEnabled',
   'oidc.adminIssuer',
   'oidc.adminClientId',
@@ -88,6 +89,7 @@ export const MAIL_PURPOSES = [
   'login_code',
   'registration_code',
   'registration_notice',
+  'trash_max_notice',
 ] as const;
 
 export type MailPurpose = (typeof MAIL_PURPOSES)[number];

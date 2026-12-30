@@ -13,6 +13,7 @@ import {
   type TrashRetentionPreview,
   isLocale,
   isRetentionDays,
+  withinTrashCap,
 } from '@sevenbowls/shared';
 import type { Request, Response, Router } from 'express';
 import { z } from 'zod';
@@ -32,6 +33,7 @@ import {
 } from '../families/repository.js';
 import { ApiError, notFound } from '../lib/api-error.js';
 import { retentionPreviewQuery } from '../retention/query.js';
+import { readTrashCap } from '../retention/cap.js';
 import { previewTrashRetention } from '../retention/trash.js';
 import {
   auditFamilySettingsChanged,
@@ -385,6 +387,7 @@ export function addMemberRoutes(router: Router, deps: ApiDeps): void {
     const inUse = familyOidcProvider(settings, stored.signInMethod, own);
     return {
       ...stored,
+      trashRetentionMax: await readTrashCap(pool),
       centralOidc: oidcButtonOf(enabledOidcProvider(settings, 'family')),
       // In use it needs no new test (settings/oidc.ts); to be chosen, it does.
       ownOidc: oidcButtonOf(
@@ -414,8 +417,10 @@ export function addMemberRoutes(router: Router, deps: ApiDeps): void {
   router.get('/family/settings/trash-retention/preview', ...settingsGuards, async (req, res) => {
     const { days } = parseBody(retentionPreviewQuery, req.query);
     const family = familyOf(getAuthUser(res));
+    // Under the server admin's bound as it stands (Slice 37), as the run would count.
+    const cap = await readTrashCap(pool);
     const preview: TrashRetentionPreview = await withFamily(pool, family.id, (client) =>
-      previewTrashRetention(client, family.id, days, new Date()),
+      previewTrashRetention(client, family.id, { family: days, cap }, new Date()),
     );
     res.set('Cache-Control', 'no-store');
     res.json(preview);
@@ -477,6 +482,20 @@ export function addMemberRoutes(router: Router, deps: ApiDeps): void {
               'Code and passkey close only with a provider whose last test is green',
             );
           }
+        }
+      }
+      // The server admin's bound (Slice 37): off and longer are not taken
+      // while it is set, so the family's page cannot promise what the run
+      // would not keep. A stored value above it stays until changed.
+      if (body.trashRetentionDays !== undefined) {
+        const cap = await readTrashCap(client);
+        if (cap !== null && !withinTrashCap(body.trashRetentionDays, cap.days)) {
+          throw new ApiError(
+            400,
+            ERROR_CODES.RETENTION_ABOVE_SERVER_MAX,
+            `The trash retention must be at most ${String(cap.days)} days`,
+            { max: cap.days },
+          );
         }
       }
       await writeFamilySettings(client, family.id, {

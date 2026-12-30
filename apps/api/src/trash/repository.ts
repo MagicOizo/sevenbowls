@@ -4,6 +4,8 @@ import {
   type IngredientUse,
   type Trash,
   type TrashEmptied,
+  type TrashRetentionRule,
+  effectiveTrashRetention,
   isFileKind,
   isRetentionDays,
 } from '@sevenbowls/shared';
@@ -14,6 +16,7 @@ import { dishNameTaken, lockTags, removeUnusedTags } from '../dishes/repository.
 import { isUniqueViolation } from '../families/repository.js';
 import type { FileLinks } from '../files/service.js';
 import { ApiError, notFound } from '../lib/api-error.js';
+import { readTrashCap } from '../retention/cap.js';
 
 /**
  * The trash of one family (Notes/sevenbowls-plan.md §2.3, Slice 15): its
@@ -61,12 +64,16 @@ export async function listTrash(client: PoolClient, links: FileLinks): Promise<T
       WHERE i.status = 'deleted'
       ORDER BY d.status, lower(d.name), d.id`,
   );
-  // The family's retention (Slice 30); `families` is instance-wide, so the
-  // family of this transaction picks its row.
+  // The family's retention (Slice 30) under the server admin's bound (Slice
+  // 37); `families` is instance-wide, so the family of this transaction picks its row.
   const retention = await client.query<{ days: number | null }>(
     'SELECT trash_retention_days AS days FROM families WHERE id = current_family_id()',
   );
   const days = retention.rows[0]?.days;
+  const rule: TrashRetentionRule = {
+    family: isRetentionDays(days) ? days : null,
+    cap: await readTrashCap(client),
+  };
   const usesOf = new Map<string, IngredientUse[]>();
   for (const row of uses.rows) {
     const list = usesOf.get(row.ingredient_id) ?? [];
@@ -86,7 +93,8 @@ export async function listTrash(client: PoolClient, links: FileLinks): Promise<T
       deletedAt: row.deleted_at.toISOString(),
       dishes: usesOf.get(row.id) ?? [],
     })),
-    retentionDays: isRetentionDays(days) ? days : null,
+    retentionDays: effectiveTrashRetention(rule),
+    retention: rule,
   };
 }
 

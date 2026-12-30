@@ -462,8 +462,8 @@ addresses and this site.
 ### Retention
 
 Deleted things are kept until somebody removes them for good, unless a retention says otherwise.
-There are two, both **off** by default, each a fixed choice of 30, 90, 180 or 365 days with a dry
-run that counts what would go today and removes nothing:
+There are three settings, all **off** by default, each a fixed choice of 30, 90, 180 or 365 days with
+a dry run that counts and removes nothing:
 
 - **A family's trash**, set by its family admin on the family page: dishes and ingredients deleted
   longer ago go for good, with their pictures and recipe files. An ingredient a dish still uses
@@ -471,6 +471,13 @@ run that counts what would go today and removes nothing:
 - **Deleted families**, set at `/admin/settings#retention`: a family a server admin deleted goes for
   good, with everything in it, that many days after it was deleted. Active and locked families are
   never touched. The family list shows the day.
+- **A longest retention for every family's trash**, also at `/admin/settings#retention`: families
+  then choose that many days or fewer, not more and not "never", and a family that chose more (or
+  never) gets the bound. Its own choice stays stored, so removing the bound brings it back. Set or
+  shortened, the bound applies after 7 days, and the family admins it shortens get a mail first, so
+  nobody loses something by surprise. With it, the privacy policy can name a longest time for
+  deleted content (the template has the sentence). The dry run counts the families concerned and
+  what the first run after those 7 days would remove.
 
 The run comes at the start and then once a day, takes the same way as deleting by hand, and skips
 while maintenance mode is on. Each removal leaves `TRASH_PURGED` or `ADMIN_FAMILY_PURGED` with

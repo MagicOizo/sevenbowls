@@ -316,3 +316,41 @@ export function registrationNoticeMail(
     ],
   };
 }
+
+/**
+ * The note to a family admin that the server admin set or shortened the
+ * longest retention of the trash (Slice 37), and from when it applies: before
+ * that day, the family can still restore what it wants to keep.
+ */
+export function trashMaxNoticeMail(
+  locale: Locale,
+  fields: { name: string; familyName: string; days: number; from: Date; link: string },
+): MailContent {
+  const { name, familyName, days, link } = fields;
+  const de = locale === 'de';
+  const from = new Intl.DateTimeFormat(de ? 'de-DE' : 'en-GB', {
+    dateStyle: 'long',
+    timeZone: 'Europe/Berlin',
+  }).format(fields.from);
+  return {
+    subject: de
+      ? 'Sevenbowls: der Papierkorb wird künftig geleert'
+      : 'Sevenbowls: the trash will be emptied from now on',
+    blocks: [
+      { kind: 'paragraph', text: de ? `Hallo ${name},` : `Hello ${name},` },
+      {
+        kind: 'paragraph',
+        text: de
+          ? `der Betreiber dieser Instanz hat festgelegt, dass Gelöschtes höchstens ${String(days)} Tage im Papierkorb bleibt. Für „${familyName}“ gilt das ab dem ${from}: Was dann länger als ${String(days)} Tage im Papierkorb liegt, wird endgültig gelöscht.`
+          : `the operator of this instance has set that deleted things stay in the trash for at most ${String(days)} days. For “${familyName}” this applies from ${from}: whatever has been in the trash longer than ${String(days)} days by then is deleted for good.`,
+      },
+      {
+        kind: 'paragraph',
+        text: de
+          ? 'Wollt ihr etwas behalten, stellt es bis dahin aus dem Papierkorb wieder her. Eine kürzere Frist könnt ihr in den Familieneinstellungen wählen.'
+          : 'If you want to keep something, restore it from the trash before then. You can choose a shorter retention in the family settings.',
+      },
+      { kind: 'link', label: de ? 'Zum Papierkorb' : 'To the trash', href: link },
+    ],
+  };
+}

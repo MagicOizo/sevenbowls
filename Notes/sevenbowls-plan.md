@@ -1564,7 +1564,7 @@ einer ganzen Gruppe das Datum nicht verschiebt. `LEGAL_PATHS` liegt in `shared`.
 `/impressum` mit `GET` und `HEAD` auf. README: Absatz zu den Rechtstexten und „Compression“ unter
 „Behind a reverse proxy“ (der Proxy komprimiert HTML und Assets, nicht die JSON-Antworten der API).
 
-### Slice 37 — Höchstfrist für den Papierkorb
+### Slice 37 — Höchstfrist für den Papierkorb (umgesetzt 2026-12-30, `0.9.0-slice.2`)
 
 Neue Einstellung `retention.familyTrashMax` (`off|30|90|180|365`, Vorgabe `off`). Die wirksame
 Frist einer Familie ist `min(Familienwert, Höchstfrist)`, „aus“ zählt als unendlich. Der Familienwert
@@ -1572,6 +1572,28 @@ wird nicht überschrieben. Die Familien-API lehnt Werte darüber und „aus“ a
 (`RETENTION_ABOVE_SERVER_MAX`). Wird die Grenze gesetzt oder verkürzt, bekommen betroffene
 Familien-Admins eine Mail, und es gilt eine Schonfrist von 7 Tagen. Dazu kommen ein Probelauf für den
 Server-Admin, der Export mit der wirksamen Frist und eine Variante in der Datenschutz-Vorlage.
+
+**Umgesetzt (0.9.0-slice.2, 2026-12-30).** Die Regel liegt einmal in `shared/retention.ts`:
+`TrashRetentionRule` (Wahl der Familie und Grenze `{ days, from }`), `effectiveTrashRetention`,
+`trashDueAt` und `withinTrashCap`. Die Grenze **beißt ab `from`** = letzte echte Änderung der
+Einstellung (`system_settings.updated_at`, seit Slice 36 nur bei geändertem Wert) plus
+`TRASH_MAX_GRACE_DAYS` (7). Ein Eintrag ist fällig nach den Tagen der Familie **oder** nach den
+Tagen der Grenze, aber nicht vor `from`. Die eigene, kürzere Wahl der Familie wartet also nicht auf
+die Schonfrist, und eine verkürzte Grenze löscht nichts vor Ablauf der 7 Tage. Dieselbe Regel steht
+als SQL in `dueTrash` (`retention/trash.ts`). Lauf, Probeläufe, Papierkorb (Tag je Eintrag über
+`Trash.retention`) und Export (`family.json` → `trashRetention`) nutzen sie. `readTrashCap`
+(`retention/cap.ts`) liest die Grenze. Familien-API: `trashRetentionMax` in
+`GET /family/settings`, `PATCH` lehnt „aus“ und Längeres mit `400 retention_above_server_max`
+(`details.max`) ab. Andere Einstellungen bleiben speicherbar, auch wenn der gespeicherte Wert
+darüber liegt. Die Familienseite graut diese Optionen aus (`SbChoiceChips` kann jetzt `disabled`)
+und sagt, was ab wann gilt. Admin: `TrashMaxForm` in der Gruppe „Aufbewahrung“, Probelauf
+`GET /admin/api/v1/settings/retention/trash-max/preview?days=` (betroffene Familien und was der erste
+Lauf nach der Schonfrist löschen würde, je Familie über Savepoint). Beim Setzen oder Verkürzen geht
+im Hintergrund eine Mail (`trash_max_notice`) an die Familien-Admins aktiver Familien mit „aus“ oder
+einem längeren Wert, über den neuen Rundmail-Helfer `mail/broadcast.ts` (`listFamilyAdmins`,
+`broadcast`), den Slice 39 wiederverwendet. Lockern oder unverändert speichern schreibt niemandem.
+Abweichung vom Plan: Die Admin-Familienliste zeigt die wirksame Frist nicht; sie zeigt nur den Tag
+gelöschter Familien, und Papierkorb-Inhalte sieht der Server-Admin ohnehin nicht.
 
 ### Slice 38 — Nutzungsbedingungen: Fassungen, PDF, Zustimmung
 

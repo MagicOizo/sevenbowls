@@ -6,6 +6,18 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.9.0-slice.2 — 2026-12-30
+
+- **A longest retention for the families' trash:** a server admin can set at
+  `/admin/settings#retention` how long deleted dishes and ingredients stay in a family's trash at
+  most. Families then choose that or less; a family that chose more, or never, gets the bound, and
+  its own choice comes back if the bound is lifted. Set or shortened, the bound applies after 7 days,
+  and the family admins it shortens get a mail first. A dry run counts the families concerned and
+  what would go. The privacy policy template has a sentence for it, and the family export names the
+  retention in force.
+- **Family page:** durations above the bound are shown but cannot be chosen, and the page says which
+  retention applies from when.
+
 ## 0.9.0-slice.1 — 2026-12-30
 
 - **Imprint and privacy policy without JavaScript:** `/impressum` and `/datenschutz` now carry their

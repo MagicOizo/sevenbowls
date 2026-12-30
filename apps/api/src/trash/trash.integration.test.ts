@@ -187,6 +187,7 @@ describe('trash', () => {
       dishes: [],
       ingredients: [],
       retentionDays: null,
+      retention: { family: null, cap: null },
     });
     assert.equal((await stranger.post(`/trash/dishes/${pizza.id}/restore`)).status, 404);
     assert.equal((await stranger.post(`/trash/ingredients/${salt.id}/restore`)).status, 404);

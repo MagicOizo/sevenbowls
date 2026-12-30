@@ -3,8 +3,10 @@ import {
   type FamilySettings,
   RETENTION_DAYS,
   type RetentionDays,
+  type TrashRetentionCap,
   type TrashRetentionPreview,
   isRetentionDays,
+  withinTrashCap,
 } from '@sevenbowls/shared';
 import { computed, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -20,8 +22,11 @@ import { api } from '../../lib/session';
  * what was deleted goes for good by itself. A dry run first says what would
  * go today; nothing is removed by it. The run itself comes once a day, so a
  * choice takes effect within a day.
+ *
+ * Under the server admin's bound (Slice 37) off and longer durations are
+ * shown but cannot be chosen; a stored choice above it says which applies.
  */
-const { t } = useI18n();
+const { t, locale } = useI18n();
 
 const OFF = 'off';
 
@@ -33,14 +38,41 @@ const previewing = ref(false);
 const message = ref<string | null>(null);
 const failed = ref(false);
 const preview = ref<{ days: RetentionDays; answer: TrashRetentionPreview } | null>(null);
+/** The server admin's bound, or null. */
+const cap = ref<TrashRetentionCap | null>(null);
 
-const options = computed<ChoiceChip[]>(() => [
-  { value: OFF, label: t('trashRetention.off') },
-  ...RETENTION_DAYS.map((days) => ({
-    value: String(days),
-    label: t('trashRetention.days', { n: days }, days),
-  })),
-]);
+const options = computed<ChoiceChip[]>(() => {
+  const max = cap.value?.days ?? null;
+  return [
+    { value: OFF, label: t('trashRetention.off'), disabled: !withinTrashCap(null, max) },
+    ...RETENTION_DAYS.map((days) => ({
+      value: String(days),
+      label: t('trashRetention.days', { n: days }, days),
+      disabled: !withinTrashCap(days, max),
+    })),
+  ];
+});
+
+const formatDay = (iso: string): string =>
+  new Intl.DateTimeFormat(locale.value, { dateStyle: 'long' }).format(new Date(iso));
+
+/** The hint under the choices: the bound when there is one. */
+const hint = computed(() =>
+  cap.value === null
+    ? t('trashRetention.hint')
+    : `${t('trashRetention.hint')} ${t('trashRetention.capHint', { days: cap.value.days }, cap.value.days)}`,
+);
+
+/** What applies when the stored choice is above the bound (or off). */
+const capNotice = computed(() => {
+  const bound = cap.value;
+  if (bound === null || stored.value === undefined || withinTrashCap(stored.value, bound.days)) {
+    return null;
+  }
+  return new Date(bound.from).getTime() > Date.now()
+    ? t('trashRetention.capFrom', { days: bound.days, date: formatDay(bound.from) }, bound.days)
+    : t('trashRetention.capApplies', { days: bound.days }, bound.days);
+});
 
 const asString = (days: RetentionDays | null): string => (days === null ? OFF : String(days));
 
@@ -60,10 +92,17 @@ function settingsDays(answer: unknown): RetentionDays | null {
   throw new Error('unexpected answer');
 }
 
+function settingsCap(answer: unknown): TrashRetentionCap | null {
+  const max = (answer as Partial<FamilySettings> | null)?.trashRetentionMax;
+  return max && isRetentionDays(max.days) && typeof max.from === 'string' ? max : null;
+}
+
 async function load(): Promise<void> {
   loadFailed.value = false;
   try {
-    stored.value = settingsDays(await api<unknown>('/family/settings'));
+    const answer = await api<unknown>('/family/settings');
+    stored.value = settingsDays(answer);
+    cap.value = settingsCap(answer);
     chosen.value = asString(stored.value);
   } catch {
     loadFailed.value = true;
@@ -128,6 +167,7 @@ async function save(): Promise<void> {
       body: { trashRetentionDays: chosenDays.value },
     });
     stored.value = settingsDays(answer);
+    cap.value = settingsCap(answer);
     chosen.value = asString(stored.value);
     message.value =
       stored.value === null
@@ -155,10 +195,11 @@ async function save(): Promise<void> {
       <SbChoiceChips
         :model-value="chosen"
         :legend="t('trashRetention.legend')"
-        :hint="t('trashRetention.hint')"
+        :hint="hint"
         :options="options"
         @update:model-value="choose"
       />
+      <p v-if="capNotice" class="sb-retention__cap">{{ capNotice }}</p>
       <div class="sb-retention__actions">
         <SbButton
           variant="secondary"
@@ -198,6 +239,14 @@ async function save(): Promise<void> {
 }
 
 .sb-retention__status {
+  font-size: 0.9rem;
+}
+
+.sb-retention__cap {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  background-color: var(--sb-color-primary-soft);
+  border-radius: var(--sb-radius-m);
   font-size: 0.9rem;
 }
 

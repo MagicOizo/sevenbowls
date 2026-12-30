@@ -514,6 +514,7 @@
     "oidc_not_tested": "Your provider is not yet complete and tested.",
     "local_sign_in_closed": "Your family signs in through its sign-in provider only. Open code and passkey again first.",
     "local_sign_in_not_closable": "Code and passkey can be closed only once the provider's last test was successful.",
+    "retention_above_server_max": "This is longer than the operator of this instance allows. Choose a shorter one.",
     "oidc_config_incomplete": "Some details of the provider are still missing for a test."
   },
   "invitationResult": {
@@ -785,7 +786,10 @@
     "savedOn": "Saved: what has been in the trash longer than {days} day is deleted for good from today. | Saved: what has been in the trash longer than {days} days is deleted for good from today.",
     "loading": "Loading …",
     "loadFailed": "The setting could not be loaded.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "capHint": "At most {days} day – set by the operator of this instance. | At most {days} days – set by the operator of this instance.",
+    "capApplies": "{days} day applies, because the operator has set a maximum. | {days} days apply, because the operator has set a maximum.",
+    "capFrom": "From {date}, {days} day applies, because the operator has set a maximum. Restore what you want to keep before then. | From {date}, {days} days apply, because the operator has set a maximum. Restore what you want to keep before then."
   },
   "familyExport": {
     "title": "Export data",

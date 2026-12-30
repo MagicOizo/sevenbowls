@@ -11,7 +11,7 @@ import {
   INGREDIENT_NAME_MAX_LENGTH,
   PERMISSIONS,
   type Trash,
-  retentionDueAt,
+  trashDueAt,
 } from '@sevenbowls/shared';
 import { computed, nextTick, onMounted, ref, useTemplateRef } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -76,9 +76,11 @@ function day(iso: string | Date): string {
  */
 function deletedText(deletedAt: string, inUse = false): string {
   const deleted = t('trash.deletedOn', { date: day(deletedAt) });
-  const days = trash.value?.retentionDays ?? null;
-  if (days === null || inUse) return deleted;
-  const due = retentionDueAt(deletedAt, days);
+  const rule = trash.value?.retention ?? null;
+  if (rule === null || inUse) return deleted;
+  // The family's choice and the server admin's bound (Slice 37).
+  const due = trashDueAt(deletedAt, rule);
+  if (due === null) return deleted;
   // Due already: the next daily run takes it, so a day in the past would mislead.
   const goes =
     due.getTime() <= Date.now() ? t('trash.goesSoon') : t('trash.goesOn', { date: day(due) });

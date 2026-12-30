@@ -514,6 +514,7 @@
     "oidc_not_tested": "Euer Anbieter ist noch nicht vollständig eingerichtet und geprüft.",
     "local_sign_in_closed": "Eure Familie meldet sich nur über ihren Anmeldedienst an. Öffnet zuerst Code und Passkey wieder.",
     "local_sign_in_not_closable": "Code und Passkey lassen sich erst schließen, wenn die letzte Prüfung des Anbieters erfolgreich war.",
+    "retention_above_server_max": "Diese Frist ist länger, als der Betreiber dieser Instanz erlaubt. Wählt eine kürzere.",
     "oidc_config_incomplete": "Zum Prüfen fehlen noch Angaben zum Anbieter."
   },
   "invitationResult": {
@@ -785,7 +786,10 @@
     "savedOn": "Gespeichert: Was länger als {days} Tag im Papierkorb liegt, wird ab heute endgültig gelöscht. | Gespeichert: Was länger als {days} Tage im Papierkorb liegt, wird ab heute endgültig gelöscht.",
     "loading": "Wird geladen …",
     "loadFailed": "Die Einstellung ließ sich nicht laden.",
-    "retry": "Erneut versuchen"
+    "retry": "Erneut versuchen",
+    "capHint": "Höchstens {days} Tag – vom Betreiber dieser Instanz festgelegt. | Höchstens {days} Tage – vom Betreiber dieser Instanz festgelegt.",
+    "capApplies": "Es gilt {days} Tag, weil der Betreiber eine Höchstfrist gesetzt hat. | Es gelten {days} Tage, weil der Betreiber eine Höchstfrist gesetzt hat.",
+    "capFrom": "Ab dem {date} gilt {days} Tag, weil der Betreiber eine Höchstfrist gesetzt hat. Was ihr behalten wollt, stellt bis dahin wieder her. | Ab dem {date} gelten {days} Tage, weil der Betreiber eine Höchstfrist gesetzt hat. Was ihr behalten wollt, stellt bis dahin wieder her."
   },
   "familyExport": {
     "title": "Daten exportieren",

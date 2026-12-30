@@ -1,6 +1,10 @@
 import { existsSync } from 'node:fs';
 
-import { type RetentionDays, isRetentionDays, retentionDaysOfSetting } from '@sevenbowls/shared';
+import {
+  type TrashRetentionRule,
+  isRetentionDays,
+  retentionDaysOfSetting,
+} from '@sevenbowls/shared';
 
 import type { Pool } from '../db/pool.js';
 import { withFamily, withTransaction } from '../db/transaction.js';
@@ -11,6 +15,7 @@ import { auditFamilyPurged } from '../lib/audit.js';
 import type { LiveHub } from '../live/hub.js';
 import { readRawValues } from '../settings/repository.js';
 import { afterTrashPurge } from '../trash/service.js';
+import { readTrashCap } from './cap.js';
 import { dueFamilies, lockDueFamily } from './families.js';
 import { purgeDueTrash } from './trash.js';
 
@@ -47,15 +52,24 @@ export interface RetentionResult {
 
 const NOTHING: RetentionResult = { trashFamilies: 0, dishes: 0, ingredients: 0, families: 0 };
 
-/** The families with a retention for their trash; deleted families have their own. */
+/**
+ * The families whose trash can lose something: those with a retention of
+ * their own, and every one while the server admin's bound is set (Slice 37).
+ * Deleted families have their own retention.
+ */
 async function familiesWithTrashRetention(
   pool: Pool,
-): Promise<Array<{ id: string; days: RetentionDays }>> {
+): Promise<Array<{ id: string; rule: TrashRetentionRule }>> {
+  const cap = await readTrashCap(pool);
   const result = await pool.query<{ id: string; days: number | null }>(
     `SELECT id, trash_retention_days AS days FROM families
-      WHERE trash_retention_days IS NOT NULL AND status <> 'deleted' ORDER BY id`,
+      WHERE (trash_retention_days IS NOT NULL OR $1) AND status <> 'deleted' ORDER BY id`,
+    [cap !== null],
   );
-  return result.rows.flatMap(({ id, days }) => (isRetentionDays(days) ? [{ id, days }] : []));
+  return result.rows.map(({ id, days }) => ({
+    id,
+    rule: { family: isRetentionDays(days) ? days : null, cap },
+  }));
 }
 
 export async function runRetention(
@@ -66,9 +80,9 @@ export async function runRetention(
   const { pool, store, live } = services;
   const result = { ...NOTHING };
 
-  for (const { id, days } of await familiesWithTrashRetention(pool)) {
+  for (const { id, rule } of await familiesWithTrashRetention(pool)) {
     try {
-      const purged = await withFamily(pool, id, (client) => purgeDueTrash(client, id, days, now));
+      const purged = await withFamily(pool, id, (client) => purgeDueTrash(client, id, rule, now));
       await afterTrashPurge({ store, live }, { family: id, ...purged });
       if (purged.dishes + purged.ingredients > 0) result.trashFamilies += 1;
       result.dishes += purged.dishes;

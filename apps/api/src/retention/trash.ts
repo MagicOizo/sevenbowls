@@ -1,4 +1,4 @@
-import type { RetentionDays, TrashRetentionPreview } from '@sevenbowls/shared';
+import type { TrashRetentionPreview, TrashRetentionRule } from '@sevenbowls/shared';
 
 import type { PoolClient } from '../db/pool.js';
 import { emptyTrash, type PurgedFile } from '../trash/repository.js';
@@ -13,20 +13,29 @@ import { emptyTrash, type PurgedFile } from '../trash/repository.js';
  * is no second way out of the trash with rules of its own.
  */
 
-/** The trash entries deleted at least `days` ago. Rows without a date cannot age (§2.3 requires one). */
+/**
+ * The trash entries due now under a family's rule (Slice 37): deleted at
+ * least the family's own days ago, or at least the bound's days ago once the
+ * bound bites — the query form of `trashDueAt` in the shared package. Rows
+ * without a date cannot age (§2.3 requires one).
+ */
 export async function dueTrash(
   client: PoolClient,
-  days: RetentionDays,
+  rule: TrashRetentionRule,
   now: Date,
 ): Promise<{ dishIds: string[]; ingredientIds: string[] }> {
-  const due = `status = 'deleted' AND deleted_at <= $1::timestamptz - make_interval(days => $2)`;
+  const due = `status = 'deleted' AND (
+      ($2::integer IS NOT NULL AND deleted_at <= $1::timestamptz - make_interval(days => $2::integer))
+      OR ($3::integer IS NOT NULL AND $1::timestamptz >= $4::timestamptz
+          AND deleted_at <= $1::timestamptz - make_interval(days => $3::integer)))`;
+  const params = [now, rule.family, rule.cap?.days ?? null, rule.cap?.from ?? null];
   const dishes = await client.query<{ id: string }>(
     `SELECT id FROM dishes WHERE ${due} ORDER BY id`,
-    [now, days],
+    params,
   );
   const ingredients = await client.query<{ id: string }>(
     `SELECT id FROM ingredients WHERE ${due} ORDER BY id`,
-    [now, days],
+    params,
   );
   return {
     dishIds: dishes.rows.map((row) => row.id),
@@ -38,10 +47,10 @@ export async function dueTrash(
 export async function purgeDueTrash(
   client: PoolClient,
   familyId: string,
-  days: RetentionDays,
+  rule: TrashRetentionRule,
   now: Date,
 ): Promise<{ dishes: number; ingredients: number; kept: number; files: PurgedFile[] }> {
-  const due = await dueTrash(client, days, now);
+  const due = await dueTrash(client, rule, now);
   if (due.dishIds.length === 0 && due.ingredientIds.length === 0) {
     return { dishes: 0, ingredients: 0, kept: 0, files: [] };
   }
@@ -57,12 +66,12 @@ export async function purgeDueTrash(
 export async function previewTrashRetention(
   client: PoolClient,
   familyId: string,
-  days: RetentionDays,
+  rule: TrashRetentionRule,
   now: Date,
 ): Promise<TrashRetentionPreview> {
   await client.query('SAVEPOINT retention_preview');
   try {
-    const { dishes, ingredients, kept } = await purgeDueTrash(client, familyId, days, now);
+    const { dishes, ingredients, kept } = await purgeDueTrash(client, familyId, rule, now);
     return { dishes, ingredients, kept };
   } finally {
     await client.query('ROLLBACK TO SAVEPOINT retention_preview');

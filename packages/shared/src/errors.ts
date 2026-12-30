@@ -153,6 +153,11 @@ export const ERROR_CODES = {
   IMPORT_NOT_A_PAGE: 'import_not_a_page',
   /** The page has nothing to take over, not even a title. */
   IMPORT_NO_RECIPE: 'import_no_recipe',
+  /**
+   * The family's trash retention is off or longer than the server admin's
+   * bound (Slice 37); `details.max` is the bound in days.
+   */
+  RETENTION_ABOVE_SERVER_MAX: 'retention_above_server_max',
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];

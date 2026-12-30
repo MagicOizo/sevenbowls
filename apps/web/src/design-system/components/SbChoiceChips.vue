@@ -9,6 +9,8 @@ export interface ChoiceChip {
   label: string;
   /** What a screen reader says instead, when the label is short, e.g. "Januar". */
   longLabel?: string;
+  /** Shown, but not to be chosen (e.g. above a bound the server sets, Slice 37). */
+  disabled?: boolean;
 }
 
 /**
@@ -65,7 +67,7 @@ function onChange(value: string, checked: boolean): void {
         v-for="option in options"
         :key="option.value"
         class="sb-choice-chips__chip"
-        :class="{ 'is-checked': isChecked(option.value) }"
+        :class="{ 'is-checked': isChecked(option.value), 'is-disabled': option.disabled }"
       >
         <input
           class="sb-choice-chips__input"
@@ -73,6 +75,7 @@ function onChange(value: string, checked: boolean): void {
           :name="name"
           :value="option.value"
           :checked="isChecked(option.value)"
+          :disabled="option.disabled"
           :aria-label="option.longLabel"
           @change="onChange(option.value, ($event.target as HTMLInputElement).checked)"
         />
@@ -130,6 +133,20 @@ function onChange(value: string, checked: boolean): void {
   border-color: var(--sb-color-primary);
   background-color: var(--sb-color-primary);
   color: var(--sb-color-on-primary);
+}
+
+/* Not to be chosen: a dashed outline and muted text, never colour alone. */
+.sb-choice-chips__chip.is-disabled {
+  border-style: dashed;
+  border-color: var(--sb-color-border);
+  background-color: transparent;
+  color: var(--sb-color-text-muted);
+  font-weight: 400;
+  cursor: not-allowed;
+}
+
+.sb-choice-chips__chip.is-disabled:hover {
+  background-color: transparent;
 }
 
 /* Visually hidden, still focusable and announced. */

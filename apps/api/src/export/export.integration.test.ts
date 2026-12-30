@@ -275,6 +275,8 @@ describe('export of a family', () => {
     const document = JSON.parse(text) as FamilyDocument;
     assert.equal(document.format, 1);
     assert.equal(document.familyId, FAMILY_A.id);
+    // The retention of the trash, with the bound and the days in force (Slice 37).
+    assert.deepEqual(document.trashRetention, { family: null, cap: null, effective: null });
 
     // Every exported table arrived, and nothing of the other family with it.
     for (const [table, entry] of Object.entries(EXPORT_INVENTORY)) {

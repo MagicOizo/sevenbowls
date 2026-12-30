@@ -1,4 +1,4 @@
-import { type FamilyExportLink, PERMISSIONS } from '@sevenbowls/shared';
+import { type FamilyExportLink, PERMISSIONS, effectiveTrashRetention } from '@sevenbowls/shared';
 import type { Router } from 'express';
 
 import type { ApiDeps } from '../auth/deps.js';
@@ -9,6 +9,7 @@ import { filesOf } from '../files/service.js';
 import { notFound } from '../lib/api-error.js';
 import { auditFamilyExported } from '../lib/audit.js';
 import { isEntityId } from '../lib/ids.js';
+import { readTrashRule } from '../retention/cap.js';
 import { snapshotFamilyTables, writeFamilyArchive } from './family-export.js';
 import { exportSignerOf } from './signing.js';
 
@@ -66,6 +67,7 @@ export function addExportRoutes(router: Router, deps: ApiDeps): void {
     // Read before the first byte goes out, so a failure here is still an answer.
     const tables = await snapshotFamilyTables(pool, family.id);
     const now = new Date();
+    const rule = await readTrashRule(pool, family.id);
     const day = now.toISOString().slice(0, 10);
     res.set({
       'Content-Type': 'application/zip',
@@ -78,6 +80,7 @@ export function addExportRoutes(router: Router, deps: ApiDeps): void {
       const document = await writeFamilyArchive({
         familyId: family.id,
         tables,
+        trashRetention: { ...rule, effective: effectiveTrashRetention(rule, now) },
         store,
         out: res,
         now,
