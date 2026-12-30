@@ -5,6 +5,7 @@ import {
   ERROR_CODES,
   type ErrorBody,
   FAMILY_OIDC_CALLBACK_PATH,
+  type LegalPage,
   OIDC_ERROR_PARAM,
 } from '@sevenbowls/shared';
 import express, { type Express, type Request, type Router } from 'express';
@@ -18,6 +19,7 @@ import { createFamilyRouter } from './auth/family-routes.js';
 import type { Audience } from './auth/tokens.js';
 import type { RateLimit } from './config/env.js';
 import { errorHandler, notFoundHandler, sendNotFound } from './lib/error-handler.js';
+import { legalPageOf, legalShellReader, sendLegalPage } from './legal/page.js';
 import { maintenanceGate } from './lib/maintenance.js';
 import { createOidcProviders } from './oidc/providers.js';
 import { versionRouter } from './routes/version.js';
@@ -129,7 +131,11 @@ const NOT_SPA_PREFIXES = ['/api/', '/admin/'];
 
 /** What the page fallback does with a GET path (spaAnswerFor). */
 export type SpaAnswer =
-  { page: 'index.html' | 'admin/index.html' } | { redirect: string } | 'not-found' | 'api';
+  | { page: 'index.html' | 'admin/index.html' }
+  | { legal: LegalPage }
+  | { redirect: string }
+  | 'not-found'
+  | 'api';
 
 /** Whether an answer is the admin page. */
 function isAdminPage(answer: SpaAnswer): boolean {
@@ -146,6 +152,7 @@ function isAdminPage(answer: SpaAnswer): boolean {
  *    rule `PathPrefix(/admin)` blocks such paths too, and the app does not
  *    answer them with the family app either (operating notes, 2026-12-17);
  *  - `/api/…` and `/admin/api/…` → on to the API's own 404;
+ *  - a legal page → the family app with the text already in it (Slice 36);
  *  - every other path → the family app.
  */
 export function spaAnswerFor(path: string): SpaAnswer {
@@ -153,6 +160,8 @@ export function spaAnswerFor(path: string): SpaAnswer {
   if (path.startsWith('/admin/api/') || path.startsWith('/api/')) return 'api';
   if (path.startsWith('/admin/')) return { page: 'admin/index.html' };
   if (path.startsWith('/admin')) return 'not-found';
+  const legal = legalPageOf(path);
+  if (legal !== null) return { legal };
   return { page: 'index.html' };
 }
 
@@ -320,7 +329,9 @@ export function createApp(options: AppOptions = {}): Express {
     // Without the admin build (a dev checkout that built only the family app)
     // the admin pages are simply not there.
     const hasAdminPage = existsSync(join(webRoot, 'admin', 'index.html'));
-    app.use((req, res, next) => {
+    const shell = legalShellReader(join(webRoot, 'index.html'));
+    const { api } = options;
+    app.use(async (req, res, next) => {
       // HEAD as GET, without the body: a monitor or `curl -I` asking for a page
       // must see the page, not the framework's 404 (Slice 34).
       if (req.method !== 'GET' && req.method !== 'HEAD') {
@@ -335,6 +346,10 @@ export function createApp(options: AppOptions = {}): Express {
       } else if ('redirect' in answer) {
         // The admin router's base is /admin/; without the slash it would not match.
         res.redirect(308, answer.redirect);
+      } else if ('legal' in answer) {
+        // Without the API (header tests) there is no text to put in: the bare app.
+        if (api) await sendLegalPage(req, res, api.pool, shell, answer.legal);
+        else res.sendFile(join(webRoot, 'index.html'));
       } else {
         res.sendFile(join(webRoot, answer.page));
       }

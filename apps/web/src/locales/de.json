@@ -305,7 +305,8 @@
     "missingImprint": "Für diese Instanz ist kein Impressum hinterlegt.",
     "missingPrivacy": "Für diese Instanz ist keine Datenschutzerklärung hinterlegt.",
     "external": "Diese Seite liegt beim Betreiber der Instanz:",
-    "back": "Zu Sevenbowls"
+    "back": "Zu Sevenbowls",
+    "updated": "Zuletzt geändert am {date}"
   },
   "family": {
     "loading": "Wird geladen …",

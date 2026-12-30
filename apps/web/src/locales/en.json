@@ -305,7 +305,8 @@
     "missingImprint": "This instance has no imprint.",
     "missingPrivacy": "This instance has no privacy policy.",
     "external": "This page is kept by the operator of the instance:",
-    "back": "To Sevenbowls"
+    "back": "To Sevenbowls",
+    "updated": "Last changed on {date}"
   },
   "family": {
     "loading": "Loading …",

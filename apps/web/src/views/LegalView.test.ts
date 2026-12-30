@@ -10,6 +10,9 @@ import { axeViolations } from '../test/axe';
 
 let stopTitle: (() => void) | undefined;
 
+/** When the texts were last saved, as the API says it. */
+const UPDATED = '2026-12-30T10:00:00.000Z';
+
 function stubLegal(answer: LegalAnswer) {
   vi.stubGlobal(
     'fetch',
@@ -47,7 +50,7 @@ describe('legal pages', () => {
 
   test('the imprint shows its Markdown, outside the app frame, with its own title', async () => {
     stubLegal({
-      imprint: { de: { kind: 'text', text: '# Anbieter\n\n**Max Muster**' } },
+      imprint: { de: { kind: 'text', text: '# Anbieter\n\n**Max Muster**', updatedAt: UPDATED } },
       privacy: {},
     });
     const wrapper = await mountAt('/impressum');
@@ -56,12 +59,61 @@ describe('legal pages', () => {
     expect(wrapper.get('strong').text()).toBe('Max Muster');
     expect(wrapper.find('nav[aria-label="Hauptnavigation"]').exists()).toBe(false);
     expect(document.title).toBe('Impressum · Sevenbowls');
+    expect(wrapper.get('.sb-legal__updated').text()).toBe('Zuletzt geändert am 30. Dezember 2026');
     wrapper.unmount();
+  });
+
+  test('the answer the server put into the page is used without asking again', async () => {
+    const asked: string[] = [];
+    const fetchSpy = vi.fn(async (input: string) => {
+      asked.push(input);
+      return Response.json({ name: 'Sevenbowls', version: '1', environment: 'test' });
+    });
+    vi.stubGlobal('fetch', fetchSpy);
+    const answer: LegalAnswer = {
+      imprint: { de: { kind: 'text', text: 'Aus der Seite', updatedAt: UPDATED } },
+      privacy: {},
+    };
+    const block = document.createElement('script');
+    block.type = 'application/json';
+    block.id = 'sb-legal';
+    block.textContent = JSON.stringify(answer);
+    document.head.append(block);
+    try {
+      const wrapper = await mountAt('/impressum');
+      expect(wrapper.text()).toContain('Aus der Seite');
+      expect(asked).not.toContain('/api/v1/legal');
+      wrapper.unmount();
+    } finally {
+      block.remove();
+    }
+  });
+
+  test('a broken block in the page counts as none', async () => {
+    stubLegal({
+      imprint: { de: { kind: 'text', text: 'Vom Server', updatedAt: UPDATED } },
+      privacy: {},
+    });
+    const block = document.createElement('script');
+    block.type = 'application/json';
+    block.id = 'sb-legal';
+    block.textContent = '{"imprint":';
+    document.head.append(block);
+    try {
+      const wrapper = await mountAt('/impressum');
+      expect(wrapper.text()).toContain('Vom Server');
+      wrapper.unmount();
+    } finally {
+      block.remove();
+    }
   });
 
   test('a missing language falls back to the other', async () => {
     i18n.global.locale.value = 'en';
-    stubLegal({ imprint: {}, privacy: { de: { kind: 'text', text: 'Nur deutsch' } } });
+    stubLegal({
+      imprint: {},
+      privacy: { de: { kind: 'text', text: 'Nur deutsch', updatedAt: UPDATED } },
+    });
     const wrapper = await mountAt('/datenschutz');
     expect(wrapper.get('h1').text()).toBe('Privacy policy');
     expect(wrapper.text()).toContain('Nur deutsch');
@@ -115,8 +167,14 @@ describe('legal pages', () => {
   test.each(['de', 'en'] as const)('has no detectable violations (%s)', async (locale) => {
     i18n.global.locale.value = locale;
     stubLegal({
-      imprint: { de: { kind: 'text', text: '# A\n\nText with [a link](https://example.com).' } },
-      privacy: { de: { kind: 'text', text: '- one\n- two' } },
+      imprint: {
+        de: {
+          kind: 'text',
+          text: '# A\n\nText with [a link](https://example.com).',
+          updatedAt: UPDATED,
+        },
+      },
+      privacy: { de: { kind: 'text', text: '- one\n- two', updatedAt: UPDATED } },
     });
     await mountAt('/impressum');
     expect(await axeViolations(document.body)).toEqual([]);

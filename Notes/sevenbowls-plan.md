@@ -353,6 +353,11 @@ Eine öffentlich gehostete Instanz braucht ein Impressum (§ 5 DDG) und eine Dat
   Kontakt und Hoster. Spätere Pakete ergänzen die Vorlage, wenn sie neue Verarbeitungen bringen
   (Dateien und Import in Slice 13/14, OIDC, Aufbewahrungsfrist).
 - Die Selbstregistrierung (Slice 10) verweist vor dem Absenden auf die Datenschutzerklärung.
+- **Ohne JavaScript lesbar** (Slice 36, 2026-12-30): Der Server rendert beide Seiten selbst in die
+  ausgelieferte `index.html`, ein hinterlegter Link ist ein `302`. Jeder Text nennt, wann er zuletzt
+  geändert wurde (aus der Datenbank).
+- **Nutzungsbedingungen** (Slices 38/39) sind ein eigener, versionierter Text mit PDF und
+  Zustimmung, siehe Paket „Rechtstexte und Fristen“.
 
 ## 2.6 Dateien und Rezept-Import
 
@@ -581,7 +586,7 @@ Scheiben zugeordnet.
 
 | # | Hinweis | Entscheidung / Ort |
 |---|---|---|
-| 1 | `/admin/` per IP-Allowlist auf ein VPN: löst der Hostname öffentlich auf, kommt der Admin-PC mit seiner öffentlichen IP an und sperrt sich aus; Lösung Split-DNS | **Kein eigener Admin-Hostname** (RP-ID der Passkeys, Cookies und OIDC-Redirects hängen am Namen): fester Pfad `/admin/` auf derselben Origin bleibt (§2.5.1). README-Fallstrick → **erledigt in Slice 33** (0.8.0-slice.4). **Abgelöst am 2026-12-29:** optionaler eigener Admin-Host → Paket Admin-Host (→ 0.9.0) |
+| 1 | `/admin/` per IP-Allowlist auf ein VPN: löst der Hostname öffentlich auf, kommt der Admin-PC mit seiner öffentlichen IP an und sperrt sich aus; Lösung Split-DNS | **Kein eigener Admin-Hostname** (RP-ID der Passkeys, Cookies und OIDC-Redirects hängen am Namen): fester Pfad `/admin/` auf derselben Origin bleibt (§2.5.1). README-Fallstrick → **erledigt in Slice 33** (0.8.0-slice.4). **Abgelöst am 2026-12-29:** optionaler eigener Admin-Host → Paket Admin-Host (→ 0.10.0, verschoben am 2026-12-30) |
 | 2 | `TRUST_PROXY` heute nur Hop-Anzahl; ohne Proxy davor kann ein Client per `X-Forwarded-For` Allowlist und Rate-Limits umgehen | Nur Adressen/Netze (keine Hop-Anzahl: sie vertraut einer Position im Header, nicht dem Absender), App-Standard Loopback, im Compose zusätzlich das Gateway eines festen Subnetzes → **erledigt in Slice 4a** |
 | 3 | eine kanonische `PUBLIC_URL` für Passkeys, OIDC und Mail-Links, nie aus dem `Host`-Header | Pflicht seit Slice 7 (**erledigt**, 0.2.0-slice.5), Mail-Links seit Slice 5; Weiterleitung weiterer Domains → README, **erledigt in Slice 33** |
 | 4 | OIDC: Redirect-URIs dokumentieren, zwei getrennte Clients | Paket OIDC |
@@ -1506,7 +1511,88 @@ File-Provider: Anmeldung über den Anbieter, Weiterleitung des Familienlinks und
 gefunden“ vom Autor geprüft. README: „bis 0.7.0“ beim Hinweis zu `/ADMIN/`. Veröffentlichung durch
 den Autor.
 
-## Paket Admin-Host (→ 0.9.0)
+## Paket Rechtstexte und Fristen (→ 0.9.0)
+
+Rechtstexte, die ohne JavaScript lesbar sind, eine Höchstfrist für den Papierkorb und verbindliche,
+versionierte Nutzungsbedingungen. Alle drei Punkte sind Pflicht für eine öffentliche Instanz. Quellen:
+`Notes/sevenbowls-anforderung-rechtstexte-ohne-js.md` und
+`Notes/sevenbowls-anforderung-papierkorb-hoechstfrist.md` (beide aus dem Betrieb, 2026-12-30) und
+der Wunsch des Autors nach Nutzungsbedingungen bei der Registrierung.
+
+**Entscheidungen des Autors (2026-12-30):**
+
+- Eigenes Paket **vor** dem Admin-Host; der rückt auf 0.10.0.
+- **Ohne JavaScript:** Der Server rendert den Text in die gebaute `index.html` (Weg b der
+  Anforderung), Vue übernimmt beim Start. Impressum und Datenschutz zeigen „zuletzt geändert“ aus
+  der Datenbank (`system_settings.updated_at`), nicht aus dem Text.
+- **Nutzungsbedingungen** sind kein dritter Text wie die beiden anderen, die jeweils zum Zeitpunkt
+  des Abrufs gelten, sondern ein Vertrag: **Fassungen** (Entwurf → veröffentlicht, danach
+  unveränderlich), DE/EN als Markdown, mit Datum des Inkrafttretens, und eine **PDF, die der Server
+  beim Veröffentlichen erzeugt**.
+- **Zustimmung** per Pflicht-Häkchen bei der Selbstregistrierung **und bei jeder Einladung**.
+  Gespeichert werden Nutzer, Familie, Fassung, Sprache, Zeitpunkt und Anlass.
+- **Änderungen:** Ankündigung per Mail an die Familien-Admins mindestens **6 Wochen** vor dem
+  Inkrafttreten (fest). Bis dahin kann man vorab zustimmen oder widersprechen. Ab dem Stichtag muss
+  der Familien-Admin **aktiv** zustimmen oder widersprechen, bevor er weiterarbeitet. **Mitglieder**
+  sehen nur einen Hinweis. Keine Zustimmung durch Schweigen (BGH XI ZR 26/20).
+- Scheibenschnitt:
+  - Slice 36 — Rechtstexte ohne JavaScript
+  - Slice 37 — Höchstfrist für den Papierkorb
+  - Slice 38 — Nutzungsbedingungen: Fassungen, PDF, Zustimmung
+  - Slice 39 — Änderungsverfahren der Nutzungsbedingungen
+
+### Slice 36 — Rechtstexte ohne JavaScript (umgesetzt 2026-12-30, `0.9.0-slice.1`)
+
+Befund aus dem Betrieb: Ein Prüfwerkzeug für Impressum und Datenschutz meldete „Inhalte nur mit
+JavaScript sichtbar“ und fand Angaben deshalb nicht oder falsch. Crawler, Archive und Textbrowser
+sahen eine leere Seite; § 5 DDG verlangt „ständig verfügbar“.
+
+**Umgesetzt (0.9.0-slice.1, 2026-12-30).** `spaAnswerFor` kennt die Rechtstexte (`{ legal }`), und
+`legal/page.ts` beantwortet `GET`/`HEAD` auf `/impressum` und `/datenschutz` selbst. Die Sprache
+kommt aus `?lang=de|en`, sonst aus `Accept-Language`, sonst Deutsch, mit Rückfall auf die andere
+Sprache (`pickLegal`). Ein hinterlegter Link → `302`, ein Text → die gebaute `index.html` (einmal
+gelesen) mit Titel „Impressum · Sevenbowls“, `lang`, und in `#app` Überschrift, Datum, Text und Links
+zu den anderen Seiten. Fehlt der Text → Hinweis mit `404`. `Cache-Control: no-cache`,
+`Vary: Accept-Language`. Gerendert mit **derselben Funktion** wie in der App: `markdown.ts` liegt
+jetzt in `shared` als Unterpfad `@sevenbowls/shared/markdown`, damit `markdown-it` nicht in jedes
+Bundle kommt. Daneben steht die Antwort von `GET /api/v1/legal` als `<script type="application/json"
+id="sb-legal">` (Daten, kein Skript, kein `<` darin). `loadLegal` liest sie zuerst, also gibt es
+keinen zweiten Abruf und kein Flackern. Die CSP bleibt unverändert, das CSS der statischen Fassung
+steht in `global.css`. `LegalContent` trägt bei Texten `updatedAt`. `writeSettings` lässt
+`updated_at` und `updated_by` stehen, wenn ein Wert unverändert gespeichert wird, damit das Speichern
+einer ganzen Gruppe das Datum nicht verschiebt. `LEGAL_PATHS` liegt in `shared`. `check:proxy` ruft
+`/impressum` mit `GET` und `HEAD` auf. README: Absatz zu den Rechtstexten und „Compression“ unter
+„Behind a reverse proxy“ (der Proxy komprimiert HTML und Assets, nicht die JSON-Antworten der API).
+
+### Slice 37 — Höchstfrist für den Papierkorb
+
+Neue Einstellung `retention.familyTrashMax` (`off|30|90|180|365`, Vorgabe `off`). Die wirksame
+Frist einer Familie ist `min(Familienwert, Höchstfrist)`, „aus“ zählt als unendlich. Der Familienwert
+wird nicht überschrieben. Die Familien-API lehnt Werte darüber und „aus“ ab
+(`RETENTION_ABOVE_SERVER_MAX`). Wird die Grenze gesetzt oder verkürzt, bekommen betroffene
+Familien-Admins eine Mail, und es gilt eine Schonfrist von 7 Tagen. Dazu kommen ein Probelauf für den
+Server-Admin, der Export mit der wirksamen Frist und eine Variante in der Datenschutz-Vorlage.
+
+### Slice 38 — Nutzungsbedingungen: Fassungen, PDF, Zustimmung
+
+Tabellen `terms_versions` (Fassung, Texte DE/EN, Zusammenfassung, Inkrafttreten, Veröffentlichung,
+PDFs; ein Trigger verbietet das Ändern veröffentlichter Fassungen) und `terms_decisions`. Fassung 1
+darf sofort gelten, jede weitere frühestens 6 Wochen nach dem Veröffentlichen. Die PDF erzeugt der
+Server mit `pdfkit` und den Schriften der App. Öffentlich: `/nutzungsbedingungen` (vorgerendert wie
+Slice 36) mit Archiv und PDFs. Im Admin-Bereich: Entwurf, Vorschau, Veröffentlichen. Pflicht-Häkchen
+bei Registrierung und Einladung (lokal und OIDC), `409 TERMS_CHANGED` bei veralteter Fassung. Ohne
+gültige Fassung gibt es keine Selbstregistrierung; Einladungen laufen dann wie bisher (Home-Lab).
+
+### Slice 39 — Änderungsverfahren der Nutzungsbedingungen
+
+Rundmail an die Familien-Admins mit PDF im Anhang. In den Familieneinstellungen kann man vorab
+zustimmen oder widersprechen. Ab dem Stichtag sperrt ein Gate den Familien-Admin
+(`403 TERMS_PENDING`, Auth, Rechtstexte, Export und Profil ausgenommen), bis er entscheidet.
+Mitglieder sehen ein Banner. Ein Widerspruch geht per Mail an die Server-Admins; die Kündigung nach
+den Bedingungen ist ein bewusster Schritt des Betreibers. Die Admin-Übersicht zeigt den Stand je
+Familie.
+
+## Paket Admin-Host (→ 0.10.0)
 
 Anforderung aus dem Betrieb: `Notes/sevenbowls-anforderung-admin-host.md` (2026-12-29). Ein
 optionaler eigener Host für den Admin-Bereich (`ADMIN_URL`, z. B. `admin.sevenbowls.app`), dessen

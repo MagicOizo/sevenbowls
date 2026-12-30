@@ -1,7 +1,8 @@
 /**
  * The areas of the family app (Notes/sevenbowls-plan.md §2.9), in the order of
- * the navigation. A plain module without imports, because two places read
- * it: the router, and the service worker's navigation allowlist in
+ * the navigation. A plain module (its one import is the shared package, built
+ * before the app), because two places read it: the router, and the service
+ * worker's navigation allowlist in
  * vite.config.ts — only these paths (and `/`) are answered from the cached
  * app shell, every other navigation goes to the network.
  *
@@ -72,11 +73,10 @@ export const SHOPPING_FROM_PLAN_PATH = `${areaPath('shopping')}/from-plan`;
 export const START_PATH = areaPath('plan');
 
 /**
- * The public legal pages (Notes/sevenbowls-plan.md §2.5.2): fixed German paths,
- * as German law asks for them, in either language of the app. Reachable
- * without sign-in, and answered from the app shell by the service worker.
+ * The public legal pages (Notes/sevenbowls-plan.md §2.5.2). Defined in the
+ * shared package since Slice 36, because the server renders them too.
  */
-export const LEGAL_PATHS = { imprint: '/impressum', privacy: '/datenschutz' } as const;
+export { LEGAL_PATHS } from '@sevenbowls/shared';
 
 /**
  * The pages of one family before sign-in (Slice 6): its sign-in page and the

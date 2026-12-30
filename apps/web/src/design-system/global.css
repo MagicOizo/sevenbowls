@@ -82,6 +82,42 @@ a {
   font-size: 0.9rem;
 }
 
+/*
+ * A legal page as the server renders it for readers without JavaScript
+ * (apps/api/src/legal/page.ts, Slice 36). Vue replaces it when it starts; this
+ * only has to make the text pleasant to read in the meantime or without it.
+ */
+.sb-legal-static {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 2rem 1rem 3rem;
+  overflow-wrap: anywhere;
+}
+
+.sb-legal-static h1 {
+  margin: 0 0 0.5rem;
+  font-size: 1.75rem;
+}
+
+.sb-legal-static__updated {
+  margin: 0 0 1.25rem;
+  color: var(--sb-color-text-muted);
+  font-size: 0.9rem;
+}
+
+.sb-legal-static__text h2 {
+  margin: 1.5rem 0 0.5rem;
+  font-size: 1.35rem;
+}
+
+.sb-legal-static__links {
+  margin-top: 2rem;
+}
+
+.sb-legal-static a {
+  color: var(--sb-color-primary-text);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,

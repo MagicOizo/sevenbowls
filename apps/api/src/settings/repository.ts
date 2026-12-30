@@ -115,10 +115,17 @@ export async function writeSettings(
       const stored = isSecretKey(settingKey)
         ? encryptSecret(String(value), key)
         : serializeValue(value);
+      // A value saved again unchanged keeps its time and author: the legal
+      // pages show `updated_at` as "last changed" (Slice 36), and a page that
+      // saves a whole group must not move it for the fields it did not touch.
       await client.query(
         `INSERT INTO system_settings (key, value, updated_by) VALUES ($1, $2, $3)
          ON CONFLICT (key) DO UPDATE
-           SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = now()`,
+           SET value = EXCLUDED.value,
+               updated_by = CASE WHEN system_settings.value IS DISTINCT FROM EXCLUDED.value
+                                 THEN EXCLUDED.updated_by ELSE system_settings.updated_by END,
+               updated_at = CASE WHEN system_settings.value IS DISTINCT FROM EXCLUDED.value
+                                 THEN now() ELSE system_settings.updated_at END`,
         [settingKey, stored, userId],
       );
     }

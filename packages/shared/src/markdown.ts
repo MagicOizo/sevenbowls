@@ -11,7 +11,10 @@ import MarkdownIt from 'markdown-it';
  *  - headings move so the text's top level becomes h2 and none is skipped
  *    after the page's single h1 — whether the text starts with `#` or `##`.
  * The CSP stays as it is (script-src 'self'): even a mistake here could not
- * run a script. Loaded lazily, only by the pages that show Markdown.
+ * run a script. One function for both ways a legal text is shown: the web app
+ * loads it lazily (`@sevenbowls/shared/markdown`, a subpath of its own so the
+ * main entry does not pull markdown-it into every bundle), and the server
+ * renders the same HTML into the page for readers without JavaScript (Slice 36).
  */
 const markdown = new MarkdownIt({ html: false, linkify: true, typographer: false });
 markdown.disable(['image']);

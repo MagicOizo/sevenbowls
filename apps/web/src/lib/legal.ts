@@ -17,8 +17,33 @@ export const legal = ref<LegalAnswer | null>(null);
 
 let pending: Promise<LegalAnswer> | null = null;
 
+/**
+ * The id of the JSON block the server puts into a legal page it renders for
+ * readers without JavaScript (apps/api/src/legal/page.ts, Slice 36): the same
+ * answer as the API's, so the page needs no second request and does not
+ * flicker from the server's text to "loading" and back.
+ */
+export const LEGAL_DATA_ID = 'sb-legal';
+
+/** The answer the server put into the page, if it did. */
+function answerInPage(): LegalAnswer | null {
+  const block = document.getElementById(LEGAL_DATA_ID);
+  if (block === null) return null;
+  try {
+    const body: unknown = JSON.parse(block.textContent ?? '');
+    return isLegalAnswer(body) ? body : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Loads the legal pages, once; later calls get the same answer. */
 export function loadLegal(): Promise<LegalAnswer> {
+  const inPage = pending === null ? answerInPage() : null;
+  if (inPage !== null) {
+    legal.value = inPage;
+    pending = Promise.resolve(inPage);
+  }
   pending ??= fetch('/api/v1/legal', { headers: { Accept: 'application/json' } })
     .then(async (response) => {
       const body: unknown = response.ok ? await response.json() : null;

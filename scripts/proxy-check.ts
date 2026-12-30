@@ -219,6 +219,21 @@ export function phaseA(): Case[] {
       expect: { status: 200, fromApp: true },
     },
     {
+      // The imprint is rendered by the app itself, readable without JavaScript
+      // (Slice 36); 404 is the app's answer while none is set.
+      name: 'the imprint reaches the app',
+      client: 'outside',
+      url: https(HOST, '/impressum'),
+      expect: { status: [200, 302, 404], fromApp: true },
+    },
+    {
+      name: 'HEAD on the imprint reaches the app',
+      client: 'outside',
+      url: https(HOST, '/impressum'),
+      method: 'HEAD',
+      expect: { status: [200, 302, 404], fromApp: true },
+    },
+    {
       name: 'an unknown name is not handed to the app',
       client: 'outside',
       url: https(UNKNOWN_HOST, '/api/v1/version'),

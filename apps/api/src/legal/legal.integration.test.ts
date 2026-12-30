@@ -67,10 +67,34 @@ describe('legal pages', () => {
     assert.deepEqual((saved.body as SettingsSnapshot).hints.legalMissing, []);
 
     const response = await request(app).get('/api/v1/legal');
-    assert.deepEqual(response.body as LegalAnswer, {
+    const body = response.body as LegalAnswer;
+    const privacy = body.privacy.en;
+    assert.equal(privacy?.kind, 'text');
+    assert.ok(privacy.kind === 'text' && !Number.isNaN(Date.parse(privacy.updatedAt)));
+    assert.deepEqual(body, {
       imprint: { de: { kind: 'url', url: 'https://example.com/impressum' } },
-      privacy: { en: { kind: 'text', text: '# Privacy' } },
+      privacy: { en: { kind: 'text', text: '# Privacy', updatedAt: privacy.updatedAt } },
     });
+  });
+
+  test('saving a text again unchanged keeps its date', async (t) => {
+    if (!pool) return t.skip('no database');
+    await patch({ 'legal.imprintDeText': 'Max Muster' });
+    await owner!.query(
+      `UPDATE system_settings SET updated_at = '2026-01-02T03:04:05Z' WHERE key = 'legal.imprintDeText'`,
+    );
+    await patch({ 'legal.imprintDeText': 'Max Muster', 'legal.privacyDeText': 'neu' });
+    const same = (await request(app).get('/api/v1/legal')).body as LegalAnswer;
+    assert.deepEqual(same.imprint.de, {
+      kind: 'text',
+      text: 'Max Muster',
+      updatedAt: '2026-01-02T03:04:05.000Z',
+    });
+
+    await patch({ 'legal.imprintDeText': 'Erika Muster' });
+    const changed = (await request(app).get('/api/v1/legal')).body as LegalAnswer;
+    assert.ok(changed.imprint.de?.kind === 'text');
+    assert.notEqual(changed.imprint.de.updatedAt, '2026-01-02T03:04:05.000Z');
   });
 
   test('the public answer carries nothing but the legal pages', async (t) => {

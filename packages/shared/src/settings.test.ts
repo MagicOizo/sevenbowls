@@ -37,7 +37,7 @@ test('every page, language and field names one of the legal keys', () => {
 });
 
 test('pickLegal: the language asked for, else the other, else nothing', () => {
-  const de = { kind: 'text' as const, text: 'Impressum' };
+  const de = { kind: 'text' as const, text: 'Impressum', updatedAt: '2026-12-30T12:00:00.000Z' };
   const en = { kind: 'url' as const, url: 'https://example.com/imprint' };
   assert.deepEqual(pickLegal({ de, en }, 'en'), { ...en, locale: 'en' });
   assert.deepEqual(pickLegal({ de, en }, 'de'), { ...de, locale: 'de' });

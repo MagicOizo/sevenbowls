@@ -2,7 +2,7 @@
 import { ref, watchEffect } from 'vue';
 
 /**
- * Markdown as HTML, the legal pages' way (lib/markdown.ts): no raw HTML,
+ * Markdown as HTML, the legal pages' way (@sevenbowls/shared/markdown): no raw HTML,
  * checked links, no images, headings from h2 down. Used by the legal pages
  * and by the admin area's preview, so both look the same. The renderer is a
  * chunk of its own, loaded on first use.
@@ -12,13 +12,13 @@ const html = ref('');
 
 watchEffect(async () => {
   const text = props.text;
-  const { renderMarkdown } = await import('../lib/markdown');
+  const { renderMarkdown } = await import('@sevenbowls/shared/markdown');
   html.value = renderMarkdown(text);
 });
 </script>
 
 <template>
-  <!-- Rendered with html: false and checked links (lib/markdown.ts); the CSP allows no inline script. -->
+  <!-- Rendered with html: false and checked links (@sevenbowls/shared/markdown); the CSP allows no inline script. -->
   <!-- eslint-disable-next-line @intlify/vue-i18n/no-v-html, vue/no-v-html -->
   <div class="sb-markdown" v-html="html" />
 </template>

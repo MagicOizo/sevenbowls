@@ -7,7 +7,7 @@ import { after, before, describe, test } from 'node:test';
 import { ERROR_CODES } from '@sevenbowls/shared';
 import request from 'supertest';
 
-import { createApp } from './app.js';
+import { createApp, spaAnswerFor } from './app.js';
 import { readAppVersion } from './lib/app-version.js';
 
 /** Parses a CSP header into directive -> value list. */
@@ -74,6 +74,13 @@ describe('SPA serving', () => {
 
   after(() => {
     rmSync(webRoot, { recursive: true, force: true });
+  });
+
+  test('a legal page without the API is the bare family app', async () => {
+    const response = await request(createApp({ webRoot })).get('/impressum');
+
+    assert.equal(response.status, 200);
+    assert.match(response.text, /<title>spa<\/title>/);
   });
 
   test('a client-side route gets the family app', async () => {
@@ -190,5 +197,14 @@ describe('maintenance mode', () => {
     } finally {
       rmSync(flag, { force: true });
     }
+  });
+});
+
+describe('spaAnswerFor', () => {
+  test('the legal paths are their pages, nothing near them is', () => {
+    assert.deepEqual(spaAnswerFor('/impressum'), { legal: 'imprint' });
+    assert.deepEqual(spaAnswerFor('/datenschutz'), { legal: 'privacy' });
+    assert.deepEqual(spaAnswerFor('/impressum/x'), { page: 'index.html' });
+    assert.deepEqual(spaAnswerFor('/Impressum'), { page: 'index.html' });
   });
 });

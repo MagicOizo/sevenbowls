@@ -157,8 +157,21 @@ export const LEGAL_PAGES = ['imprint', 'privacy'] as const;
 
 export type LegalPage = (typeof LEGAL_PAGES)[number];
 
-/** A legal page in one language: a link elsewhere, or Markdown shown here. */
-export type LegalContent = { kind: 'url'; url: string } | { kind: 'text'; text: string };
+/**
+ * Where the legal pages live: fixed German paths, as German law asks for them,
+ * in either language of the app. Reachable without sign-in; the server renders
+ * them into the page for readers without JavaScript (Slice 36), and the
+ * service worker answers them from the app shell.
+ */
+export const LEGAL_PATHS = { imprint: '/impressum', privacy: '/datenschutz' } as const;
+
+/**
+ * A legal page in one language: a link elsewhere, or Markdown shown here. A
+ * text carries when it was last saved (ISO), from the database rather than
+ * from the text, so the page can say how current it is.
+ */
+export type LegalContent =
+  { kind: 'url'; url: string } | { kind: 'text'; text: string; updatedAt: string };
 
 /** The answer of `GET /api/v1/legal`: only what is set. */
 export type LegalAnswer = Record<LegalPage, Partial<Record<Locale, LegalContent>>>;

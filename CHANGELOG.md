@@ -6,6 +6,18 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.9.0-slice.1 — 2026-12-30
+
+- **Imprint and privacy policy without JavaScript:** `/impressum` and `/datenschutz` now carry their
+  text in the HTML the server sends, so checkers for imprints, crawlers, archives and text browsers
+  read it too. The language follows `Accept-Language` or `?lang=de|en`, with the other language as
+  fallback; a page kept as a link answers with a redirect there, and a missing page says so with a
+  `404`. With JavaScript the pages look and behave as before.
+- **Last changed:** each text says when it was last changed, from when it was saved, not from the
+  text. Saving the settings again without changing a text keeps its date.
+- **README:** a paragraph on compression behind a reverse proxy: let the proxy compress HTML and
+  static files, not the API's JSON answers.
+
 ## 0.8.0 — 2026-12-29
 
 Ready for running in the open: deleted things go by themselves when a family wants, a family can

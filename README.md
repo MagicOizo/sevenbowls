@@ -171,6 +171,13 @@ replaces them with weaker values (`SAMEORIGIN`, `strict-origin-when-cross-origin
 longer HSTS, raise only that, and keep `includeSubDomains`; for a further domain, which only the
 proxy answers, the redirect router is where it goes.
 
+#### Compression
+
+The app does not compress its answers. Let the proxy compress static assets and HTML, but not the
+API's JSON answers: some carry tokens, and compressing them next to text an attacker can influence
+opens BREACH-like attacks. Traefik's `compress` middleware with `includedContentTypes` and nginx's
+`gzip_types` both take such a list.
+
 #### Further domains
 
 The instance lives on the one name in `PUBLIC_URL`: passkeys are bound to it, and every link in a
@@ -439,7 +446,10 @@ in your Authentik are ones you trust.
 An instance reachable from the internet needs an imprint and a privacy policy. Keep both at
 `/admin/settings#legal`, per language, either as Markdown or as a link to a page of your own (a link wins).
 Anyone can read them without signing in at `/impressum` and `/datenschutz`; the footer of every
-page links them, and a missing language falls back to the other. A page left empty has no link —
+page links them, and a missing language falls back to the other. The server puts the text into the
+HTML of these pages itself, so checkers, crawlers, archives and text browsers read it without
+JavaScript too: the language follows `Accept-Language` (or `?lang=de|en`), a page kept as a link
+answers with a redirect there, and each text says when it was last changed. A page left empty has no link —
 right for a home-lab instance — and the admin area points out what is missing.
 
 The privacy policy can start from a template that lists what Sevenbowls itself processes (only

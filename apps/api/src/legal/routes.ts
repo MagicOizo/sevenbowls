@@ -22,10 +22,10 @@ import type { Queryable } from '../db/pool.js';
  * the mail configuration.
  */
 export async function readLegal(db: Queryable): Promise<LegalAnswer> {
-  const result = await db.query<{ key: string; value: string }>(
-    `SELECT key, value FROM system_settings WHERE key LIKE 'legal.%'`,
+  const result = await db.query<{ key: string; value: string; updated_at: Date }>(
+    `SELECT key, value, updated_at FROM system_settings WHERE key LIKE 'legal.%'`,
   );
-  const stored = new Map(result.rows.map((row) => [row.key, row.value]));
+  const stored = new Map(result.rows.map((row) => [row.key, row]));
   const answer: LegalAnswer = { imprint: {}, privacy: {} };
   for (const page of LEGAL_PAGES) {
     for (const locale of LOCALES) {
@@ -36,16 +36,21 @@ export async function readLegal(db: Queryable): Promise<LegalAnswer> {
   return answer;
 }
 
-/** A link wins over a text (registry.ts): the admin chose to point elsewhere. */
+/**
+ * A link wins over a text (registry.ts): the admin chose to point elsewhere.
+ * A text says when it was last saved, from the row and not from the text.
+ */
 function contentOf(
-  stored: Map<string, string>,
+  stored: Map<string, { value: string; updated_at: Date }>,
   page: LegalPage,
   locale: Locale,
 ): LegalContent | null {
-  const url = stored.get(legalSettingKey(page, locale, 'Url'));
+  const url = stored.get(legalSettingKey(page, locale, 'Url'))?.value;
   if (url) return { kind: 'url', url };
   const text = stored.get(legalSettingKey(page, locale, 'Text'));
-  if (text) return { kind: 'text', text };
+  if (text?.value) {
+    return { kind: 'text', text: text.value, updatedAt: text.updated_at.toISOString() };
+  }
   return null;
 }
 

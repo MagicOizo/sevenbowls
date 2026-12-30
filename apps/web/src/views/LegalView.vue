@@ -28,6 +28,15 @@ watchEffect(() => {
 });
 
 const title = computed(() => (props.page === 'imprint' ? t('legal.imprint') : t('legal.privacy')));
+
+/** When the text was last saved, from the database (Slice 36); a link has no date. */
+const updated = computed(() => {
+  const current = content.value;
+  if (current?.kind !== 'text') return null;
+  return new Intl.DateTimeFormat(locale.value, { dateStyle: 'long' }).format(
+    new Date(current.updatedAt),
+  );
+});
 </script>
 
 <template>
@@ -41,7 +50,10 @@ const title = computed(() => (props.page === 'imprint' ? t('legal.imprint') : t(
       {{ t('legal.external') }}
       <a :href="content.url" rel="noopener noreferrer">{{ content.url }}</a>
     </p>
-    <MarkdownText v-else :text="content.text" :lang="content.locale" />
+    <template v-else>
+      <p v-if="updated" class="sb-legal__updated">{{ t('legal.updated', { date: updated }) }}</p>
+      <MarkdownText :text="content.text" :lang="content.locale" />
+    </template>
   </article>
 </template>
 
@@ -57,5 +69,11 @@ h1 {
 
 h1:focus {
   outline: none;
+}
+
+.sb-legal__updated {
+  margin: -0.5rem 0 1.25rem;
+  color: var(--sb-color-text-muted);
+  font-size: 0.9rem;
 }
 </style>
