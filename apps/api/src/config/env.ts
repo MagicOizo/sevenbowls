@@ -1,3 +1,5 @@
+import { isIP } from 'node:net';
+
 import { type NetworkList, parseNetworkList } from '../lib/networks.js';
 import { parseEncryptionKey } from '../lib/secret-box.js';
 
@@ -65,13 +67,15 @@ export interface RateLimitConfig {
 
 /**
  * The WebAuthn relying party (Notes/sevenbowls-plan.md §2.5.1): the RP ID is
- * the host name of PUBLIC_URL, the origin is what a browser reports in a
- * passkey answer. A passkey works only on this host — moving the instance to
- * another domain invalidates every passkey.
+ * the host name of PUBLIC_URL, the origins are what a browser reports in a
+ * passkey answer — PUBLIC_URL for the families, ADMIN_URL (or PUBLIC_URL) for
+ * the admin area. A passkey works only on this host and its subdomains —
+ * moving the instance to another domain invalidates every passkey.
  */
 export interface WebAuthnConfig {
   rpId: string;
-  origin: string;
+  familyOrigin: string;
+  adminOrigin: string;
 }
 
 export interface AppConfig {
@@ -103,7 +107,21 @@ export interface AppConfig {
    * client chose.
    */
   publicUrl: string;
-  /** What passkeys are bound to, derived from {@link publicUrl}. */
+  /**
+   * `ADMIN_URL`, optional (package Admin-Host, 0.10.0): the address of the
+   * admin area, on a subdomain of PUBLIC_URL's host, e.g.
+   * `https://admin.sevenbowls.de`. Unset, it is {@link publicUrl}. Admin
+   * links, the admin passkeys' origin and the admin OIDC redirect start with
+   * it.
+   */
+  adminUrl: string;
+  /**
+   * The host name of ADMIN_URL in lower case, without a port; `null` without
+   * ADMIN_URL. Set, the admin area answers only on this host and this host
+   * only for the admin area (lib/admin-host.ts).
+   */
+  adminHost: string | null;
+  /** What passkeys are bound to, derived from {@link publicUrl} and {@link adminUrl}. */
   webAuthn: WebAuthnConfig;
   /**
    * `CONFIG_ENCRYPTION_KEY`, decoded: the key for the secrets in the system
@@ -172,25 +190,19 @@ function optionalBoolean(env: Env, name: string, fallback: boolean): boolean {
 }
 
 /**
- * Reads PUBLIC_URL: an http(s) origin — no path, query or credentials, since
+ * Reads an http(s) origin from `name`: no path, query or credentials, since
  * passkeys and links hang on exactly this address. Kept without a trailing
  * slash.
  */
-function publicUrl(env: Env): string {
-  const value = optionalString(env, 'PUBLIC_URL');
-  if (value === undefined) {
-    throw new Error(
-      'Missing required environment variable: PUBLIC_URL — the address the instance is reached at, e.g. https://sevenbowls.example. Passkeys are bound to its host name, and links in mails start with it.',
-    );
-  }
+function bareOrigin(name: string, value: string): URL {
   let url: URL;
   try {
     url = new URL(value.trim());
   } catch {
-    throw new Error(`PUBLIC_URL must be an absolute URL, got: ${value}`);
+    throw new Error(`${name} must be an absolute URL, got: ${value}`);
   }
   if (url.protocol !== 'https:' && url.protocol !== 'http:') {
-    throw new Error(`PUBLIC_URL must start with https:// or http://, got: ${value}`);
+    throw new Error(`${name} must start with https:// or http://, got: ${value}`);
   }
   if (
     url.pathname !== '/' ||
@@ -200,10 +212,46 @@ function publicUrl(env: Env): string {
     url.password
   ) {
     throw new Error(
-      `PUBLIC_URL must be the bare address without a path, e.g. https://sevenbowls.example, got: ${value}`,
+      `${name} must be the bare address without a path, e.g. https://sevenbowls.example, got: ${value}`,
     );
   }
-  return url.origin;
+  return url;
+}
+
+/** Reads PUBLIC_URL, required (see {@link AppConfig.publicUrl}). */
+function publicUrl(env: Env): URL {
+  const value = optionalString(env, 'PUBLIC_URL');
+  if (value === undefined) {
+    throw new Error(
+      'Missing required environment variable: PUBLIC_URL — the address the instance is reached at, e.g. https://sevenbowls.example. Passkeys are bound to its host name, and links in mails start with it.',
+    );
+  }
+  return bareOrigin('PUBLIC_URL', value);
+}
+
+/**
+ * Reads ADMIN_URL, optional (see {@link AppConfig.adminUrl}): the same form as
+ * PUBLIC_URL, with the same scheme, on a subdomain of PUBLIC_URL's host. The
+ * passkeys' RP ID stays PUBLIC_URL's host, and WebAuthn accepts it only on
+ * that host and its subdomains, so any other name would lock every admin out.
+ */
+function adminUrl(env: Env, base: URL): URL | null {
+  const value = optionalString(env, 'ADMIN_URL');
+  if (value === undefined) return null;
+  const url = bareOrigin('ADMIN_URL', value);
+  if (url.protocol !== base.protocol) {
+    throw new Error(
+      `ADMIN_URL must use the same scheme as PUBLIC_URL (${base.protocol}//), got: ${value}`,
+    );
+  }
+  const host = url.hostname.toLowerCase();
+  const baseHost = base.hostname.toLowerCase();
+  if (isIP(baseHost.replace(/^\[|\]$/g, '')) !== 0 || !host.endsWith(`.${baseHost}`)) {
+    throw new Error(
+      `ADMIN_URL must be on a subdomain of PUBLIC_URL's host, e.g. https://admin.${baseHost} — passkeys are bound to ${baseHost} and work only there and on its subdomains; got: ${value}`,
+    );
+  }
+  return url;
 }
 
 /**
@@ -313,6 +361,7 @@ export function loadDatabaseConfig(env: Env = process.env): DatabaseConfig {
 /** Reads the whole configuration of the API process. */
 export function loadConfig(env: Env = process.env): AppConfig {
   const url = publicUrl(env);
+  const admin = adminUrl(env, url);
   return {
     port: optionalPort(env, 'PORT', DEFAULT_PORT),
     database: loadDatabaseConfig(env),
@@ -350,8 +399,14 @@ export function loadConfig(env: Env = process.env): AppConfig {
         windowMs: 15 * MINUTE_MS,
       },
     },
-    publicUrl: url,
-    webAuthn: { rpId: new URL(url).hostname, origin: url },
+    publicUrl: url.origin,
+    adminUrl: (admin ?? url).origin,
+    adminHost: admin === null ? null : admin.hostname.toLowerCase(),
+    webAuthn: {
+      rpId: url.hostname,
+      familyOrigin: url.origin,
+      adminOrigin: (admin ?? url).origin,
+    },
     configEncryptionKey: encryptionKey(env),
   };
 }

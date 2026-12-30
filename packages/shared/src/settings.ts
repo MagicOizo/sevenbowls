@@ -133,6 +133,8 @@ export interface SettingsSnapshot {
   mailProblem: MailConfigProblem;
   /** Each sign-in provider: redirect URI, what is missing, the last test (Slice 23). */
   oidc: Record<OidcConfigName, OidcConfigView>;
+  /** The legal pages as the family app shows them, for the admin frame's footer and hint. */
+  legal: LegalAnswer;
   /** What the page should point out. */
   hints: {
     /** The sender differs from the SMTP account; many servers refuse that. */
@@ -179,6 +181,20 @@ export type LegalContent =
 
 /** The answer of `GET /api/v1/legal`: only what is set. */
 export type LegalAnswer = Record<LegalPage, Partial<Record<Locale, LegalContent>>>;
+
+/**
+ * What the server puts into the admin page (apps/api/src/admin/page.ts): the
+ * family side the admin app links to, which it cannot ask itself on a host of
+ * its own (ADMIN_URL, package Admin-Host).
+ */
+export interface AdminInstanceData {
+  /** PUBLIC_URL: the start of every link into the family app. */
+  publicUrl: string;
+  /** The legal pages, as `GET /api/v1/legal` answers. */
+  legal: LegalAnswer;
+  /** The running version, as `GET /api/v1/version` answers, for the frame's footer. */
+  app: { name: string; version: string; environment: string };
+}
 
 /** The setting key of one page, language and field, e.g. `legal.privacyEnText`. */
 export function legalSettingKey(

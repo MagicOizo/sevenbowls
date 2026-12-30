@@ -35,6 +35,9 @@ services:
       # The address of the instance; passkeys and links hang on it. The app
       # does not start without it.
       PUBLIC_URL: ${PUBLIC_URL:-}
+      # Optional: the admin area on a host of its own, a subdomain of
+      # PUBLIC_URL's (.env.example).
+      ADMIN_URL: ${ADMIN_URL:-}
       # Encrypts the secrets in the system settings (the mail password). The
       # app does not start without it; keep it with your backups.
       CONFIG_ENCRYPTION_KEY: ${CONFIG_ENCRYPTION_KEY:-}

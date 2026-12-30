@@ -44,6 +44,14 @@ export const UNREACHABLE_POOL = new Proxy(
   // The proxy stands in for the whole pg.Pool type, which it deliberately is not.
 ) as Pool;
 
+/**
+ * A pool that answers every query with no rows: for tests whose request reads
+ * only what may be empty, such as the legal pages in the admin page.
+ */
+export const NO_ROWS_POOL = {
+  query: () => Promise.resolve({ rows: [], rowCount: 0 }),
+} as unknown as Pool;
+
 /** A user row to insert. */
 export interface TestUser {
   id: string;

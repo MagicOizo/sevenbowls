@@ -103,13 +103,62 @@ describe('loadConfig: proxy, admin area and limits', () => {
       loadConfig({ ...BASE, PUBLIC_URL: 'https://Sevenbowls.Example:8443' }).webAuthn,
       {
         rpId: 'sevenbowls.example',
-        origin: 'https://sevenbowls.example:8443',
+        familyOrigin: 'https://sevenbowls.example:8443',
+        adminOrigin: 'https://sevenbowls.example:8443',
       },
     );
     assert.deepEqual(loadConfig({ ...BASE, PUBLIC_URL: 'http://localhost:5173' }).webAuthn, {
       rpId: 'localhost',
-      origin: 'http://localhost:5173',
+      familyOrigin: 'http://localhost:5173',
+      adminOrigin: 'http://localhost:5173',
     });
+  });
+
+  test('without ADMIN_URL the admin area lives at PUBLIC_URL', () => {
+    const config = loadConfig({ ...BASE, PUBLIC_URL: 'https://sevenbowls.example' });
+    assert.equal(config.adminUrl, 'https://sevenbowls.example');
+    assert.equal(config.adminHost, null);
+    assert.equal(loadConfig({ ...BASE, ADMIN_URL: ' ' }).adminHost, null);
+  });
+
+  test('ADMIN_URL on a subdomain: admin origin and host, RP ID stays PUBLIC_URL', () => {
+    const config = loadConfig({
+      ...BASE,
+      PUBLIC_URL: 'https://sevenbowls.example',
+      ADMIN_URL: 'https://Admin.Sevenbowls.Example/',
+    });
+    assert.equal(config.publicUrl, 'https://sevenbowls.example');
+    assert.equal(config.adminUrl, 'https://admin.sevenbowls.example');
+    assert.equal(config.adminHost, 'admin.sevenbowls.example');
+    assert.deepEqual(config.webAuthn, {
+      rpId: 'sevenbowls.example',
+      familyOrigin: 'https://sevenbowls.example',
+      adminOrigin: 'https://admin.sevenbowls.example',
+    });
+    // Deeper subdomains and other ports are fine.
+    assert.equal(
+      loadConfig({
+        ...BASE,
+        PUBLIC_URL: 'http://localhost:3200',
+        ADMIN_URL: 'http://a.b.localhost:3201',
+      }).adminUrl,
+      'http://a.b.localhost:3201',
+    );
+  });
+
+  test('ADMIN_URL must be a bare origin on a subdomain of PUBLIC_URL, with its scheme', () => {
+    const at = (PUBLIC_URL: string, ADMIN_URL: string) => () =>
+      loadConfig({ ...BASE, PUBLIC_URL, ADMIN_URL });
+    const base = 'https://sevenbowls.example';
+    assert.throws(at(base, 'https://sevenbowls.example'), /subdomain/);
+    assert.throws(at(base, 'https://sevenbowls.example:8443'), /subdomain/);
+    assert.throws(at(base, 'https://admin.other.example'), /subdomain/);
+    assert.throws(at(base, 'https://xsevenbowls.example'), /subdomain/);
+    assert.throws(at(base, 'https://sevenbowls.example.evil'), /subdomain/);
+    assert.throws(at('https://192.0.2.1', 'https://admin.example'), /subdomain/);
+    assert.throws(at(base, 'http://admin.sevenbowls.example'), /same scheme/);
+    assert.throws(at(base, 'https://admin.sevenbowls.example/admin'), /without a path/);
+    assert.throws(at(base, 'admin.sevenbowls.example'), /ADMIN_URL must be an absolute URL/);
   });
 
   test('TRUST_PROXY takes loopback, addresses and networks, IPv4 and IPv6', () => {

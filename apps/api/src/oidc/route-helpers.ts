@@ -20,7 +20,7 @@ export function queryValue(req: Request, name: string): string | null {
 
 /**
  * The URL to hand the code exchange: from the redirect URI (so from
- * PUBLIC_URL), with the query as it came (blueprint, finding 3).
+ * PUBLIC_URL, or ADMIN_URL for the admin flow), with the query as it came (blueprint, finding 3).
  */
 export function callbackUrl(redirectUri: string, req: Request): URL {
   const url = new URL(redirectUri);

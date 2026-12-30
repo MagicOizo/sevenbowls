@@ -25,6 +25,7 @@ import AdminFields from '../families/AdminFields.vue';
 import { familyErrorText } from '../families/error-text';
 import InvitationResult from '../../components/InvitationResult.vue';
 import LocaleChoice from '../../components/LocaleChoice.vue';
+import { familyAppUrl } from '../instance';
 import { statusTone } from '../families/status';
 
 /**
@@ -375,11 +376,13 @@ const confirmTitle = computed(() =>
             v-model="slug"
             required
             :label="t('admin.families.fields.slug')"
-            :hint="t('admin.families.fields.slugHint', { path: `/f/${slug || '…'}/login` })"
+            :hint="
+              t('admin.families.fields.slugHint', { path: familyAppUrl(`/f/${slug || '…'}/login`) })
+            "
             :error="fieldErrors.slug"
           />
           <p v-if="slugChanged" class="sb-family__warning">
-            {{ t('admin.families.slugChangeWarning', { old: `/f/${family.slug}/` }) }}
+            {{ t('admin.families.slugChangeWarning', { old: familyAppUrl(`/f/${family.slug}/`) }) }}
           </p>
           <LocaleChoice
             v-model="familyLocale"

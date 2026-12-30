@@ -16,6 +16,7 @@ import SbDialog from '../../design-system/components/SbDialog.vue';
 import SbTextField from '../../design-system/components/SbTextField.vue';
 import { AdminApiError, adminApi } from '../api';
 import AdminFields from './AdminFields.vue';
+import { familyAppUrl } from '../instance';
 import { familyErrorText } from './error-text';
 import InvitationResult from '../../components/InvitationResult.vue';
 import LocaleChoice from '../../components/LocaleChoice.vue';
@@ -159,7 +160,9 @@ async function submit(): Promise<void> {
         :model-value="slug"
         required
         :label="t('admin.families.fields.slug')"
-        :hint="t('admin.families.fields.slugHint', { path: `/f/${slug || '…'}/login` })"
+        :hint="
+          t('admin.families.fields.slugHint', { path: familyAppUrl(`/f/${slug || '…'}/login`) })
+        "
         :error="errors.slug"
         @update:model-value="onSlugInput"
       />

@@ -41,6 +41,12 @@ enter server `localhost`, STARTTLS, port `1025`, any user name and password. Mai
 with a self-signed certificate that `dev:up` creates once in `.dev/mailpit/` and hands to Node via
 `NODE_EXTRA_CA_CERTS`: the API checks it like a real one, and there is no switch to turn the check
 off. `dev:up` also sets a fixed, public development `CONFIG_ENCRYPTION_KEY` and `PUBLIC_URL=http://localhost:5173`.
+`ADMIN_URL` (the admin area on a host of its own) does not work behind Vite: its proxy rewrites the
+`Host` header the API decides by. Try it in the built image, with real-looking names over HTTPS, e.g.
+`PUBLIC_URL=https://sevenbowls.test:8443` and `ADMIN_URL=https://admin.sevenbowls.test:8443` behind a
+small TLS proxy with a self-signed certificate (Chromium: `--host-resolver-rules` and
+`--ignore-certificate-errors-spki-list`). `localhost` and `admin.localhost` do not do for passkeys:
+Chromium refuses `localhost` as the RP ID on `admin.localhost`, as it is no registrable domain.
 
 **A proper host name:** map it to the loopback address in the hosts file of the machine the browser
 runs on, and tell Vite about it — it answers only `localhost` and IP addresses otherwise:
@@ -159,7 +165,8 @@ sessions with `issueSession()`.
 `passkeys/shared.ts`): WebAuthn through `@simplewebauthn/server`, with the instance's rules in
 `passkeys/webauthn.ts` — discoverable passkeys, user verification required, no attestation, and only
 answers without a certificate chain (a chain would make the library fetch revocation lists from
-addresses a client chose). RP ID and origin come from `PUBLIC_URL` (`config.webAuthn`); the dev
+addresses a client chose). The RP ID comes from `PUBLIC_URL`, the origin from `PUBLIC_URL` for the
+families and from `ADMIN_URL` (else `PUBLIC_URL`) for the admins (`config.webAuthn`); the dev
 stack sets `http://localhost:5173`, so the RP ID is `localhost`. Challenges wait in memory
 (`passkeys/ceremonies.ts`) for 5 minutes and answer once. The integration tests use a software
 authenticator (`test/authenticator.ts`) that builds the WebAuthn bytes by hand.

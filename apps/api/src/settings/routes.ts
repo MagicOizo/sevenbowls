@@ -6,6 +6,7 @@ import {
   type TrashMaxPreview,
   OIDC_CONFIGS,
   PERMISSIONS,
+  type LegalAnswer,
   type MailTestAnswer,
   type OidcConfigName,
   type OidcTestAnswer,
@@ -68,11 +69,12 @@ const testSchema = z.object({ locale: z.string().optional() }).optional();
 /** The page's view of the settings: values, secret states, status and hints. */
 export function snapshotOf(
   stored: StoredSettings,
-  legalMissing: SettingsSnapshot['hints']['legalMissing'],
-  publicUrl: string,
+  legal: LegalAnswer,
+  origins: Parameters<typeof oidcViews>[1],
   termsInForce: boolean,
 ): SettingsSnapshot {
   const { settings, secrets } = stored;
+  const legalMissing = missingLegalPages(legal);
   const values: Partial<Record<SettingKey, SettingValue>> = {};
   for (const key of SETTING_KEYS) {
     if (!isSecretKey(key) && !isReadonlyKey(key)) values[key] = settings[key];
@@ -84,7 +86,8 @@ export function snapshotOf(
     secrets,
     mailStatus: mailStatusFrom(settings),
     mailProblem: mailConfigProblem(settings),
-    oidc: oidcViews(settings, publicUrl),
+    oidc: oidcViews(settings, origins),
+    legal,
     hints: {
       mailFromDiffersFromUser:
         from !== null && user !== null && from.toLowerCase() !== user.toLowerCase(),
@@ -118,8 +121,8 @@ export function addSettingsRoutes(
   async function snapshot(): Promise<SettingsSnapshot> {
     return snapshotOf(
       await readSettings(pool, config.configEncryptionKey),
-      missingLegalPages(await readLegal(pool)),
-      config.publicUrl,
+      await readLegal(pool),
+      { admin: config.adminUrl, family: config.publicUrl },
       (await readTerms(pool)).current !== null,
     );
   }

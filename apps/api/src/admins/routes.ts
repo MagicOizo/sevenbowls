@@ -84,7 +84,7 @@ export function addAdminAccountRoutes(router: Router, deps: ApiDeps): void {
   ): Promise<AdminInvitationAnswer> {
     const admin = await getAdmin(pool, adminId);
     const locale = await localeOf(adminId);
-    const link = setupLinkUrl(config.publicUrl, issued.token);
+    const link = setupLinkUrl(config.adminUrl, issued.token);
     const delivery = await deliveryOf(() =>
       mailer.send({
         to: admin.email,

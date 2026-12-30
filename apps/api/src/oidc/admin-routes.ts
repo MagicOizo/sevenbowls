@@ -53,7 +53,7 @@ function flowCookieOptions(secure: boolean): CookieOptions {
 export function addAdminOidcRoutes(router: Router, deps: ApiDeps, providers: ProviderCache): void {
   const { pool, config, keys } = deps;
   const secure = config.isProduction;
-  const redirectUri = oidcRedirectUri(config.publicUrl, ADMIN_OIDC_CALLBACK_PATH);
+  const redirectUri = oidcRedirectUri(config.adminUrl, ADMIN_OIDC_CALLBACK_PATH);
   const grant = deps.oidc?.authorizationCodeGrant;
 
   async function provider() {
@@ -143,7 +143,7 @@ export function addAdminOidcRoutes(router: Router, deps: ApiDeps, providers: Pro
         return;
       }
 
-      // From PUBLIC_URL, with the query as it came (finding 3).
+      // From ADMIN_URL (or PUBLIC_URL), with the query as it came (finding 3).
       const currentUrl = callbackUrl(redirectUri, req);
       let identity;
       try {

@@ -16,10 +16,10 @@ import { useI18n } from 'vue-i18n';
 import MarkdownText from '../../components/MarkdownText.vue';
 import SbButton from '../../design-system/components/SbButton.vue';
 import SbTextField from '../../design-system/components/SbTextField.vue';
-import { reloadLegal } from '../../lib/legal';
 import { AdminApiError, adminApi } from '../api';
 import privacyTemplateDe from '../legal-templates/de.md?raw';
 import privacyTemplateEn from '../legal-templates/en.md?raw';
+import { setAdminLegal } from '../instance';
 import { errorText } from './error-text';
 
 /**
@@ -102,7 +102,7 @@ async function save(): Promise<void> {
     emit('saved', snapshot);
     savedNotice.value = true;
     // The frame's hint and footer links follow at once.
-    void reloadLegal();
+    setAdminLegal(snapshot.legal);
   } catch (error) {
     const errorKey = error instanceof AdminApiError ? error.details.key : undefined;
     if (

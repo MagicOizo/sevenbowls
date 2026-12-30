@@ -99,6 +99,26 @@ export type VerificationFailure = 'malformed' | 'attestation' | 'verification_fa
 /** The outcome of a verification. */
 export type Verified<T> = { ok: true; value: T } | { ok: false; reason: VerificationFailure };
 
+/**
+ * One world's relying party: the RP ID every passkey shares, and the origin
+ * its ceremonies run on. An admin passkey answer from the family origin is
+ * refused, and the other way round (package Admin-Host).
+ */
+export interface RelyingParty {
+  rpId: string;
+  origin: string;
+}
+
+/** The admin area's relying party: ADMIN_URL, or PUBLIC_URL without it. */
+export function adminParty(config: WebAuthnConfig): RelyingParty {
+  return { rpId: config.rpId, origin: config.adminOrigin };
+}
+
+/** The families' relying party: always PUBLIC_URL. */
+export function familyParty(config: WebAuthnConfig): RelyingParty {
+  return { rpId: config.rpId, origin: config.familyOrigin };
+}
+
 /** A fresh random user handle: 32 bytes, base64url (43 characters). */
 export function newUserHandle(): string {
   return isoBase64URL.fromBuffer(crypto.getRandomValues(new Uint8Array(32)));
@@ -106,7 +126,7 @@ export function newUserHandle(): string {
 
 /** Options to register a passkey for a user; `exclude` keeps one authenticator from registering twice. */
 export async function registrationOptions(
-  config: WebAuthnConfig,
+  config: RelyingParty,
   user: { handle: string; email: string; displayName: string },
   exclude: ReadonlyArray<{ credentialId: string; transports: string[] }>,
 ): Promise<PublicKeyCredentialCreationOptionsJSON> {
@@ -127,7 +147,7 @@ export async function registrationOptions(
 
 /** Options to sign in: no list of credentials, the authenticator offers its own. */
 export async function authenticationOptions(
-  config: WebAuthnConfig,
+  config: RelyingParty,
 ): Promise<PublicKeyCredentialRequestOptionsJSON> {
   return generateAuthenticationOptions({ rpID: config.rpId, userVerification: 'required' });
 }
@@ -151,7 +171,7 @@ function withoutCertificates(response: RegistrationResponseJSON): boolean {
 
 /** Checks a registration answer against the challenge; returns the passkey to store. */
 export async function verifyRegistration(
-  config: WebAuthnConfig,
+  config: RelyingParty,
   body: unknown,
   challenge: string,
 ): Promise<Verified<NewCredential>> {
@@ -202,7 +222,7 @@ export function parseAuthentication(body: unknown): ParsedAuthentication | null 
  * forward (where the authenticator keeps one) hints at a cloned key.
  */
 export async function verifyAuthentication(
-  config: WebAuthnConfig,
+  config: RelyingParty,
   answer: ParsedAuthentication,
   challenge: string,
   stored: StoredCredential,

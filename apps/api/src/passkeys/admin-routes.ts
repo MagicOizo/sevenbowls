@@ -43,6 +43,7 @@ import {
   storePasskey,
 } from './shared.js';
 import {
+  adminParty,
   authenticationOptions,
   parseAuthentication,
   registrationOptions,
@@ -116,7 +117,7 @@ export function addAdminPasskeyAuthRoutes(
     // old one may register again; otherwise each authenticator once.
     const exclude = link.kind === 'recovery' ? [] : await listCredentials(pool, link.userId);
     const options = await registrationOptions(
-      config.webAuthn,
+      adminParty(config.webAuthn),
       { handle, email: link.email, displayName: link.displayName },
       exclude,
     );
@@ -131,7 +132,11 @@ export function addAdminPasskeyAuthRoutes(
     if (!link) throw fail(req, 'setup', 'link_invalid', null);
     const challenge = ceremonies.take(body.ceremonyId, 'admin-setup', link.userId);
     if (challenge === null) throw fail(req, 'setup', 'ceremony_expired', link.userId);
-    const verified = await verifyRegistration(config.webAuthn, body.response, challenge);
+    const verified = await verifyRegistration(
+      adminParty(config.webAuthn),
+      body.response,
+      challenge,
+    );
     if (!verified.ok) throw fail(req, 'setup', verified.reason, link.userId);
 
     const done = await withTransaction(pool, async (client) => {
@@ -168,7 +173,7 @@ export function addAdminPasskeyAuthRoutes(
   });
 
   router.post('/auth/passkey/options', async (_req, res) => {
-    const options = await authenticationOptions(config.webAuthn);
+    const options = await authenticationOptions(adminParty(config.webAuthn));
     const ceremonyId = ceremonies.start('admin-sign-in', options.challenge, null);
     res.set('Cache-Control', 'no-store');
     res.json({ ceremonyId, options });
@@ -195,7 +200,12 @@ export function addAdminPasskeyAuthRoutes(
       throw fail(req, 'sign_in', reason, passkey.userId);
     }
 
-    const verified = await verifyAuthentication(config.webAuthn, answer, challenge, passkey);
+    const verified = await verifyAuthentication(
+      adminParty(config.webAuthn),
+      answer,
+      challenge,
+      passkey,
+    );
     if (!verified.ok) throw fail(req, 'sign_in', verified.reason, passkey.userId);
 
     await markPasskeyUsed(pool, passkey.id, verified.value);
@@ -232,7 +242,7 @@ export function addAdminPasskeyRoutes(
     const user = getAuthUser(res);
     const handle = await ensureUserHandle(pool, user.id);
     const options = await registrationOptions(
-      config.webAuthn,
+      adminParty(config.webAuthn),
       { handle, email: user.email, displayName: user.displayName },
       await listCredentials(pool, user.id),
     );
@@ -248,7 +258,7 @@ export function addAdminPasskeyRoutes(
     const verified =
       challenge === null
         ? ({ ok: false, reason: 'ceremony_expired' } as const)
-        : await verifyRegistration(config.webAuthn, body.response, challenge);
+        : await verifyRegistration(adminParty(config.webAuthn), body.response, challenge);
     if (!verified.ok) {
       auditAdminSignInFailed({ step: 'add', reason: verified.reason, user: user.id, ip: req.ip });
       throw registrationFailed();

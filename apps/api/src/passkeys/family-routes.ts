@@ -39,6 +39,7 @@ import {
   storePasskey,
 } from './shared.js';
 import {
+  familyParty,
   authenticationOptions,
   parseAuthentication,
   registrationOptions,
@@ -74,7 +75,7 @@ export function addFamilyPasskeyAuthRoutes(
   };
 
   router.post('/auth/passkey/options', async (_req, res) => {
-    const options = await authenticationOptions(config.webAuthn);
+    const options = await authenticationOptions(familyParty(config.webAuthn));
     const ceremonyId = ceremonies.start('family-sign-in', options.challenge, null);
     res.set('Cache-Control', 'no-store');
     res.json({ ceremonyId, options });
@@ -113,7 +114,12 @@ export function addFamilyPasskeyAuthRoutes(
       throw fail(req, refusal === 'family_inactive' ? 'family_inactive' : 'user_inactive', user.id);
     }
 
-    const verified = await verifyAuthentication(config.webAuthn, answer, challenge, passkey);
+    const verified = await verifyAuthentication(
+      familyParty(config.webAuthn),
+      answer,
+      challenge,
+      passkey,
+    );
     if (!verified.ok) throw fail(req, verified.reason, user.id);
 
     await markPasskeyUsed(pool, passkey.id, verified.value);
@@ -153,7 +159,7 @@ export function addFamilyPasskeyRoutes(
     const user = getAuthUser(res);
     const handle = await ensureUserHandle(pool, user.id);
     const options = await registrationOptions(
-      config.webAuthn,
+      familyParty(config.webAuthn),
       { handle, email: user.email, displayName: user.displayName },
       await listCredentials(pool, user.id),
     );
@@ -169,7 +175,7 @@ export function addFamilyPasskeyRoutes(
     const verified =
       challenge === null
         ? ({ ok: false, reason: 'ceremony_expired' } as const)
-        : await verifyRegistration(config.webAuthn, body.response, challenge);
+        : await verifyRegistration(familyParty(config.webAuthn), body.response, challenge);
     if (!verified.ok) {
       auditFamilySignInFailed({
         method: 'add',

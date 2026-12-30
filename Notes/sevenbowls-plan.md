@@ -1694,6 +1694,54 @@ Offen bis zur Planung des Pakets (Anmerkungen zur Anforderung):
 - der Admin-Name ist nicht geheim (öffentliches DNS, CT-Logs bei einem öffentlichen Zertifikat);
   der Schutz bleiben Tunnel und die zwei Zäune.
 
+**Entscheidungen des Autors (2026-12-30):**
+
+- Nur der Admin-Bereich richtet sich nach dem Host. Mit `ADMIN_URL` antwortet `/admin/…` nur, wenn der
+  rohe `Host`-Header der Admin-Host ist. Der Admin-Host liefert nur `/admin/…`. Jeder andere Host
+  (`PUBLIC_URL`, `localhost` des Healthchecks, eine IP im Home-Lab) bekommt die Familien-App wie bisher,
+  und `/admin…` gibt dort `404`, ohne Weiterleitung und ohne Audit.
+- Auf dem Admin-Host leitet nur `/` mit `308` auf `/admin/` weiter, alles andere gibt `404`.
+- Kein Präfix `__Host-`: Es verlangt `Path=/`. Die Cookies bleiben host-only und an ihre engen Pfade
+  gebunden.
+- Zwei Scheiben: Slice 40 baut die App, Slice 41 Proxy-Beispiele, `check:proxy`, README und die
+  Schritte für bestehende Instanzen.
+
+### Slice 40 — Admin-Bereich unter `ADMIN_URL` (umgesetzt 2026-12-30, `0.10.0-slice.1`)
+
+**Umgesetzt (0.10.0-slice.1, 2026-12-30).**
+
+- **Konfiguration:** `ADMIN_URL` ist optional und hat dieselbe Form wie `PUBLIC_URL`. Beim Start bricht
+  die App ab, wenn das Schema ein anderes ist oder der Host keine echte Subdomain des `PUBLIC_URL`-Hosts
+  ist. Dazu zählen auch derselbe Host und ein `PUBLIC_URL`, das eine IP ist. `config.adminUrl` gilt
+  immer (Vorgabe `publicUrl`). `config.adminHost` ist `null` ohne `ADMIN_URL`.
+- **Passkeys:** `config.webAuthn` hat `rpId`, `familyOrigin` und `adminOrigin`.
+  `adminParty`/`familyParty` (`passkeys/webauthn.ts`) geben jeder Welt ihren Origin.
+- **Routing:** `lib/admin-host.ts` liest `req.headers.host` (Kleinbuchstaben, ohne Port und ohne Punkt am
+  Ende). Es sitzt in `createApp` vor dem Admin-Gate und vor jeder Route, auch vor `/api/v1/version`.
+- **Admin-OIDC und Links:** Der Redirect, die Einstellungsseite (`oidcViews` mit einem Origin je
+  Konfiguration), die Admin-Einladung, `admin-create.sh`/`admin-recover.sh` und die Admin-Hinweise auf
+  `/admin/families/:id` kommen aus `adminUrl`.
+- **Admin-Bundle:** Der Server legt einen JSON-Block `sb-admin-instance` mit `publicUrl`, den
+  Rechtstexten und der Version (`VersionInfo` bekommt einen eigenen Loader) in die Admin-Seite
+  (`admin/page.ts`). Die Einstellungen liefern die Rechtstexte mit
+  (`SettingsSnapshot.legal`). Damit fragt das Admin-Bundle die Familien-API nicht mehr (`reloadLegal`
+  und `reloadTerms` fallen weg). Ohne Block, also im Vite-Dev, nimmt es den eigenen Origin und
+  `/api/v1/legal` wie bisher. Die Links in die App sind absolut zu `publicUrl`. Das Admin-Build
+  bekommt ein eigenes `/admin/favicon.svg`.
+- **Start und Doku:** Die Startzeile nennt den Admin-Host. `ADMIN_URL` steht in `docker-compose.yml`,
+  `.env.example` und `DEV.md`. Im Vite-Dev gibt es den Admin-Host nicht, weil `changeOrigin` den Host
+  umschreibt.
+- **Geprüft im Produktions-Image:** zuerst ohne `ADMIN_URL` einen Admin mit `admin-create.sh` und
+  virtuellem Passkey angelegt, dann mit `ADMIN_URL` neu gestartet. Die Namen waren
+  `sevenbowls.test`/`admin.sevenbowls.test:8443` hinter einem kleinen TLS-Proxy. Mit
+  `admin.localhost` geht es nicht, weil Chromium `localhost` dort nicht als RP-ID nimmt.
+  - Der alte Passkey meldet sich auf dem Admin-Host an.
+  - Das Admin-Cookie gilt nur für den Admin-Host.
+  - `/admin/` auf `PUBLIC_URL` gibt `404`. Auf dem Admin-Host leitet `/` mit `308` weiter, `/plan` und
+    `/api/v1/version` geben `404`.
+  - Die Footer-Links zeigen auf `PUBLIC_URL`, das Favicon kommt, es gibt keine CSP-Fehler.
+  - Die Prüfung fand, dass die Versionszeile `/api/v1/version` fragte. Behoben über den Block.
+
 ## Weg zu 1.0.0
 
 Sicherheits-Review und Code-Review (eigene Akten wie in eunomia), Befunde in Scheiben abarbeiten,

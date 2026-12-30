@@ -40,6 +40,7 @@ export function snapshot(overrides: Partial<SettingsSnapshot> = {}): SettingsSna
     },
     mailStatus: { at: null, purpose: null, result: null, response: null },
     mailProblem: 'disabled',
+    legal: { imprint: {}, privacy: {} },
     oidc: {
       admin: {
         redirectUri: 'https://sevenbowls.example/admin/api/v1/auth/oidc/callback',

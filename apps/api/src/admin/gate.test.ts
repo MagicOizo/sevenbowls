@@ -9,14 +9,14 @@ import request from 'supertest';
 
 import { createApp } from '../app.js';
 import { createSigningKeys } from '../auth/tokens.js';
-import { testConfig, UNREACHABLE_POOL } from '../test/fixtures.js';
+import { NO_ROWS_POOL, testConfig, UNREACHABLE_POOL } from '../test/fixtures.js';
 import { ADMIN_CSP } from './gate.js';
 
 const keys = createSigningKeys();
 
-function appWith(env: Record<string, string>, webRoot?: string) {
+function appWith(env: Record<string, string>, webRoot?: string, pool = UNREACHABLE_POOL) {
   return createApp({
-    api: { pool: UNREACHABLE_POOL, keys, config: testConfig(env) },
+    api: { pool, keys, config: testConfig(env) },
     ...(webRoot ? { webRoot } : {}),
   });
 }
@@ -126,7 +126,8 @@ describe('admin gate', () => {
     });
 
     test('come with the admin CSP and noindex when the gate lets them through', async () => {
-      const response = await request(appWith({}, webRoot)).get('/admin/families');
+      // The page reads the legal pages for its instance block (admin/page.ts).
+      const response = await request(appWith({}, webRoot, NO_ROWS_POOL)).get('/admin/families');
       assert.equal(response.status, 200);
       assert.match(response.text, /<title>admin<\/title>/);
       assert.equal(response.headers['content-security-policy'], ADMIN_CSP);

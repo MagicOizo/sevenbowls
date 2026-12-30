@@ -4,13 +4,20 @@ import { useI18n } from 'vue-i18n';
 
 import { fetchAppInfo, type AppInfo } from '../lib/app-info';
 
-/** The running version as the API reports it, for the footer of both front ends. */
+/**
+ * The running version as the API reports it, for the footer of both front
+ * ends. The admin app passes its own `source`: on a host of its own (ADMIN_URL)
+ * there is no /api/v1/version.
+ */
+const props = withDefaults(defineProps<{ source?: () => Promise<AppInfo | null> }>(), {
+  source: fetchAppInfo,
+});
 const { t } = useI18n();
 const info = ref<AppInfo | null>(null);
 const loaded = ref(false);
 
 async function load(): Promise<void> {
-  info.value ??= await fetchAppInfo();
+  info.value ??= await props.source();
   loaded.value = true;
 }
 

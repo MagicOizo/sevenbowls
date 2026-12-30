@@ -160,7 +160,7 @@ async function run(mode: 'create' | 'recover', args: string[]): Promise<void> {
       );
     }
     console.log(`\nLink (valid until ${expiresAt.toISOString()}, usable once):\n`);
-    console.log(`  ${setupLinkUrl(config.publicUrl, token)}\n`);
+    console.log(`  ${setupLinkUrl(config.adminUrl, token)}\n`);
   } catch (error) {
     if (error instanceof AdminAlreadyActiveError || error instanceof AdminNotActiveError) {
       console.error(error.message);

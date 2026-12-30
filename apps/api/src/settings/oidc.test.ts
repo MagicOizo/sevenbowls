@@ -117,12 +117,16 @@ describe('the sign-in provider in the system settings', () => {
     );
   });
 
-  test('the redirect URI from the public address', () => {
-    const views = oidcViews(settingsWith({}), 'https://sevenbowls.example');
+  test('the redirect URI from the address of each world', () => {
+    const views = oidcViews(settingsWith({}), {
+      admin: 'https://admin.sevenbowls.example',
+      family: 'https://sevenbowls.example',
+    });
     assert.equal(
       views.admin.redirectUri,
-      'https://sevenbowls.example/admin/api/v1/auth/oidc/callback',
+      'https://admin.sevenbowls.example/admin/api/v1/auth/oidc/callback',
     );
+    assert.equal(views.family.redirectUri, 'https://sevenbowls.example/api/v1/auth/oidc/callback');
     assert.equal(views.admin.lastTest, null);
   });
 
@@ -148,7 +152,10 @@ describe('the sign-in provider in the system settings', () => {
       voidedOidcStatus(settingsWith(FAMILY), new Map([['oidc.familyClientId', 'other']])),
       STATUS_KEYS.map((key) => key.replace('admin', 'family')),
     );
-    const views = oidcViews(settingsWith({}), 'https://sevenbowls.example/');
+    const views = oidcViews(settingsWith({}), {
+      admin: 'https://sevenbowls.example/',
+      family: 'https://sevenbowls.example/',
+    });
     assert.equal(views.family.redirectUri, 'https://sevenbowls.example/api/v1/auth/oidc/callback');
   });
 

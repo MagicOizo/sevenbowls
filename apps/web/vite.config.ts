@@ -1,4 +1,5 @@
 /// <reference types="vitest/config" />
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import VueI18nPlugin from '@intlify/unplugin-vue-i18n/vite';
@@ -226,11 +227,31 @@ function adminConfig(): UserConfig {
   return {
     base: '/admin/',
     publicDir: false,
-    plugins: [...sharedPlugins(), adminPageAtRoot()],
+    plugins: [...sharedPlugins(), adminPageAtRoot(), adminFavicon()],
     build: {
       outDir: 'dist/admin',
       emptyOutDir: true,
       rollupOptions: { input: fileURLToPath(new URL('./admin/index.html', import.meta.url)) },
+    },
+  };
+}
+
+/**
+ * The admin build's own favicon, at /admin/favicon.svg: with ADMIN_URL the
+ * admin host serves nothing outside /admin/ (package Admin-Host), so the
+ * family app's /favicon.svg is not there. The dev server serves both from one
+ * host and keeps the family app's.
+ */
+function adminFavicon(): Plugin {
+  const source = fileURLToPath(new URL('./public/favicon.svg', import.meta.url));
+  return {
+    name: 'sevenbowls:admin-favicon',
+    apply: 'build',
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'favicon.svg', source: readFileSync(source) });
+    },
+    transformIndexHtml(html) {
+      return html.replace('href="/favicon.svg"', 'href="/admin/favicon.svg"');
     },
   };
 }

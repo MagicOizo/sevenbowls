@@ -17,10 +17,10 @@ import { useI18n } from 'vue-i18n';
 import MarkdownText from '../../components/MarkdownText.vue';
 import SbButton from '../../design-system/components/SbButton.vue';
 import SbDialog from '../../design-system/components/SbDialog.vue';
-import { reloadTerms } from '../../lib/terms';
 import { AdminApiError, adminApi, adminFile } from '../api';
 import termsTemplateDe from '../legal-templates/terms-de.md?raw';
 import termsTemplateEn from '../legal-templates/terms-en.md?raw';
+import { familyAppUrl } from '../instance';
 import { adminPageName } from '../router';
 import { errorText } from '../settings/error-text';
 
@@ -230,8 +230,6 @@ function publish(): Promise<void> {
     );
     dropPdf();
     notice.value = t('admin.terms.published', { version: version ?? '' });
-    // The family app's footer and forms follow at once.
-    void reloadTerms();
   });
 }
 
@@ -265,7 +263,7 @@ const publishesToday = computed(() => effectiveOn.value === termsDayOf(new Date(
             }}</span>
             <span class="sb-terms-admin__links">
               <a
-                :href="`${TERMS_PATH}?fassung=${version.version}`"
+                :href="familyAppUrl(`${TERMS_PATH}?fassung=${version.version}`)"
                 target="_blank"
                 rel="noopener"
                 >{{ t('admin.terms.page') }}</a
@@ -273,7 +271,7 @@ const publishesToday = computed(() => effectiveOn.value === termsDayOf(new Date(
               <template v-for="language in LOCALES" :key="language">
                 <a
                   v-if="version.texts[language]"
-                  :href="termsPdfPath(version.version, language)"
+                  :href="familyAppUrl(termsPdfPath(version.version, language))"
                   target="_blank"
                   rel="noopener"
                   >{{ t('admin.terms.pdf', { language: t(`locales.${language}`) }) }}</a

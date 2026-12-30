@@ -6,6 +6,30 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.10.0-slice.1 — 2026-12-30
+
+- **The admin area on a host of its own:** the new, optional `ADMIN_URL` (e.g.
+  `https://admin.sevenbowls.example`, a subdomain of `PUBLIC_URL`'s host with the same scheme) moves
+  the admin area there. `/admin/` then answers only on that host, and that host answers only
+  `/admin/` (`/` leads there). On `PUBLIC_URL` and every other host `/admin/` is a 404 that does not
+  say where the admin area went. Its name can point to an address in a VPN, with no split DNS. The
+  app decides by the `Host` header the request came with, never by `X-Forwarded-Host`.
+  `ADMIN_ENABLED` and `ADMIN_ALLOWED_NETWORKS` apply on the admin host as before. Unset, nothing
+  changes.
+- **Passkeys stay:** their RP ID is still `PUBLIC_URL`'s host, so the passkeys admins have work on the
+  admin host without being registered again. Admin passkeys count only from the admin host, family
+  passkeys only from `PUBLIC_URL`.
+- **Links:** admin invitations, the setup links of `admin-create.sh` and `admin-recover.sh`, the
+  admins' notices of new families and objections to the terms of use, and the admin sign-in
+  provider's redirect URI (shown on the settings page) start with `ADMIN_URL`. Every link from the
+  admin area into the family app (imprint, privacy policy, terms of use and their PDFs, family
+  addresses) points to `PUBLIC_URL`.
+- **Admin page:** the admin app no longer asks the family API. The page brings `PUBLIC_URL`, the legal
+  pages and the running version with it, and it has its own favicon at `/admin/favicon.svg`.
+- The start line names the admin host: `Admin area https://admin…/admin/ open to: …`.
+
+Proxy examples, `check:proxy` and the README for a separate admin host follow in the next preview.
+
 ## 0.9.0 — 2026-12-30
 
 Legal texts and time limits, as a public instance needs them: the imprint and privacy policy read

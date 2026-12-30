@@ -488,6 +488,39 @@ describe('family sign-in', () => {
       assert.equal((await signIn(FAMILY_A.slug, authenticator)).status, 401);
     });
 
+    test('with ADMIN_URL a family passkey counts only from PUBLIC_URL', async (t) => {
+      if (!owner) return t.skip('no database');
+      const authenticator = new SoftAuthenticator(TEST_PUBLIC_URL);
+      await addPasskey(await memberToken(), authenticator);
+      const withAdminHost = createApp({
+        api: {
+          pool: pool!,
+          keys,
+          config: testConfig({
+            RATE_LIMIT_AUTH_MAX: '100000',
+            ADMIN_URL: 'https://admin.sevenbowls.example',
+          }),
+          mailTransport,
+        },
+      });
+      const signInFrom = async (as: SoftAuthenticator) => {
+        const started = await request(withAdminHost).post('/api/v1/auth/passkey/options').send({});
+        assert.equal(started.status, 200);
+        return request(withAdminHost)
+          .post('/api/v1/auth/passkey/verify')
+          .send({
+            slug: FAMILY_A.slug,
+            ceremonyId: started.body.ceremonyId,
+            response: as.authenticate(started.body.options),
+          });
+      };
+      assert.equal((await signInFrom(authenticator)).status, 200);
+      // The same key, answering on the admin host's origin, is refused.
+      const fromAdminHost = new SoftAuthenticator('https://admin.sevenbowls.example');
+      fromAdminHost.credentials.push(...authenticator.credentials);
+      assert.equal((await signInFrom(fromAdminHost)).status, 401);
+    });
+
     test('a family token is no token in the admin area', async (t) => {
       if (!owner) return t.skip('no database');
       const token = await memberToken();

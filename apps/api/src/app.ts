@@ -14,6 +14,8 @@ import { rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
 
 import { createAdminGate } from './admin/gate.js';
+import { createAdminHostGate } from './lib/admin-host.js';
+import { sendAdminPage } from './admin/page.js';
 import { createAdminRouter } from './admin/routes.js';
 import type { ApiDeps } from './auth/deps.js';
 import { createFamilyRouter } from './auth/family-routes.js';
@@ -292,6 +294,10 @@ export function createApp(options: AppOptions = {}): Express {
     // whatever a client wrote into it itself counts for nothing.
     const { trustProxy } = api.config;
     app.set('trust proxy', (address: string) => trustProxy.contains(address));
+    // With ADMIN_URL the admin area lives on its own host, and that host
+    // serves nothing else (lib/admin-host.ts). Before the gate and before
+    // every other route, the version route and the files included.
+    if (api.config.adminHost !== null) app.use(createAdminHostGate(api.config.adminHost));
     // First under /admin/, even before maintenance: a blocked address learns
     // nothing, not even that a restore is running.
     app.use('/admin', createAdminGate(api.config.admin));
@@ -343,6 +349,7 @@ export function createApp(options: AppOptions = {}): Express {
     // the admin pages are simply not there.
     const hasAdminPage = existsSync(join(webRoot, 'admin', 'index.html'));
     const shell = legalShellReader(join(webRoot, 'index.html'));
+    const adminShell = legalShellReader(join(webRoot, 'admin', 'index.html'));
     const { api } = options;
     app.use(async (req, res, next) => {
       // HEAD as GET, without the body: a monitor or `curl -I` asking for a page
@@ -366,6 +373,8 @@ export function createApp(options: AppOptions = {}): Express {
       } else if ('terms' in answer) {
         if (api) await sendTermsPage(req, res, api.pool, shell);
         else res.sendFile(join(webRoot, 'index.html'));
+      } else if (isAdminPage(answer) && api) {
+        await sendAdminPage(res, api.pool, adminShell, api.config.publicUrl);
       } else {
         res.sendFile(join(webRoot, answer.page));
       }

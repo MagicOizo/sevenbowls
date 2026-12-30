@@ -7,10 +7,11 @@ import { useRoute } from 'vue-router';
 import LanguageSwitch from '../components/LanguageSwitch.vue';
 import VersionInfo from '../components/VersionInfo.vue';
 import SbLogo from '../design-system/components/SbLogo.vue';
-import { legal, legalLinks, loadLegal } from '../lib/legal';
+import { legal, legalLinks } from '../lib/legal';
 import { LEGAL_PATHS } from '../router/paths';
 import { refreshSession, sessionState } from './api';
 import AuthFrame from './AuthFrame.vue';
+import { adminAppInfo, familyAppUrl, loadAdminLegal } from './instance';
 import { ADMIN_AREAS } from './router';
 import SignedOutView from './views/SignedOutView.vue';
 
@@ -42,7 +43,7 @@ onBeforeUnmount(() => barObserver?.disconnect());
 
 // One refresh at the start: the cookie decides whether there is a session.
 onMounted(refreshSession);
-onMounted(loadLegal);
+onMounted(loadAdminLegal);
 
 /**
  * Imprint and privacy policy (§2.5.2): the frame says which is missing, as
@@ -59,7 +60,7 @@ const pageName = (page: 'imprint' | 'privacy'): string =>
 const links = computed(() =>
   legalLinks(legal.value, locale.value).map(({ page, url }) => ({
     page,
-    href: url ?? LEGAL_PATHS[page],
+    href: url ?? familyAppUrl(LEGAL_PATHS[page]),
     external: url !== null,
   })),
 );
@@ -133,7 +134,7 @@ watch(
     </main>
     <footer class="sb-admin__footer">
       <LanguageSwitch />
-      <VersionInfo />
+      <VersionInfo :source="adminAppInfo" />
       <nav v-if="links.length > 0" class="sb-admin__legal" :aria-label="t('admin.legal.footer')">
         <a
           v-for="link in links"

@@ -280,6 +280,45 @@ describe('admin sign-in through the provider', () => {
     assert.equal(refreshed.body.user.id, ADMIN.id);
   });
 
+  test('with ADMIN_URL the provider sends the browser back to the admin host', async (t) => {
+    if (!pool) return t.skip('no database');
+    const adminHost = 'admin.sevenbowls.example';
+    const moved = createApp({
+      api: {
+        pool,
+        keys,
+        config: testConfig({
+          RATE_LIMIT_ADMIN_AUTH_MAX: '100000',
+          ADMIN_URL: `https://${adminHost}`,
+        }),
+        oidc: { discovery, authorizationCodeGrant },
+      },
+    });
+    const started = await request(moved)
+      .get('/admin/api/v1/auth/oidc/start')
+      .set('Host', adminHost);
+    assert.equal(started.status, 302);
+    const location = new URL(started.headers.location as string);
+    const callback = `https://${adminHost}/admin/api/v1/auth/oidc/callback`;
+    assert.equal(location.searchParams.get('redirect_uri'), callback);
+    const state = location.searchParams.get('state')!;
+    exchange = verified('sub-moved');
+    const back = await request(moved)
+      .get(`/admin/api/v1/auth/oidc/callback?code=the-code&state=${state}`)
+      .set('Host', adminHost)
+      .set('Cookie', cookieOf(started, 'sb_admin_oidc')!.split(';')[0]!);
+    assert.equal(back.status, 302);
+    assert.equal(back.headers.location, '/admin/');
+    assert.doesNotMatch(cookieOf(back, 'sb_admin_refresh')!, /domain=/i);
+    // The code exchange got the admin host's callback.
+    assert.ok(String(grants.at(-1)?.[1]).startsWith(`${callback}?code=the-code`));
+    // On PUBLIC_URL's host the callback is not there at all.
+    const elsewhere = await request(moved)
+      .get('/admin/api/v1/auth/oidc/callback')
+      .set('Host', 'sevenbowls.example');
+    assert.equal(elsewhere.status, 404);
+  });
+
   test('once linked, the identity leads: a changed address still signs in, last use noted', async (t) => {
     if (!pool) return t.skip('no database');
     assert.equal(errorOf(await signIn(verified('sub-1'))), null);

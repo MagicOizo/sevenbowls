@@ -293,7 +293,7 @@ export function addRegistrationRoutes(router: Router, deps: ApiDeps): void {
                 name: admin.displayName,
                 familyName: registration.familyName,
                 slug: registration.slug,
-                link: mailLink(config.publicUrl, `/admin/families/${familyId}`),
+                link: mailLink(config.adminUrl, `/admin/families/${familyId}`),
               }),
             })
             // One admin's failure does not keep the others from hearing.

@@ -6,6 +6,7 @@ import LanguageSwitch from '../components/LanguageSwitch.vue';
 import SbLogo from '../design-system/components/SbLogo.vue';
 import { legal, legalLinks } from '../lib/legal';
 import { LEGAL_PATHS } from '../router/paths';
+import { familyAppUrl } from './instance';
 
 /**
  * The admin area before sign-in (decided 2026-12-18): one quiet, centred
@@ -15,12 +16,13 @@ import { LEGAL_PATHS } from '../router/paths';
  */
 const { t, locale } = useI18n();
 
-// The legal pages are the family app's (another SPA): plain links.
+// The legal pages are the family app's (another SPA, maybe on another
+// host with ADMIN_URL): plain, absolute links.
 const links = computed(() =>
   legalLinks(legal.value, locale.value).map(({ page, url }) => ({
     page,
     label: page === 'imprint' ? t('admin.legal.imprint') : t('admin.legal.privacy'),
-    href: url ?? LEGAL_PATHS[page],
+    href: url ?? familyAppUrl(LEGAL_PATHS[page]),
     external: url !== null,
   })),
 );

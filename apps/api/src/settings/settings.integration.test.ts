@@ -407,6 +407,33 @@ describe('system settings', () => {
       });
     });
 
+    test('with ADMIN_URL the admin redirect URI is on the admin host, the families’ stays', async (t) => {
+      if (!pool) return t.skip('no database');
+      const moved = createApp({
+        api: {
+          pool,
+          keys,
+          config: testConfig({ ADMIN_URL: 'https://admin.sevenbowls.example' }),
+        },
+      });
+      const response = await request(moved)
+        .get('/admin/api/v1/settings')
+        .set('Host', 'admin.sevenbowls.example')
+        .auth(await adminToken(), { type: 'bearer' });
+      assert.equal(response.status, 200, JSON.stringify(response.body));
+      const body = response.body as SettingsSnapshot;
+      assert.equal(
+        body.oidc.admin.redirectUri,
+        'https://admin.sevenbowls.example/admin/api/v1/auth/oidc/callback',
+      );
+      assert.equal(
+        body.oidc.family.redirectUri,
+        'https://sevenbowls.example/api/v1/auth/oidc/callback',
+      );
+      // The legal pages as the family app shows them, for the admin frame.
+      assert.deepEqual(body.legal, { imprint: {}, privacy: {} });
+    });
+
     test('switched on only with issuer, client ID and secret; nothing is stored otherwise', async (t) => {
       if (!pool) return t.skip('no database');
       const refused = await patch(app, {

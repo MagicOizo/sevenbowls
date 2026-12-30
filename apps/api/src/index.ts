@@ -103,12 +103,14 @@ async function main(): Promise<void> {
   console.log(`${PRODUCT_NAME} API listening on port ${String(config.port)}`);
   console.log(`Trusting X-Forwarded-For from: ${config.trustProxy.entries.join(', ')}`);
   const { enabled, allowedNetworks } = config.admin;
+  // With ADMIN_URL the line names the admin host, the one place it answers.
+  const area = config.adminHost === null ? '/admin/' : `${config.adminUrl}/admin/`;
   console.log(
     !enabled
-      ? 'Admin area /admin/ is switched off (ADMIN_ENABLED=false)'
+      ? `Admin area ${area} is switched off (ADMIN_ENABLED=false)`
       : allowedNetworks
-        ? `Admin area /admin/ open to: ${allowedNetworks.entries.join(', ')}`
-        : 'Admin area /admin/ open to every address; restrict it at the proxy or with ADMIN_ALLOWED_NETWORKS',
+        ? `Admin area ${area} open to: ${allowedNetworks.entries.join(', ')}`
+        : `Admin area ${area} open to every address; restrict it at the proxy or with ADMIN_ALLOWED_NETWORKS`,
   );
 
   // docker stop sends SIGTERM; close the listener so open requests can finish,

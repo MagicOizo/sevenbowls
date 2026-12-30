@@ -89,7 +89,7 @@ export function addFamilyTermsRoutes(router: Router, deps: ApiDeps): void {
               familyName: family.name,
               slug: family.slug,
               version,
-              link: mailLink(config.publicUrl, `/admin/families/${family.id}`),
+              link: mailLink(config.adminUrl, `/admin/families/${family.id}`),
             }),
           })
           // Audited by the mailer; one admin's failure does not keep the others from hearing.

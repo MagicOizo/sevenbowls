@@ -197,15 +197,19 @@ export function oidcTestStatusFrom(
   };
 }
 
-/** The page's view of every configuration. */
+/**
+ * The page's view of every configuration. `origins` says where each world
+ * lives: the admin configuration returns to ADMIN_URL (or PUBLIC_URL), the
+ * families' to PUBLIC_URL.
+ */
 export function oidcViews(
   settings: ResolvedSettings,
-  publicUrl: string,
+  origins: Readonly<Record<OidcConfigName, string>>,
 ): Record<OidcConfigName, OidcConfigView> {
   const views = {} as Record<OidcConfigName, OidcConfigView>;
   for (const name of OIDC_CONFIGS) {
     views[name] = {
-      redirectUri: oidcRedirectUri(publicUrl, CALLBACK_PATH[name]),
+      redirectUri: oidcRedirectUri(origins[name], CALLBACK_PATH[name]),
       missing: missingOidcFields(settings, name),
       lastTest: oidcTestStatusFrom(settings, name),
     };

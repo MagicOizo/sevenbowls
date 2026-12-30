@@ -257,6 +257,68 @@ describe('admin passkeys', () => {
     assert.ok(used.rows[0]?.last_used_at);
   });
 
+  test('with ADMIN_URL a passkey from before signs in on the admin host, and only there', async (t) => {
+    if (!pool) return t.skip('no database');
+    // Set up while the admin area still lived at PUBLIC_URL.
+    const { userId, authenticator } = await setUpAdmin('moved@example.test');
+    const adminHost = 'admin.sevenbowls.example';
+    const moved = createApp({
+      api: {
+        pool,
+        keys,
+        config: testConfig({
+          RATE_LIMIT_ADMIN_AUTH_MAX: '100000',
+          ADMIN_URL: `https://${adminHost}`,
+        }),
+        mailTransport,
+      },
+    });
+    const ceremony = async (as: SoftAuthenticator) => {
+      const started = await request(moved)
+        .post(`${BASE}/auth/passkey/options`)
+        .set('Host', adminHost)
+        .send({});
+      assert.equal(started.status, 200);
+      // The RP ID stays PUBLIC_URL's host: the passkey is the same.
+      assert.equal(started.body.options.rpId, 'sevenbowls.example');
+      return request(moved)
+        .post(`${BASE}/auth/passkey/verify`)
+        .set('Host', adminHost)
+        .send({
+          ceremonyId: started.body.ceremonyId,
+          response: as.authenticate(started.body.options),
+        });
+    };
+
+    // The browser on the admin host reports that origin.
+    const onAdminHost = new SoftAuthenticator(`https://${adminHost}`);
+    onAdminHost.credentials.push(...authenticator.credentials);
+    const response = await ceremony(onAdminHost);
+    assert.equal(response.status, 200, JSON.stringify(response.body));
+    assert.equal(response.body.user.id, userId);
+    // Host-only: no Domain, so the cookie never goes to PUBLIC_URL's host.
+    const cookies = response.headers['set-cookie'] as unknown as string[];
+    const cookie = cookies.find((c) => c.startsWith(`${REFRESH_COOKIE.admin.name}=`));
+    assert.ok(cookie);
+    assert.doesNotMatch(cookie, /domain=/i);
+
+    // An answer made on PUBLIC_URL's origin no longer counts.
+    const refused = await ceremony(authenticator);
+    assert.equal(refused.status, 401, JSON.stringify(refused.body));
+
+    // The setup links point to the admin host.
+    const invited = await request(moved)
+      .post(`${BASE}/admins`)
+      .set('Host', adminHost)
+      .auth((response.body as { accessToken: string }).accessToken, { type: 'bearer' })
+      .send({ email: 'next@example.test', displayName: 'Next', locale: 'en' });
+    assert.equal(invited.status, 201, JSON.stringify(invited.body));
+    assert.match(
+      (invited.body as AdminInvitationAnswer).link,
+      /^https:\/\/admin\.sevenbowls\.example\/admin\/setup#[\w-]+$/,
+    );
+  });
+
   test('every failed sign-in gets the same answer', async (t) => {
     if (!pool) return t.skip('no database');
     const { userId, authenticator } = await setUpAdmin('fail@example.test');

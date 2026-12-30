@@ -165,8 +165,8 @@ describe('the terms of use in the admin area (Slice 38)', () => {
     expect(calls.find((call) => call.path === '/admin/api/v1/terms/publish')?.body).toEqual({
       effectiveOn: TODAY,
     });
-    // The family app's footer and forms learn of it at once.
-    expect(calls.at(-1)?.path).toBe('/api/v1/terms');
+    // Not the family API: on a host of its own (ADMIN_URL) it is not there.
+    expect(calls.some((call) => call.path.startsWith('/api/v1/terms'))).toBe(false);
     expect(wrapper.text()).toContain('Fassung 1 ist veröffentlicht.');
     expect(wrapper.text()).toContain('Entwurf für Fassung 2');
     expect(wrapper.find('a[href="blob:preview"]').exists()).toBe(false);
@@ -190,7 +190,9 @@ describe('the terms of use in the admin area (Slice 38)', () => {
     );
     const wrapper = await mountTerms();
     expect(wrapper.text()).toContain('Fassung 1 · gültig ab');
-    expect(wrapper.find('a[href="/api/v1/terms/1/pdf?lang=de"]').exists()).toBe(true);
+    expect(
+      wrapper.find(`a[href="${window.location.origin}/api/v1/terms/1/pdf?lang=de"]`).exists(),
+    ).toBe(true);
     const date = wrapper.get('input[type="date"]');
     expect(date.attributes('min')).toBe(earliest);
     expect((date.element as HTMLInputElement).value).toBe(earliest);
