@@ -4,10 +4,17 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 
 import { i18n } from '../lib/i18n';
 import { resetLegal } from '../lib/legal';
+import { resetTerms } from '../lib/terms';
 import { resetSession } from '../lib/session';
 import { followPageTitle, guardSession, routes } from '../router';
 import { axeViolations } from '../test/axe';
-import { type Call, sessionAnswer, stubFamilyApi } from '../test/family-api';
+import {
+  type Call,
+  sessionAnswer,
+  stubFamilyApi,
+  termsAnswer,
+  termsVersion,
+} from '../test/family-api';
 
 let stopTitle: (() => void) | undefined;
 
@@ -68,6 +75,7 @@ describe('registering a family', () => {
   afterEach(() => {
     stopTitle?.();
     resetLegal();
+    resetTerms();
     resetSession();
     vi.unstubAllGlobals();
     i18n.global.locale.value = 'de';
@@ -157,6 +165,60 @@ describe('registering a family', () => {
     await flushPromises();
     expect(wrapper.text()).toContain('schon vergeben');
     expect(wrapper.get('h1').text()).toBe('Neue Familie anlegen');
+    wrapper.unmount();
+  });
+
+  test('the terms of use are agreed to as the family admin, and their version goes along (Slice 38)', async () => {
+    let latest = 1;
+    const calls = stubFamilyApi({
+      registration: true,
+      terms: termsAnswer(termsVersion(1, '2026-10-01T00:00:00Z')),
+      handler: (call) => {
+        if (call.path === '/api/v1/terms' && latest === 2) {
+          return Response.json(
+            termsAnswer(
+              termsVersion(1, '2026-10-01T00:00:00Z'),
+              termsVersion(2, '2027-03-01T00:00:00Z'),
+            ),
+          );
+        }
+        if (call.path === '/api/v1/registration/request') {
+          const sent = (call.body as { terms?: { version: number } }).terms;
+          return sent?.version === latest
+            ? Response.json({ id: 'gAAAAAAAAAAA' }, { status: 202 })
+            : error(409, 'terms_changed', { version: latest });
+        }
+        return undefined;
+      },
+    });
+    const { wrapper } = await mountAt('/register');
+    expect(wrapper.text()).toContain(
+      'Als Familien-Admin bin ich dafür verantwortlich, wie meine Familie Sevenbowls nutzt.',
+    );
+    expect(wrapper.get('a[href="/nutzungsbedingungen"]').attributes('target')).toBe('_blank');
+    await fillForm(wrapper);
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+    expect(wrapper.text()).toContain('Bitte stimme den Nutzungsbedingungen zu.');
+    expect(sentTo(calls, '/api/v1/registration/request')).toBeUndefined();
+
+    // Version 2 announced while the form was open.
+    latest = 2;
+    await wrapper.get('input[type="checkbox"]').setValue(true);
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+    expect(wrapper.text()).toContain('haben sich gerade geändert');
+    expect(wrapper.text()).toContain('(Fassung 2)');
+    expect(wrapper.find('a[href="/nutzungsbedingungen?fassung=2"]').exists()).toBe(true);
+
+    await wrapper.get('input[type="checkbox"]').setValue(true);
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+    expect(sentTo(calls, '/api/v1/registration/request')).toMatchObject({
+      terms: { version: 2, locale: 'de' },
+    });
+    expect(wrapper.get('h1').text()).toBe('Adresse bestätigen');
+    expect(await axeViolations(document.body)).toEqual([]);
     wrapper.unmount();
   });
 

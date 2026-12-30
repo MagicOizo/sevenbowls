@@ -5,7 +5,8 @@ import { useI18n } from 'vue-i18n';
 import LanguageSwitch from '../components/LanguageSwitch.vue';
 import SbLogo from '../design-system/components/SbLogo.vue';
 import { legal, legalLinks, loadLegal } from '../lib/legal';
-import { LEGAL_PATHS } from '../router/paths';
+import { loadTerms, terms } from '../lib/terms';
+import { LEGAL_PATHS, TERMS_PATH } from '../router/paths';
 
 /**
  * The frame of signing in to a family (Slice 8, after the admin area's sign-in
@@ -15,7 +16,10 @@ import { LEGAL_PATHS } from '../router/paths';
  */
 const { t, locale } = useI18n();
 
-onMounted(loadLegal);
+onMounted(() => {
+  void loadLegal();
+  void loadTerms();
+});
 
 const links = computed(() =>
   legalLinks(legal.value, locale.value).map(({ page, url }) => ({
@@ -24,6 +28,11 @@ const links = computed(() =>
     href: url ?? undefined,
     to: url === null ? LEGAL_PATHS[page] : undefined,
   })),
+);
+
+/** The terms of use, once a version is published (Slice 38). */
+const termsLink = computed(() =>
+  terms.value && terms.value.versions.length > 0 ? TERMS_PATH : null,
 );
 </script>
 
@@ -37,11 +46,16 @@ const links = computed(() =>
     </main>
     <footer class="sb-auth__footer">
       <LanguageSwitch />
-      <nav v-if="links.length > 0" class="sb-auth__legal" :aria-label="t('footer.legal')">
+      <nav
+        v-if="links.length > 0 || termsLink"
+        class="sb-auth__legal"
+        :aria-label="t('footer.legal')"
+      >
         <template v-for="link in links" :key="link.page">
           <RouterLink v-if="link.to" :to="link.to">{{ link.label }}</RouterLink>
           <a v-else :href="link.href" rel="noopener noreferrer">{{ link.label }}</a>
         </template>
+        <RouterLink v-if="termsLink" :to="termsLink">{{ t('footer.terms') }}</RouterLink>
       </nav>
     </footer>
   </div>

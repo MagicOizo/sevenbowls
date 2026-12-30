@@ -12,6 +12,7 @@ import { providerCacheOf } from '../oidc/providers.js';
 import { addAdminPasskeyAuthRoutes, addAdminPasskeyRoutes } from '../passkeys/admin-routes.js';
 import { createCeremonyStore } from '../passkeys/ceremonies.js';
 import { addSettingsRoutes } from '../settings/routes.js';
+import { addTermsAdminRoutes } from '../terms/admin-routes.js';
 
 /**
  * The server-admin API under /admin/api/v1 (Notes/sevenbowls-plan.md §2.5.1):
@@ -39,6 +40,7 @@ export function createAdminRouter(deps: ApiDeps): Router {
   addAdminOidcRoutes(router, deps, providers);
   addAdminAccountRoutes(router, deps);
   addSettingsRoutes(router, deps, providers);
+  addTermsAdminRoutes(router, deps);
   addFamilyAdminRoutes(router, deps);
   return router;
 }

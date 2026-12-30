@@ -37,6 +37,8 @@ import {
   mayRequestLoginCode,
   redeemLoginLink,
 } from './login-codes.js';
+import { requireTermsConsent, termsConsentSchema } from '../terms/consent.js';
+import { recordTermsAcceptance } from '../terms/repository.js';
 import { isLocalSignInOpen, localSignInClosedError } from './local-sign-in.js';
 import { type AuthUser, findFamilyUserByEmail, findUserById } from './repository.js';
 import { sendSession } from './session-routes.js';
@@ -74,6 +76,9 @@ const requestSchema = z.object({ slug: slugSchema, email: emailSchema });
 const verifySchema = z.object({ slug: slugSchema, email: emailSchema, code: z.string().max(20) });
 
 const tokenSchema = z.object({ token: z.string().min(1).max(100) });
+
+/** Accepting an invitation: the token, and the agreement to the terms of use (Slice 38). */
+const acceptSchema = tokenSchema.extend({ terms: termsConsentSchema.optional() });
 
 const codeInvalid = (): ApiError =>
   new ApiError(401, ERROR_CODES.LOGIN_CODE_INVALID, 'This code or link does not work');
@@ -263,7 +268,7 @@ export function addFamilyLoginRoutes(router: Router, deps: ApiDeps): void {
   });
 
   router.post('/auth/invitation/accept', async (req, res) => {
-    const { token } = parseBody(tokenSchema, req.body);
+    const { token, terms } = parseBody(acceptSchema, req.body);
     const accepted = await withTransaction(pool, async (client) => {
       // Under lock: two tabs with the same link accept once.
       const invitation = await findAcceptableInvitation(client, token, { lock: true });
@@ -275,7 +280,18 @@ export function addFamilyLoginRoutes(router: Router, deps: ApiDeps): void {
       ) {
         return 'closed' as const;
       }
+      // Every member agrees to the terms in force (Slice 38); a 409 rolls back.
+      const agreed = await requireTermsConsent(client, terms);
       await acceptInvitation(client, invitation);
+      if (agreed !== null) {
+        await recordTermsAcceptance(client, {
+          userId: invitation.userId,
+          familyId: invitation.familyId,
+          versions: agreed.versions,
+          locale: agreed.consent.locale,
+          context: 'invitation',
+        });
+      }
       const user = await findUserById(client, invitation.userId);
       if (!user) throw new Error(`User ${invitation.userId} vanished while accepting`);
       const session = await issueSession(client, keys, 'family', user, originOf(req, 'invitation'));

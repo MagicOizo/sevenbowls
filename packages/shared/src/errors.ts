@@ -158,6 +158,15 @@ export const ERROR_CODES = {
    * bound (Slice 37); `details.max` is the bound in days.
    */
   RETENTION_ABOVE_SERVER_MAX: 'retention_above_server_max',
+  /**
+   * The terms of use one agreed to are not the latest any more, or none was
+   * agreed to (Slice 38): read them again; `details.version` is the latest.
+   */
+  TERMS_CHANGED: 'terms_changed',
+  /** A version of the terms takes effect too early (Slice 38); `details.earliest` is the first day allowed. */
+  TERMS_NOTICE_TOO_SHORT: 'terms_notice_too_short',
+  /** There is no draft of the terms to publish or show (Slice 38). */
+  TERMS_NO_DRAFT: 'terms_no_draft',
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];

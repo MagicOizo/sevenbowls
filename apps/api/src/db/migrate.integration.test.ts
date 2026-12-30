@@ -34,6 +34,8 @@ const EXPECTED_TABLES = [
   'shopping_plan_entries',
   'system_settings',
   'tags',
+  'terms_decisions',
+  'terms_versions',
   'users',
 ];
 

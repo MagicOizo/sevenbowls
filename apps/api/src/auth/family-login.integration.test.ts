@@ -21,7 +21,15 @@ import type { Pool } from '../db/pool.js';
 import { issueInvitation } from '../families/invitations.js';
 import type { MailTransport } from '../mail/mailer.js';
 import { SoftAuthenticator } from '../test/authenticator.js';
-import { TEST_PUBLIC_URL, insertUsers, testConfig, USERS } from '../test/fixtures.js';
+import {
+  TEST_PUBLIC_URL,
+  clearTestTerms,
+  daysAgo,
+  insertUsers,
+  publishTestTerms,
+  testConfig,
+  USERS,
+} from '../test/fixtures.js';
 import { FAMILY_A, FAMILY_B, migratedWithAppRole, openTestDatabase } from '../test/harness.js';
 import { REFRESH_COOKIE } from './http.js';
 import { createSigningKeys } from './tokens.js';
@@ -325,6 +333,43 @@ describe('family sign-in', () => {
       for (const answer of [await accept(token), await info(token)]) {
         assert.equal(answer.status, 400);
         assert.equal(answer.body.error.code, ERROR_CODES.INVITATION_INVALID);
+      }
+    });
+
+    test('under terms of use, accepting needs the agreement to the latest version (Slice 38)', async (t) => {
+      if (!owner) return t.skip('no database');
+      await publishTestTerms(owner, 1, daysAgo(30));
+      await publishTestTerms(owner, 2, daysAgo(-45), { summaryDe: 'Neu' });
+      try {
+        const { token } = await invite();
+        const send = (terms?: object) =>
+          request(app)
+            .post('/api/v1/auth/invitation/accept')
+            .send({ token, ...(terms ? { terms } : {}) });
+        for (const refused of [await send(), await send({ version: 1, locale: 'de' })]) {
+          assert.equal(refused.status, 409, JSON.stringify(refused.body));
+          assert.equal(refused.body.error.code, ERROR_CODES.TERMS_CHANGED);
+          assert.equal(refused.body.error.details.version, 2);
+        }
+        const pending = await owner.query('SELECT status FROM users WHERE id = $1', [INVITEE.id]);
+        assert.equal(pending.rows[0]?.status, 'pending', 'nothing happened');
+
+        const accepted = await send({ version: 2, locale: 'de' });
+        assert.equal(accepted.status, 200, JSON.stringify(accepted.body));
+        const decisions = await owner.query<{
+          version: number;
+          context: string;
+          family_id: string;
+        }>(
+          `SELECT version, context, family_id FROM terms_decisions WHERE user_id = $1 ORDER BY version`,
+          [INVITEE.id],
+        );
+        assert.deepEqual(decisions.rows, [
+          { version: 1, context: 'invitation', family_id: FAMILY_A.id },
+          { version: 2, context: 'invitation', family_id: FAMILY_A.id },
+        ]);
+      } finally {
+        await clearTestTerms(owner);
       }
     });
 

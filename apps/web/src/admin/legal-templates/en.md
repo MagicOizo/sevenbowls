@@ -22,6 +22,11 @@ name and e-mail address. Until a code confirms the address these details are kep
 their own; unconfirmed requests are deleted after a day. The operators of the instance learn the
 name and slug of every new family by mail (Art. 6(1)(b) GDPR).
 
+**Agreement to the terms of use:** whoever registers a family or accepts an invitation agrees to
+the terms of use. For this the member, the family, the version, the language, the time and the
+occasion (registration, invitation) are stored – as proof of who agreed to which version
+(Art. 6(1)(b) and (f) GDPR). These details are deleted with the member or the family.
+
 **The family's content:** dishes, week plans and shopping lists you enter yourselves. Only the
 members of your family can see them; the database keeps families apart, and the app's server
 administration shows no family's content.

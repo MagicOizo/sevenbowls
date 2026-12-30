@@ -158,6 +158,8 @@ export interface FamilyOidcInput {
  *  - `account_inactive`: the account is disabled or not yet set up;
  *  - `invitation_invalid`: the invitation taken to the provider was accepted,
  *    withdrawn or ran out meanwhile (families only, Slice 26);
+ *  - `terms_changed`: terms of use took effect while the invitation was at
+ *    the provider; the page asks for the agreement again (Slice 38);
  *  - `rate_limited`: too many sign-ins from this address for now.
  */
 export const OIDC_LOGIN_FAILURES = [
@@ -172,6 +174,7 @@ export const OIDC_LOGIN_FAILURES = [
   'identity_conflict',
   'account_inactive',
   'invitation_invalid',
+  'terms_changed',
   'rate_limited',
   'failed',
 ] as const;

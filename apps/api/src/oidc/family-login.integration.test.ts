@@ -13,7 +13,16 @@ import { issueSession } from '../auth/sessions.js';
 import { createSigningKeys } from '../auth/tokens.js';
 import type { Pool } from '../db/pool.js';
 import { issueInvitation } from '../families/invitations.js';
-import { TEST_ORIGIN, TEST_PUBLIC_URL, USERS, insertUsers, testConfig } from '../test/fixtures.js';
+import {
+  TEST_ORIGIN,
+  TEST_PUBLIC_URL,
+  USERS,
+  clearTestTerms,
+  daysAgo,
+  insertUsers,
+  publishTestTerms,
+  testConfig,
+} from '../test/fixtures.js';
 import { FAMILY_A, FAMILY_B, migratedWithAppRole, openTestDatabase } from '../test/harness.js';
 
 const keys = createSigningKeys();
@@ -451,6 +460,70 @@ describe('family sign-in through the provider', () => {
     assert.equal(accepted.rowCount, 1);
     // And from now on the identity signs in, without an invitation.
     assert.equal(errorOf(await signIn({ iss: ISSUER, sub: 'invited-sub' })), null);
+  });
+
+  test('under terms of use the invitation carries the agreement through the provider (Slice 38)', async (t) => {
+    if (!pool) return t.skip('no database');
+    await publishTestTerms(owner!, 1, daysAgo(5));
+    try {
+      const { token } = await invite();
+      // Without the agreement the start is refused, like the local accept.
+      const refused = await request(app)
+        .post('/api/v1/auth/oidc/start')
+        .send({ invitation: token });
+      assert.equal(refused.status, 409);
+      assert.equal(refused.body.error.code, 'terms_changed');
+
+      const started = Date.now();
+      const response = await signIn(
+        { iss: ISSUER, sub: 'invited-sub', email: 'private@elsewhere.example' },
+        { invitation: token, terms: { version: 1, locale: 'en' } },
+      );
+      assert.deepEqual(outcomeOf(response), { page: '/', error: null });
+      const decisions = await owner!.query<{
+        user_id: string;
+        family_id: string;
+        version: number;
+        context: string;
+        locale: string;
+        decided_at: Date;
+      }>('SELECT user_id, family_id, version, context, locale, decided_at FROM terms_decisions');
+      assert.equal(decisions.rows.length, 1);
+      const [row] = decisions.rows;
+      assert.deepEqual(
+        { ...row, decided_at: undefined },
+        {
+          user_id: INVITED_A.id,
+          family_id: FAMILY_A.id,
+          version: 1,
+          context: 'invitation',
+          locale: 'en',
+          decided_at: undefined,
+        },
+      );
+      assert.ok(Math.abs(row!.decided_at.getTime() - started) < 5000, 'when it was given');
+    } finally {
+      await clearTestTerms(owner!);
+    }
+  });
+
+  test('terms that take effect while the invitation is at the provider: asked again', async (t) => {
+    if (!pool) return t.skip('no database');
+    try {
+      const { token } = await invite();
+      const flow = await start({ invitation: token });
+      await publishTestTerms(owner!, 1, daysAgo(1));
+      exchange = { iss: ISSUER, sub: 'invited-sub' };
+      assert.deepEqual(outcomeOf(await back(flow)), { page: LOGIN_A, error: 'terms_changed' });
+      const user = await owner!.query<{ status: string }>(
+        'SELECT status FROM users WHERE id = $1',
+        [INVITED_A.id],
+      );
+      assert.equal(user.rows[0]?.status, 'pending');
+      assert.deepEqual(await identities(), [], 'nothing linked');
+    } finally {
+      await clearTestTerms(owner!);
+    }
   });
 
   test('an invitation used up meanwhile, or an identity taken by another member: refused', async (t) => {

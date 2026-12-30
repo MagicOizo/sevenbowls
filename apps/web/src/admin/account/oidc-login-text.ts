@@ -19,6 +19,7 @@ const FAILURE_KEYS: Readonly<Record<OidcLoginFailure, string>> = {
   account_inactive: 'admin.session.oidcFailure.account_inactive',
   // Only a family's way back takes an invitation along (Slice 26).
   invitation_invalid: 'admin.session.oidcFailure.invitation_invalid',
+  terms_changed: 'admin.session.oidcFailure.terms_changed',
   rate_limited: 'admin.session.oidcFailure.rate_limited',
   failed: 'admin.session.oidcFailure.failed',
 };

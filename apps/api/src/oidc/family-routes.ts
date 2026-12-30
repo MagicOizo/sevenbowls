@@ -31,11 +31,14 @@ import {
 } from '../lib/audit.js';
 import { parseBody } from '../passkeys/shared.js';
 import { readSettings } from '../settings/repository.js';
+import { requireTermsConsent, termsConsentSchema } from '../terms/consent.js';
+import { readTerms, recordTermsAcceptance, versionsAgreedAt } from '../terms/repository.js';
 import {
   FLOW_TTL_SECONDS,
   type ProviderCache,
   beginSignIn,
   finishSignIn,
+  type FlowState,
   signFlowState,
   verifyFlowState,
 } from './flow.js';
@@ -71,7 +74,9 @@ export const FAMILY_FLOW_COOKIE = { name: 'sb_oidc', path: '/api/v1/auth/oidc' }
 
 const startSchema = z.union([
   z.object({ slug: z.string().max(100) }).strict(),
-  z.object({ invitation: z.string().min(1).max(100) }).strict(),
+  z
+    .object({ invitation: z.string().min(1).max(100), terms: termsConsentSchema.optional() })
+    .strict(),
 ]);
 
 function flowCookieOptions(secure: boolean): CookieOptions {
@@ -138,10 +143,14 @@ export function addFamilyOidcRoutes(router: Router, deps: ApiDeps, providers: Pr
     const body = parseBody(startSchema, req.body);
     let family: FamilySignInTarget | null;
     let invitationId: string | undefined;
+    let terms: FlowState['terms'];
     if ('invitation' in body) {
       const invitation = await findAcceptableInvitation(pool, body.invitation);
       if (invitation === null) throw refuse(req, 'invitation_invalid');
       invitationId = invitation.id;
+      // Agreed on the invitation page (Slice 38), recorded on the way back.
+      const agreed = await requireTermsConsent(pool, body.terms);
+      if (agreed !== null) terms = { ...agreed.consent, at: Date.now() };
       family = await findActiveFamilySignIn(pool, { id: invitation.familyId });
     } else {
       const slug = body.slug.toLowerCase();
@@ -163,6 +172,7 @@ export function addFamilyOidcRoutes(router: Router, deps: ApiDeps, providers: Pr
     const { url, flow } = await beginSignIn(configuration, 'family', redirectUri, {
       family: family.id,
       ...(invitationId !== undefined ? { invitation: invitationId } : {}),
+      ...(terms !== undefined ? { terms } : {}),
     });
     res.cookie(FAMILY_FLOW_COOKIE.name, await signFlowState(keys.family, flow), {
       ...flowCookieOptions(secure),
@@ -253,6 +263,14 @@ export function addFamilyOidcRoutes(router: Router, deps: ApiDeps, providers: Pr
         if (invitation?.familyId !== familyId) {
           return { ok: false as const, reason: 'invitation_invalid' as const, userId: null };
         }
+        // The terms agreed to at the start; none while none were in force
+        // then — but if some are now, the start must be made again.
+        const terms = flow.terms;
+        if (terms === undefined) {
+          if ((await readTerms(client)).current !== null) {
+            return { ok: false as const, reason: 'terms_changed' as const, userId: null };
+          }
+        }
         if (!(await linkInvitedIdentity(client, invitation.userId, identity))) {
           return {
             ok: false as const,
@@ -261,6 +279,16 @@ export function addFamilyOidcRoutes(router: Router, deps: ApiDeps, providers: Pr
           };
         }
         await acceptInvitation(client, invitation);
+        if (terms !== undefined) {
+          await recordTermsAcceptance(client, {
+            userId: invitation.userId,
+            familyId,
+            versions: await versionsAgreedAt(client, terms, new Date(terms.at)),
+            locale: terms.locale,
+            context: 'invitation',
+            at: new Date(terms.at),
+          });
+        }
         const user = await findUserById(client, invitation.userId);
         if (!user) throw new Error(`User ${invitation.userId} vanished while accepting`);
         const session = await issueSession(client, keys, 'family', user, originOf(req, 'oidc'));

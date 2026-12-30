@@ -109,7 +109,7 @@ describe('system settings', () => {
     assert.deepEqual(body.hints, {
       mailFromDiffersFromUser: false,
       legalMissing: ['imprint', 'privacy'],
-      registrationProblems: ['disabled', 'mail', 'privacy'],
+      registrationProblems: ['disabled', 'mail', 'privacy', 'terms'],
     });
     assert.equal(response.headers['cache-control'], 'no-store');
   });

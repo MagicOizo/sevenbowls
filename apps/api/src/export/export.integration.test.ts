@@ -18,7 +18,7 @@ import { createFileSigner } from '../files/signing.js';
 import { createDirectoryStore } from '../files/store.js';
 import { generateId } from '../lib/ids.js';
 import { PDF, photo } from '../test/files.js';
-import { TEST_ORIGIN, insertUsers, testConfig, USERS } from '../test/fixtures.js';
+import { TEST_ORIGIN, insertUsers, publishTestTerms, testConfig, USERS } from '../test/fixtures.js';
 import { FAMILY_A, FAMILY_B, migratedWithAppRole, openTestDatabase } from '../test/harness.js';
 import { readZip } from '../test/zip.js';
 import type { FamilyDocument } from './family-export.js';
@@ -255,6 +255,13 @@ describe('export of a family', () => {
       `INSERT INTO family_oidc_providers (family_id, issuer, client_id, client_secret, button_label)
        VALUES ($1, 'https://login.example', 'sevenbowls', $2, 'Login')`,
       [FAMILY_A.id, SECRETS.clientSecret],
+    );
+    // The agreement to the terms of use (Slice 38), and the neighbour's, which stays out.
+    await publishTestTerms(owner, 1, new Date());
+    await owner.query(
+      `INSERT INTO terms_decisions (user_id, family_id, version, decision, context, locale)
+       VALUES ($1, $2, 1, 'accepted', 'invitation', 'de'), ($3, $4, 1, 'accepted', 'registration', 'de')`,
+      [USERS.familyAdmin.id, FAMILY_A.id, NEIGHBOUR.id, FAMILY_B.id],
     );
     const url = await linkFor(USERS.familyAdmin.id);
     let response!: request.Response;

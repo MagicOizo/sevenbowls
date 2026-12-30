@@ -7,6 +7,7 @@ import {
   FAMILY_OIDC_CALLBACK_PATH,
   type LegalPage,
   OIDC_ERROR_PARAM,
+  TERMS_PATH,
 } from '@sevenbowls/shared';
 import express, { type Express, type Request, type Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
@@ -20,6 +21,8 @@ import type { Audience } from './auth/tokens.js';
 import type { RateLimit } from './config/env.js';
 import { errorHandler, notFoundHandler, sendNotFound } from './lib/error-handler.js';
 import { legalPageOf, legalShellReader, sendLegalPage } from './legal/page.js';
+import { TERMS_ADMIN_PATH } from './terms/admin-routes.js';
+import { sendTermsPage } from './terms/page.js';
 import { maintenanceGate } from './lib/maintenance.js';
 import { createOidcProviders } from './oidc/providers.js';
 import { versionRouter } from './routes/version.js';
@@ -108,9 +111,16 @@ const SETTINGS_PATH = '/admin/api/v1/settings';
  */
 export const SETTINGS_BODY_LIMIT = '512kb';
 
-/** Whether a path is the settings route or below it; Express matches without case. */
+/** The routes behind the admin gate that take {@link SETTINGS_BODY_LIMIT}. */
+const LARGE_BODY_PATHS = [SETTINGS_PATH, TERMS_ADMIN_PATH];
+
+/**
+ * Whether a path takes the larger body: the settings route, and the terms of
+ * use (two texts of 60 000 characters, Slice 38). Express matches without case.
+ */
 function isSettingsPath(path: string): boolean {
-  return path.toLowerCase().startsWith(SETTINGS_PATH);
+  const lower = path.toLowerCase();
+  return LARGE_BODY_PATHS.some((prefix) => lower.startsWith(prefix));
 }
 
 /**
@@ -133,6 +143,7 @@ const NOT_SPA_PREFIXES = ['/api/', '/admin/'];
 export type SpaAnswer =
   | { page: 'index.html' | 'admin/index.html' }
   | { legal: LegalPage }
+  | { terms: true }
   | { redirect: string }
   | 'not-found'
   | 'api';
@@ -152,7 +163,8 @@ function isAdminPage(answer: SpaAnswer): boolean {
  *    rule `PathPrefix(/admin)` blocks such paths too, and the app does not
  *    answer them with the family app either (operating notes, 2026-12-17);
  *  - `/api/…` and `/admin/api/…` → on to the API's own 404;
- *  - a legal page → the family app with the text already in it (Slice 36);
+ *  - a legal page → the family app with the text already in it (Slice 36),
+ *    the terms of use too (Slice 38);
  *  - every other path → the family app.
  */
 export function spaAnswerFor(path: string): SpaAnswer {
@@ -162,6 +174,7 @@ export function spaAnswerFor(path: string): SpaAnswer {
   if (path.startsWith('/admin')) return 'not-found';
   const legal = legalPageOf(path);
   if (legal !== null) return { legal };
+  if (path === TERMS_PATH) return { terms: true };
   return { page: 'index.html' };
 }
 
@@ -282,7 +295,7 @@ export function createApp(options: AppOptions = {}): Express {
     // First under /admin/, even before maintenance: a blocked address learns
     // nothing, not even that a restore is running.
     app.use('/admin', createAdminGate(api.config.admin));
-    app.use(SETTINGS_PATH, express.json({ limit: SETTINGS_BODY_LIMIT }));
+    app.use(LARGE_BODY_PATHS, express.json({ limit: SETTINGS_BODY_LIMIT }));
   }
 
   // Before every route, so nothing reaches the database while a restore runs.
@@ -349,6 +362,9 @@ export function createApp(options: AppOptions = {}): Express {
       } else if ('legal' in answer) {
         // Without the API (header tests) there is no text to put in: the bare app.
         if (api) await sendLegalPage(req, res, api.pool, shell, answer.legal);
+        else res.sendFile(join(webRoot, 'index.html'));
+      } else if ('terms' in answer) {
+        if (api) await sendTermsPage(req, res, api.pool, shell);
         else res.sendFile(join(webRoot, 'index.html'));
       } else {
         res.sendFile(join(webRoot, answer.page));

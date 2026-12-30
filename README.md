@@ -459,6 +459,24 @@ advice: fill in the controller, the hosting and the retention periods (see Reten
 check it for your instance. Markdown is shown without raw HTML and without images; links go only to http(s), mail
 addresses and this site.
 
+### Terms of use
+
+Unlike the imprint and the privacy policy, the terms of use are an agreement, kept in **versions**
+at `/admin/terms`: a draft per language in Markdown (a non-binding template is there to start
+from), a preview, a PDF preview, then **publish** for the day it takes effect. A published version
+never changes again — the database refuses it — and its PDFs, made once when it is published, stay
+in its row (and so in the backup). The first version may take effect at once; every later one needs
+a summary of its changes and six full weeks of notice, counted in Europe/Berlin days.
+
+Anyone reads them without signing in at `/nutzungsbedingungen`, also without JavaScript as above,
+with their PDFs at `/api/v1/terms/<version>/pdf?lang=de|en`, the version announced next and every
+earlier one (`?fassung=<version>`); the footer links them once a version is published.
+
+Whoever registers a family agrees to the latest version as its family admin, and every member
+agrees when they accept an invitation — with code and passkey as with the provider. The agreement is
+stored per person and version with family, language, time and occasion, and is part of the
+family's export. An instance without terms in force asks nobody, but offers no self-registration.
+
 ### Retention
 
 Deleted things are kept until somebody removes them for good, unless a retention says otherwise.

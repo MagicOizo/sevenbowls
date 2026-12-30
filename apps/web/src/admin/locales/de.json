@@ -6,6 +6,7 @@
     "nav": {
       "families": "Familien",
       "settings": "Einstellungen",
+      "terms": "Nutzungsbedingungen",
       "admins": "Admins",
       "account": "Konto"
     },
@@ -30,6 +31,7 @@
         "identity_conflict": "Dieses Konto ist schon mit einer anderen Identität beim Anmeldedienst verknüpft. Melde dich mit einem Passkey an und löse die Verknüpfung in der Liste der Server-Admins.",
         "account_inactive": "Dieses Konto ist gesperrt oder noch nicht eingerichtet. Löse zuerst deinen Einrichtungslink ein.",
         "invitation_invalid": "Diese Einladung gilt nicht mehr.",
+        "terms_changed": "Inzwischen gelten neue Nutzungsbedingungen. Versuche es noch einmal.",
         "rate_limited": "Zu viele Anmeldeversuche in kurzer Zeit. Warte ein paar Minuten und versuche es dann noch einmal.",
         "failed": "Die Anmeldung über den Anmeldedienst hat nicht geklappt. Versuche es noch einmal."
       }
@@ -178,7 +180,8 @@
         "limitInvalid": "Eine ganze Zahl zwischen 1 und {max}.",
         "problem": {
           "mail": "Der Mail-Versand ist nicht eingerichtet – der Bestätigungscode kommt per Mail.",
-          "privacy": "Es fehlt die Datenschutzerklärung; das Formular verweist vor dem Absenden auf sie."
+          "privacy": "Es fehlt die Datenschutzerklärung; das Formular verweist vor dem Absenden auf sie.",
+          "terms": "Es gilt noch keine Fassung der Nutzungsbedingungen – wer sich registriert, stimmt ihnen als Familien-Admin zu (Bereich „Nutzungsbedingungen“)."
         }
       },
       "errors": {
@@ -238,6 +241,57 @@
       "missing": "Es fehlt: {pages}. Für eine Instanz, die aus dem Internet erreichbar ist, ist das Pflicht.",
       "missingLink": "Zu den Einstellungen",
       "footer": "Rechtliches"
+    },
+    "terms": {
+      "intro": "Anders als Impressum und Datenschutzerklärung sind die Nutzungsbedingungen ein Vertrag: Sie entstehen als Entwurf, werden für einen Tag veröffentlicht und danach nie mehr geändert. Wer eine Familie registriert oder eine Einladung annimmt, stimmt der neuesten Fassung zu. Ohne gültige Fassung ist keine Selbstregistrierung möglich.",
+      "loading": "Wird geladen …",
+      "loadFailed": "Die Nutzungsbedingungen ließen sich nicht laden.",
+      "retry": "Noch einmal",
+      "versions": "Veröffentlichte Fassungen",
+      "none": "Noch keine Fassung veröffentlicht.",
+      "versionLine": "Fassung {version} · gültig ab {date}",
+      "status": {
+        "current": "gilt",
+        "upcoming": "angekündigt",
+        "earlier": "frühere Fassung"
+      },
+      "publishedOn": "veröffentlicht am {date}",
+      "page": "Seite",
+      "pdf": "PDF ({language})",
+      "draft": "Entwurf für Fassung {version}",
+      "draftFirst": "Die erste Fassung darf sofort gelten.",
+      "draftNext": "Eine neue Fassung muss sechs volle Wochen vor ihrem Inkrafttreten angekündigt werden.",
+      "text": "Text (Markdown)",
+      "textHint": "Fassung und Datum des Inkrafttretens setzt Sevenbowls in den Kopf von Seite und PDF, sie gehören nicht in den Text.",
+      "summary": "Änderungen in Kürze",
+      "summaryHint": "Pflicht ab Fassung 2: steht auf der Seite und in der Ankündigung an die Familien-Admins.",
+      "summaryFirst": "Bei der ersten Fassung bleibt das Feld leer.",
+      "save": "Entwurf speichern",
+      "saved": "Entwurf gespeichert.",
+      "makePdf": "PDF-Vorschau erzeugen",
+      "openPdf": "PDF-Vorschau öffnen",
+      "templateHint": "Die Vorlage ist unverbindlich und keine Rechtsberatung. Sie lässt sich nur in ein leeres Feld einfügen.",
+      "discard": "Entwurf verwerfen",
+      "discardTitle": "Entwurf verwerfen?",
+      "discardText": "Der Entwurf wird in beiden Sprachen gelöscht. Veröffentlichte Fassungen bleiben, wie sie sind.",
+      "discarded": "Entwurf verworfen.",
+      "publishTitle": "Veröffentlichen",
+      "publishFirst": "Die erste Fassung kann ab heute gelten.",
+      "publishNext": "Frühestens ab {date}: sechs volle Wochen nach der Ankündigung.",
+      "effectiveOn": "Gültig ab",
+      "publish": "Fassung {version} veröffentlichen",
+      "published": "Fassung {version} ist veröffentlicht.",
+      "confirmTitle": "Fassung {version} veröffentlichen?",
+      "confirmToday": "Fassung {version} gilt sofort.",
+      "confirmDay": "Fassung {version} gilt ab {date}. Bis dahin gilt die bisherige Fassung.",
+      "confirmFinal": "Danach lässt sich die Fassung nicht mehr ändern oder löschen. Die PDFs entstehen jetzt und bleiben, wie sie sind.",
+      "cancel": "Abbrechen",
+      "errors": {
+        "noText": "Der Entwurf braucht einen Text in mindestens einer Sprache.",
+        "noSummary": "Eine neue Fassung braucht die Änderungen in Kürze.",
+        "noticeTooShort": "So früh geht es nicht: frühestens ab {date}.",
+        "noDraft": "Es gibt keinen Entwurf zum Veröffentlichen."
+      }
     },
     "families": {
       "intro": "Jede Familie hat eine Kennung für ihre Anmeldeseite und mindestens einen Familien-Admin. Von einer Familie siehst du hier nur, wer sie ist – nie, was sie plant oder kocht.",

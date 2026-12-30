@@ -20,6 +20,7 @@ const FAILURE_KEYS: Readonly<Record<OidcLoginFailure, string>> = {
   identity_conflict: 'login.oidcFailure.identity_conflict',
   account_inactive: 'login.oidcFailure.account_inactive',
   invitation_invalid: 'login.oidcFailure.invitation_invalid',
+  terms_changed: 'login.oidcFailure.terms_changed',
   rate_limited: 'login.oidcFailure.rate_limited',
   failed: 'login.oidcFailure.failed',
 };

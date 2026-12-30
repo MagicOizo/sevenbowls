@@ -6,6 +6,21 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.9.0-slice.3 — 2026-12-30
+
+- **Terms of use:** server admins write them at `/admin/terms` in German and English, from a
+  non-binding template, with a preview and a PDF preview, and publish them for the day they take
+  effect. The first version may take effect at once, every later one needs a summary of its changes
+  and six full weeks of notice. A published version never changes; its PDFs are made once and kept.
+- **`/nutzungsbedingungen`:** anyone reads the version in force, its PDFs, the version announced
+  next and every earlier one, also without JavaScript. The footer links the page once there is a
+  version.
+- **Agreement:** registering a family and accepting an invitation, by code, passkey or sign-in
+  provider, now need the box for the latest version ticked. Who agreed to which version, in which
+  language, when and on which occasion is stored and part of the family's export. Without terms in
+  force, invitations work as before, but self-registration is not offered.
+- **Privacy policy template:** a paragraph on the stored agreement.
+
 ## 0.9.0-slice.2 — 2026-12-30
 
 - **A longest retention for the families' trash:** a server admin can set at

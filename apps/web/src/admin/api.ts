@@ -105,16 +105,28 @@ async function renewSession(): Promise<boolean> {
   }
 }
 
+type CallOptions = { method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'; body?: unknown };
+
 /** One call; JSON in, JSON out (`undefined` for a 204). Throws AdminApiError. */
-export async function adminApi<T>(
-  path: string,
-  options: { method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'; body?: unknown } = {},
-): Promise<T> {
+export async function adminApi<T>(path: string, options: CallOptions = {}): Promise<T> {
+  const response = await adminFetch(path, options, 'application/json');
+  // A 204 has no body; the caller asked for `T = void` then.
+  if (response.status === 204) return undefined as T;
+  return (await response.json()) as T;
+}
+
+/** One call that answers with a file, e.g. a PDF (Slice 38). Throws AdminApiError. */
+export async function adminFile(path: string, options: CallOptions = {}): Promise<Blob> {
+  return (await adminFetch(path, options, '*/*')).blob();
+}
+
+/** The request with the access token, renewed once on a 401; a failure throws. */
+async function adminFetch(path: string, options: CallOptions, accept: string): Promise<Response> {
   const send = (): Promise<Response> =>
     fetch(`${BASE}${path}`, {
       method: options.method ?? 'GET',
       headers: {
-        Accept: 'application/json',
+        Accept: accept,
         ...(options.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
         ...(accessToken !== null ? { Authorization: `Bearer ${accessToken}` } : {}),
       },
@@ -130,9 +142,7 @@ export async function adminApi<T>(
     if (renewed || (await refreshSession())) response = await send();
   }
   if (!response.ok) throw await errorFrom(response);
-  // A 204 has no body; the caller asked for `T = void` then.
-  if (response.status === 204) return undefined as T;
-  return (await response.json()) as T;
+  return response;
 }
 
 /**

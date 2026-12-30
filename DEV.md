@@ -220,6 +220,7 @@ machine, and the Dockerfile deletes it from the image.
 | `ADMIN_FAMILY_PURGED`              | warn      | a deleted family was removed for good; by its retention: `by=retention`    |
 | `ADMIN_LOCAL_SIGN_IN_OPENED`       | warn      | a server admin opened a family's code and passkey again (`changed`)        |
 | `ADMIN_DEFAULT_FAMILY_SET`         | info      | the default family behind `/` was set or cleared                           |
+| `ADMIN_TERMS_PUBLISHED`            | warn      | a version of the terms of use was published (number, day it takes effect)  |
 | `ADMIN_INVITATION_CREATED`         | warn      | an invitation link was issued (or issued again)                            |
 | `ADMIN_INVITATION_REVOKED`         | warn      | an invitation was withdrawn, with its pending user                         |
 | `FAMILY_LOGIN_CODE_REQUESTED`      | info/warn | a sign-in code was asked for: sent, or why not (no address)                |

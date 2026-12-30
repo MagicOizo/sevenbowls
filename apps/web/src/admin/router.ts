@@ -8,6 +8,7 @@ import FamiliesView from './views/FamiliesView.vue';
 import FamilyView from './views/FamilyView.vue';
 import SettingsView from './views/SettingsView.vue';
 import SetupView from './views/SetupView.vue';
+import TermsAdminView from './views/TermsAdminView.vue';
 
 /**
  * The pages of the admin area; `public` pages work without a session (the
@@ -17,6 +18,7 @@ export const ADMIN_AREAS = {
   families: { public: false },
   admins: { public: false },
   settings: { public: false },
+  terms: { public: false },
   account: { public: false },
   setup: { public: true },
 } as const;
@@ -49,6 +51,12 @@ const routes: RouteRecordRaw[] = [
     name: 'settings',
     component: SettingsView,
     meta: { adminArea: 'settings' },
+  },
+  {
+    path: '/terms',
+    name: 'terms',
+    component: TermsAdminView,
+    meta: { adminArea: 'terms' },
   },
   {
     path: '/admins',

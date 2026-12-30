@@ -1,4 +1,5 @@
 import type { Locale } from './locales.js';
+import type { TermsConsent } from './terms.js';
 
 /**
  * Self-registration of a family (Notes/sevenbowls-plan.md §2.5, Slice 10):
@@ -28,6 +29,11 @@ export interface RegistrationInput {
   email: string;
   locale: Locale;
   /**
+   * The terms of use agreed to (Slice 38): the latest published version
+   * (`termsToAccept`) and the language read. Required while terms are in force.
+   */
+  terms?: TermsConsent;
+  /**
    * The honeypot: a field people never see. A filled one gets the same
    * answer as a real request, and nothing happens.
    */
@@ -41,6 +47,7 @@ export interface RegistrationRequested {
 
 /**
  * Why the instance takes no registration now, for the admin's settings page:
- * switched off, no working mail, or no privacy policy.
+ * switched off, no working mail, no privacy policy, or no terms of use in
+ * force (Slice 38).
  */
-export type RegistrationProblem = 'disabled' | 'mail' | 'privacy';
+export type RegistrationProblem = 'disabled' | 'mail' | 'privacy' | 'terms';

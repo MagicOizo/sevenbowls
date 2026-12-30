@@ -6,6 +6,7 @@ import {
   LOGIN_CODE_WINDOW_MINUTES,
   type Locale,
   ROLES,
+  type TermsConsent,
   isLocale,
 } from '@sevenbowls/shared';
 
@@ -36,11 +37,14 @@ export interface RegistrationFields {
   displayName: string;
   email: string;
   locale: Locale;
+  /** The terms of use agreed to on the form (Slice 38), null while none are in force. */
+  terms: TermsConsent | null;
 }
 
-/** A stored request. */
-export interface Registration extends RegistrationFields {
+/** A stored request; the agreement with the moment it was given. */
+export interface Registration extends Omit<RegistrationFields, 'terms'> {
   id: string;
+  terms: (TermsConsent & { at: Date }) | null;
 }
 
 /** A request just stored: what goes into the mail, shown nowhere else. */
@@ -57,9 +61,13 @@ interface RegistrationRow {
   display_name: string;
   email: string;
   locale: string;
+  terms_version: number | null;
+  terms_locale: string | null;
+  terms_at: Date | null;
 }
 
-const COLUMNS = 'id, family_name, slug, display_name, email, locale';
+const COLUMNS =
+  'id, family_name, slug, display_name, email, locale, terms_version, terms_locale, terms_at';
 
 function toRegistration(row: RegistrationRow): Registration {
   return {
@@ -69,6 +77,14 @@ function toRegistration(row: RegistrationRow): Registration {
     displayName: row.display_name,
     email: row.email,
     locale: isLocale(row.locale) ? row.locale : 'de',
+    terms:
+      row.terms_version !== null && row.terms_at !== null
+        ? {
+            version: row.terms_version,
+            locale: isLocale(row.terms_locale) ? row.terms_locale : 'de',
+            at: row.terms_at,
+          }
+        : null,
   };
 }
 
@@ -125,8 +141,9 @@ export async function insertRegistration(
   ]);
   await db.query(
     `INSERT INTO registrations
-       (id, family_name, slug, display_name, email, locale, code_hash, link_hash, expires_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+       (id, family_name, slug, display_name, email, locale, code_hash, link_hash, expires_at,
+        terms_version, terms_locale, terms_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
     [
       id,
       fields.familyName,
@@ -137,6 +154,9 @@ export async function insertRegistration(
       hashLoginCode(id, code),
       linkHash,
       new Date(now.getTime() + LOGIN_CODE_TTL_MINUTES * MINUTE_MS),
+      fields.terms?.version ?? null,
+      fields.terms?.locale ?? null,
+      fields.terms ? now : null,
     ],
   );
   return { id, code, linkToken };

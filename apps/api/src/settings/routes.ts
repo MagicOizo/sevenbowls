@@ -35,6 +35,7 @@ import type { ProviderCache } from '../oidc/flow.js';
 import { parseBody } from '../passkeys/shared.js';
 import { registrationProblems } from '../registration/availability.js';
 import { readTrashCap } from '../retention/cap.js';
+import { readTerms } from '../terms/repository.js';
 import { dueFamilies } from '../retention/families.js';
 import { retentionPreviewQuery } from '../retention/query.js';
 import { previewTrashRetention } from '../retention/trash.js';
@@ -69,6 +70,7 @@ export function snapshotOf(
   stored: StoredSettings,
   legalMissing: SettingsSnapshot['hints']['legalMissing'],
   publicUrl: string,
+  termsInForce: boolean,
 ): SettingsSnapshot {
   const { settings, secrets } = stored;
   const values: Partial<Record<SettingKey, SettingValue>> = {};
@@ -87,7 +89,7 @@ export function snapshotOf(
       mailFromDiffersFromUser:
         from !== null && user !== null && from.toLowerCase() !== user.toLowerCase(),
       legalMissing,
-      registrationProblems: registrationProblems(settings, legalMissing),
+      registrationProblems: registrationProblems(settings, legalMissing, termsInForce),
     },
   };
 }
@@ -118,6 +120,7 @@ export function addSettingsRoutes(
       await readSettings(pool, config.configEncryptionKey),
       missingLegalPages(await readLegal(pool)),
       config.publicUrl,
+      (await readTerms(pool)).current !== null,
     );
   }
 

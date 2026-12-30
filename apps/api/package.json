@@ -1,6 +1,6 @@
 {
   "name": "@sevenbowls/api",
-  "version": "0.9.0-slice.2",
+  "version": "0.9.0-slice.3",
   "private": true,
   "description": "Sevenbowls backend API.",
   "type": "module",
@@ -30,6 +30,7 @@
     "jose": "^6.3.1",
     "nodemailer": "^10.6.7",
     "openid-client": "^6.9.1",
+    "pdfkit": "^0.21.0",
     "pg": "^8.23.1",
     "sharp": "^0.35.6",
     "umzug": "^3.8.3",
@@ -39,6 +40,7 @@
   "devDependencies": {
     "@types/express": "^5.0.6",
     "@types/nodemailer": "^8.0.2",
+    "@types/pdfkit": "^0.17.7",
     "@types/pg": "^8.23.1",
     "@types/supertest": "^7.2.1",
     "@types/yazl": "^3.3.1",

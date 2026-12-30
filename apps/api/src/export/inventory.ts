@@ -81,6 +81,7 @@ export const EXPORT_INVENTORY: Readonly<Record<string, InventoryEntry>> = {
   shopping_items: exported('family_id'),
   shopping_additions: exported('family_id'),
   shopping_plan_entries: exported('family_id'),
+  terms_decisions: exported('family_id'),
 
   refresh_tokens: excluded('sessions: hashed tokens, short-lived, the way in rather than data'),
   login_codes: excluded('sign-in codes by mail: hashed, gone after minutes'),
@@ -90,6 +91,7 @@ export const EXPORT_INVENTORY: Readonly<Record<string, InventoryEntry>> = {
   roles: excluded('the four system roles, the same for every family'),
   role_permissions: excluded('the fixed rights matrix, the same for every family'),
   system_settings: excluded('the configuration of the instance, no family data'),
+  terms_versions: excluded('the terms of use of the instance, the same for every family'),
   [MIGRATIONS_TABLE]: excluded('which migrations have run'),
 };
 

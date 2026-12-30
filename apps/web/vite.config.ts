@@ -12,6 +12,7 @@ import {
   LEGAL_PATHS,
   PROFILE_PATH,
   REGISTER_PATH,
+  TERMS_PATH,
   WELCOME_PATH,
 } from './src/router/paths.ts';
 
@@ -141,9 +142,13 @@ function pwa(): PluginOption[] {
       navigateFallbackAllowlist: [
         /^\/$/,
         ...AREAS.map((area) => new RegExp(`^/${area}(/|$)`)),
-        ...[...Object.values(LEGAL_PATHS), PROFILE_PATH, WELCOME_PATH, REGISTER_PATH].map(
-          (path) => new RegExp(`^${path}$`),
-        ),
+        ...[
+          ...Object.values(LEGAL_PATHS),
+          TERMS_PATH,
+          PROFILE_PATH,
+          WELCOME_PATH,
+          REGISTER_PATH,
+        ].map((path) => new RegExp(`^${path}$`)),
         FAMILY_PATH_PATTERN,
       ],
       cleanupOutdatedCaches: true,

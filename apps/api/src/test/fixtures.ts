@@ -81,3 +81,47 @@ export async function insertUsers(owner: Pool, users: readonly TestUser[]): Prom
 
 /** The origin of a session a test makes without a browser: no device, no method. */
 export const TEST_ORIGIN: SessionOrigin = { deviceLabel: null, method: null };
+
+/**
+ * A published version of the terms of use (Slice 38), straight into the
+ * table: a German text with a stand-in PDF, effective at `effectiveAt`.
+ */
+export async function publishTestTerms(
+  owner: Pool,
+  version: number,
+  effectiveAt: Date,
+  fields: { textDe?: string; textEn?: string; summaryDe?: string } = {},
+): Promise<void> {
+  const textDe = fields.textDe ?? `# Nutzungsbedingungen ${String(version)}`;
+  const textEn = fields.textEn ?? '';
+  await owner.query(
+    `INSERT INTO terms_versions
+       (version, text_de, text_en, summary_de, effective_at, published_at, pdf_de, pdf_en)
+     VALUES ($1, $2, $3, $4, $5, now(), $6, $7)`,
+    [
+      version,
+      textDe,
+      textEn,
+      fields.summaryDe ?? '',
+      effectiveAt,
+      textDe ? Buffer.from(`%PDF-de-${String(version)}`) : null,
+      textEn ? Buffer.from(`%PDF-en-${String(version)}`) : null,
+    ],
+  );
+}
+
+/** Takes every version and decision away, past the trigger that keeps published ones. */
+export async function clearTestTerms(owner: Pool): Promise<void> {
+  await owner.query('DELETE FROM terms_decisions');
+  await owner.query('ALTER TABLE terms_versions DISABLE TRIGGER terms_versions_keep_published');
+  try {
+    await owner.query('DELETE FROM terms_versions');
+  } finally {
+    await owner.query('ALTER TABLE terms_versions ENABLE TRIGGER terms_versions_keep_published');
+  }
+}
+
+/** A moment `days` before (negative: after) now. */
+export function daysAgo(days: number): Date {
+  return new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+}

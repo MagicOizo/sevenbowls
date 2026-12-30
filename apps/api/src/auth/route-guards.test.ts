@@ -52,6 +52,12 @@ const FAMILY_ANONYMOUS: Record<string, string> = {
     "the browser saves the family's export itself and sends no access token; the signed link (one minute, HMAC over user and family) names the user, and the route asks again whether they still hold family.settings (Slice 31)",
   'GET /api/v1/legal':
     'imprint and privacy policy must be reachable without sign-in (plan §2.5.2); reads only those rows',
+  'GET /api/v1/terms':
+    'the terms of use must be readable before registering or accepting an invitation (Slice 38); published versions only',
+  'GET /api/v1/terms/:version':
+    'an earlier version of the terms of use, readable by anyone like the current one; published versions only',
+  'GET /api/v1/terms/:version/pdf':
+    'the PDF of a published version, opened in a new tab without an access token; the same text as the page',
   'GET /api/v1/families/default':
     'the home-lab default behind `/` is needed before sign-in (plan §1.2); slug and name of an active family only',
   'GET /api/v1/families/by-slug/:slug':

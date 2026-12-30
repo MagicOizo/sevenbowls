@@ -78,6 +78,9 @@ export const START_PATH = areaPath('plan');
  */
 export { LEGAL_PATHS } from '@sevenbowls/shared';
 
+/** The terms of use (Slice 38), versioned; rendered by the server too. */
+export { TERMS_PATH } from '@sevenbowls/shared';
+
 /**
  * The pages of one family before sign-in (Slice 6): its sign-in page and the
  * page an invitation link opens. The only paths that carry the family's slug.

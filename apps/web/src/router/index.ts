@@ -30,6 +30,7 @@ import FamilyLoginView from '../views/FamilyLoginView.vue';
 import FamilyView from '../views/FamilyView.vue';
 import FridgeView from '../views/fridge/FridgeView.vue';
 import LegalView from '../views/LegalView.vue';
+import TermsView from '../views/TermsView.vue';
 import ProfileView from '../views/ProfileView.vue';
 import MealSlotsView from '../views/plan/MealSlotsView.vue';
 import PlanView from '../views/plan/PlanView.vue';
@@ -47,6 +48,7 @@ import {
   REGISTER_PATH,
   SHOPPING_FROM_PLAN_PATH,
   START_PATH,
+  TERMS_PATH,
   TRASH_PATH,
   WELCOME_PATH,
   type Area,
@@ -55,7 +57,8 @@ import {
 } from './paths';
 
 /** The pages with a title of their own that are neither an area nor a family's sign-in page. */
-type NamedPage = 'profile' | 'welcome' | 'register' | 'trash' | 'mealSlots' | 'shoppingFromPlan';
+type NamedPage =
+  'profile' | 'welcome' | 'register' | 'trash' | 'mealSlots' | 'shoppingFromPlan' | 'terms';
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -248,13 +251,22 @@ export const routes: RouteRecordRaw[] = [
   {
     path: '/',
     component: PublicLayout,
-    children: (['imprint', 'privacy'] as const).map((page) => ({
-      path: LEGAL_PATHS[page].slice(1),
-      name: page,
-      component: LegalView,
-      props: { page },
-      meta: { legal: page },
-    })),
+    children: [
+      ...(['imprint', 'privacy'] as const).map((page) => ({
+        path: LEGAL_PATHS[page].slice(1),
+        name: page,
+        component: LegalView,
+        props: { page },
+        meta: { legal: page },
+      })),
+      // The terms of use (Slice 38), versioned, with PDFs.
+      {
+        path: TERMS_PATH.slice(1),
+        name: 'terms',
+        component: TermsView,
+        meta: { page: 'terms' as const },
+      },
+    ],
   },
   // Signing in: one quiet, centred frame (decided 2026-12-18).
   {
@@ -355,6 +367,7 @@ export function pageTitle(
       trash: t('trash.title'),
       mealSlots: t('mealSlots.title'),
       shoppingFromPlan: t('shopping.plan.title'),
+      terms: t('terms.title'),
     }[meta.page];
     return t('app.pageTitle', { page });
   }

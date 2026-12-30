@@ -22,6 +22,12 @@ E-Mail-Adresse an. Bis die Adresse per Code bestätigt ist, liegen diese Angaben
 Tabelle; nicht bestätigte Anfragen werden nach einem Tag gelöscht. Die Betreiber der Instanz
 erfahren per Mail Name und Kennung jeder neuen Familie (Art. 6 Abs. 1 lit. b DSGVO).
 
+**Zustimmung zu den Nutzungsbedingungen:** Wer eine Familie registriert oder eine Einladung
+annimmt, stimmt den Nutzungsbedingungen zu. Gespeichert werden dazu Mitglied, Familie, Fassung,
+Sprache, Zeitpunkt und Anlass (Registrierung, Einladung) – als Nachweis, wer welcher Fassung
+zugestimmt hat (Art. 6 Abs. 1 lit. b und f DSGVO). Die Angaben werden mit dem Mitglied oder der
+Familie gelöscht.
+
 **Inhalte der Familie:** Gerichte, Wochenpläne und Einkaufslisten, die ihr selbst eingebt. Sie sind
 nur für die Mitglieder eurer Familie sichtbar; die Datenbank trennt die Familien voneinander, und
 die Server-Verwaltung der App zeigt keine Inhalte einer Familie.

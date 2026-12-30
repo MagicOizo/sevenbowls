@@ -71,7 +71,7 @@ const publicPage = computed(() => {
 });
 const signedIn = computed(() => sessionState.value === 'signedIn');
 
-const NAV_AREAS = ['families', 'admins', 'settings', 'account'] as const;
+const NAV_AREAS = ['families', 'admins', 'settings', 'terms', 'account'] as const;
 
 /**
  * A link of the bar to the page that is open, without an anchor, is no

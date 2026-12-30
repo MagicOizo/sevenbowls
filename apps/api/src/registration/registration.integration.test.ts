@@ -17,7 +17,15 @@ import { createApp } from '../app.js';
 import { createSigningKeys } from '../auth/tokens.js';
 import type { Pool } from '../db/pool.js';
 import type { MailTransport } from '../mail/mailer.js';
-import { insertUsers, testConfig, TEST_PUBLIC_URL, USERS } from '../test/fixtures.js';
+import {
+  clearTestTerms,
+  daysAgo,
+  insertUsers,
+  publishTestTerms,
+  testConfig,
+  TEST_PUBLIC_URL,
+  USERS,
+} from '../test/fixtures.js';
 import { FAMILY_A, FAMILY_B, migratedWithAppRole, openTestDatabase } from '../test/harness.js';
 
 const keys = createSigningKeys();
@@ -31,7 +39,7 @@ const mailTransport = (): MailTransport => ({
   },
 });
 
-/** Everything registration needs: switched on, mail, a privacy policy. */
+/** Everything registration needs: switched on, mail, a privacy policy (and terms in force). */
 const READY: Array<[string, string]> = [
   ['registration.enabled', 'true'],
   ['mail.enabled', 'true'],
@@ -48,6 +56,7 @@ const INPUT = {
   displayName: 'Nora Neu',
   email: 'Nora@Neu.Example',
   locale: 'de',
+  terms: { version: 1, locale: 'de' },
 };
 
 /** The mail goes out after the answer; waits until `count` mails are there. */
@@ -105,6 +114,8 @@ describe('registration', () => {
     await owner.query('DELETE FROM families WHERE id NOT IN ($1, $2)', [FAMILY_A.id, FAMILY_B.id]);
     await insertUsers(owner, [{ ...USERS.serverAdmin, email: ADMIN_EMAIL }, USERS.familyAdmin]);
     await setSettings(READY);
+    await clearTestTerms(owner);
+    await publishTestTerms(owner, 1, daysAgo(10));
   });
 
   after(async () => {
@@ -167,6 +178,68 @@ describe('registration', () => {
     await owner!.query(`DELETE FROM system_settings WHERE key = 'legal.privacyEnUrl'`);
     await setSettings([['legal.privacyDeText', '# Datenschutz']]);
     assert.equal(await available(), true);
+
+    // Terms of use in force (Slice 38): announced is not enough.
+    await clearTestTerms(owner!);
+    assert.equal(await available(), false, 'without terms');
+    await publishTestTerms(owner!, 1, daysAgo(-3));
+    assert.equal(await available(), false, 'with terms not yet in force');
+    assert.equal((await ask()).status, 404);
+  });
+
+  test('registering means agreeing to the latest terms, recorded on confirmation (Slice 38)', async (t) => {
+    if (!pool) return t.skip('no test database');
+    // Without the agreement, or to another version: nothing is stored.
+    const without: Partial<typeof INPUT> = { ...INPUT };
+    delete without.terms;
+    for (const body of [without, { ...INPUT, terms: { version: 2, locale: 'de' } }]) {
+      const response = await ask(body);
+      assert.equal(response.status, 409, JSON.stringify(response.body));
+      assert.equal(response.body.error.code, ERROR_CODES.TERMS_CHANGED);
+      assert.equal(response.body.error.details.version, 1);
+    }
+    const none = await owner!.query('SELECT 1 FROM registrations');
+    assert.equal(none.rowCount, 0);
+
+    // A version announced: the agreement is to it, and covers the one in force.
+    await publishTestTerms(owner!, 2, daysAgo(-50), { summaryDe: 'Neu' });
+    const old = await ask();
+    assert.equal(old.status, 409);
+    assert.equal(old.body.error.details.version, 2);
+    const { id, code } = await requested({ ...INPUT, terms: { version: 2, locale: 'en' } });
+    const stored = await owner!.query<{ terms_at: Date }>(
+      'SELECT terms_at FROM registrations WHERE id = $1',
+      [id],
+    );
+    const agreedAt = stored.rows[0]!.terms_at;
+    await sleep(20);
+    const response = await request(app).post('/api/v1/registration/verify').send({ id, code });
+    assert.equal(response.status, 200, JSON.stringify(response.body));
+    const session = response.body as SessionAnswer;
+    const decisions = await owner!.query<{
+      user_id: string;
+      family_id: string;
+      version: number;
+      decision: string;
+      context: string;
+      locale: string;
+      decided_at: Date;
+    }>(
+      'SELECT user_id, family_id, version, decision, context, locale, decided_at FROM terms_decisions ORDER BY version',
+    );
+    assert.deepEqual(
+      decisions.rows.map((row) => ({ ...row, decided_at: row.decided_at.getTime() })),
+      [1, 2].map((version) => ({
+        user_id: session.user.id,
+        family_id: session.family!.id,
+        version,
+        decision: 'accepted',
+        context: 'registration',
+        locale: 'en',
+        // The moment of the request, not of the confirmation.
+        decided_at: agreedAt.getTime(),
+      })),
+    );
   });
 
   test('the admin sees what keeps it from being offered', async (t) => {
@@ -185,6 +258,12 @@ describe('registration', () => {
       .auth(session.accessToken, { type: 'bearer' });
     assert.equal(response.status, 200);
     assert.deepEqual(response.body.hints.registrationProblems, ['disabled', 'privacy']);
+
+    await clearTestTerms(owner!);
+    const without = await request(app)
+      .get('/admin/api/v1/settings')
+      .auth(session.accessToken, { type: 'bearer' });
+    assert.deepEqual(without.body.hints.registrationProblems, ['disabled', 'privacy', 'terms']);
     assert.equal(response.body.values['registration.dailyLimit'], 20);
   });
 

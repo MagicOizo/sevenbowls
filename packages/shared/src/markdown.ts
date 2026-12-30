@@ -44,3 +44,12 @@ markdown.core.ruler.push('shift_headings', (state) => {
 export function renderMarkdown(text: string): string {
   return markdown.render(text);
 }
+
+/**
+ * The tokens of a text, after the same rules: for the server's PDF of the
+ * terms of use (Slice 38), which lays out headings, paragraphs, lists and
+ * emphasis itself. Raw HTML stays text, links are checked the same way.
+ */
+export function markdownTokens(text: string): ReturnType<typeof markdown.parse> {
+  return markdown.parse(text, {});
+}

@@ -57,6 +57,7 @@ export const AUDIT_EVENTS = [
   'ADMIN_FAMILY_STATUS_CHANGED',
   'ADMIN_FAMILY_PURGED',
   'ADMIN_DEFAULT_FAMILY_SET',
+  'ADMIN_TERMS_PUBLISHED',
   'ADMIN_INVITATION_CREATED',
   'ADMIN_INVITATION_REVOKED',
   'FAMILY_LOGIN_CODE_REQUESTED',
@@ -495,6 +496,24 @@ export function auditDefaultFamilySet(fields: {
   logEvent('info', 'ADMIN_DEFAULT_FAMILY_SET', {
     user: fields.user,
     family: fields.family ?? 'none',
+    ip: fields.ip,
+  });
+}
+
+/**
+ * A version of the terms of use was published (Slice 38): from now on it
+ * cannot change, and from `effectiveAt` on it binds.
+ */
+export function auditTermsPublished(fields: {
+  user: string;
+  version: number;
+  effectiveAt: string;
+  ip: SourceIp;
+}): void {
+  logEvent('warn', 'ADMIN_TERMS_PUBLISHED', {
+    user: fields.user,
+    version: fields.version,
+    effectiveAt: fields.effectiveAt,
     ip: fields.ip,
   });
 }

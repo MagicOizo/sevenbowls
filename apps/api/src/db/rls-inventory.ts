@@ -36,6 +36,10 @@ export const INSTANCE_TABLES: Readonly<Record<string, string>> = {
   family_oidc_providers:
     "a family's own sign-in provider, read by the sign-in page and the provider's way back before any family is set; no family content",
   system_settings: 'the configuration of the whole instance (mail, later sign-in), no family data',
+  terms_versions:
+    'the terms of use of the instance, read by the registration page before any family exists',
+  terms_decisions:
+    "has family_id, but registering and accepting an invitation record consent before any family is set, and server admins read every family's answer; who agreed to which version, no family content",
 };
 
 /** One family table and what it lacks. */

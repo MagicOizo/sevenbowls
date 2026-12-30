@@ -8,11 +8,13 @@ import {
   type LegalPage,
   type Locale,
   pickLegal,
+  TERMS_PATH,
 } from '@sevenbowls/shared';
 import { renderMarkdown } from '@sevenbowls/shared/markdown';
 import type { Request, Response } from 'express';
 
 import type { Queryable } from '../db/pool.js';
+import { readTerms } from '../terms/repository.js';
 import { readLegal } from './routes.js';
 
 /**
@@ -42,6 +44,7 @@ const WORDS: Record<
     missing: Record<LegalPage, string>;
     updated: string;
     back: string;
+    terms: string;
   }
 > = {
   de: {
@@ -52,6 +55,7 @@ const WORDS: Record<
     },
     updated: 'Zuletzt geändert am',
     back: 'Zu Sevenbowls',
+    terms: 'Nutzungsbedingungen',
   },
   en: {
     title: { imprint: 'Imprint', privacy: 'Privacy policy' },
@@ -61,6 +65,7 @@ const WORDS: Record<
     },
     updated: 'Last changed on',
     back: 'To Sevenbowls',
+    terms: 'Terms of use',
   },
 };
 
@@ -78,7 +83,7 @@ export function legalLocaleOf(req: Request): Locale {
   return accepted === 'en' ? 'en' : 'de';
 }
 
-function escapeHtml(text: string): string {
+export function escapeHtml(text: string): string {
   return text
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
@@ -91,11 +96,11 @@ function escapeHtml(text: string): string {
  * JSON safe inside `<script type="application/json">`: no `<` at all, so
  * neither `</script>` nor `<!--` can end or bend the block.
  */
-function jsonForHtml(value: unknown): string {
+export function jsonForHtml(value: unknown): string {
   return JSON.stringify(value).replaceAll('<', '\\u003c');
 }
 
-function formatDate(iso: string, locale: Locale): string {
+export function formatDate(iso: string, locale: Locale): string {
   return new Intl.DateTimeFormat(locale === 'de' ? 'de-DE' : 'en-GB', {
     dateStyle: 'long',
     timeZone: 'Europe/Berlin',
@@ -117,6 +122,8 @@ export function buildLegalPage(
   answer: LegalAnswer,
   page: LegalPage,
   locale: Locale,
+  /** Whether terms of use are published: the page links them too. */
+  terms = false,
 ): LegalPageAnswer {
   const words = WORDS[locale];
   const content = pickLegal(answer[page], locale);
@@ -140,15 +147,33 @@ export function buildLegalPage(
     const href = found.kind === 'url' ? found.url : LEGAL_PATHS[other];
     links.push(`<a href="${escapeHtml(href)}">${escapeHtml(words.title[other])}</a>`);
   }
+  if (terms) links.push(`<a href="${TERMS_PATH}">${escapeHtml(words.terms)}</a>`);
   parts.push(`<nav class="sb-legal-static__links">${links.join(' · ')}</nav>`);
 
-  const main = `<main class="sb-legal-static">${parts.join('')}</main>`;
-  const data = `<script type="application/json" id="${LEGAL_DATA_ID}">${jsonForHtml(answer)}</script>`;
-  const html = shell
-    .replace(/<html lang="[^"]*"/, `<html lang="${locale}"`)
-    .replace(/<title>[^<]*<\/title>/, `<title>${escapeHtml(title)} · Sevenbowls</title>`)
-    .replace('<div id="app"></div>', `<div id="app">${main}</div>${data}`);
+  const html = fillShell(shell, {
+    locale,
+    title,
+    main: parts.join(''),
+    dataId: LEGAL_DATA_ID,
+    data: answer,
+  });
   return { status: content === null ? 404 : 200, html };
+}
+
+/**
+ * The app's `index.html` with a static page in it: title, `lang`, the page
+ * inside `<div id="app">`, and the data the app reads instead of asking again.
+ */
+export function fillShell(
+  shell: string,
+  page: { locale: Locale; title: string; main: string; dataId: string; data: unknown },
+): string {
+  const main = `<main class="sb-legal-static">${page.main}</main>`;
+  const data = `<script type="application/json" id="${page.dataId}">${jsonForHtml(page.data)}</script>`;
+  return shell
+    .replace(/<html lang="[^"]*"/, `<html lang="${page.locale}"`)
+    .replace(/<title>[^<]*<\/title>/, `<title>${escapeHtml(page.title)} · Sevenbowls</title>`)
+    .replace('<div id="app"></div>', `<div id="app">${main}</div>${data}`);
 }
 
 /**
@@ -179,6 +204,7 @@ export async function sendLegalPage(
     res.redirect(302, content.url);
     return;
   }
-  const built = buildLegalPage(shell(), answer, page, locale);
+  const terms = await readTerms(db);
+  const built = buildLegalPage(shell(), answer, page, locale, terms.versions.length > 0);
   res.status(built.status).type('html').send(built.html);
 }

@@ -28,5 +28,6 @@ export * from './sessions.js';
 export * from './settings.js';
 export * from './live.js';
 export * from './shopping.js';
+export * from './terms.js';
 export * from './themes.js';
 export * from './trash.js';

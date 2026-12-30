@@ -1,4 +1,4 @@
-import type { OidcConfigName } from '@sevenbowls/shared';
+import { isLocale, type Locale, type OidcConfigName } from '@sevenbowls/shared';
 import { SignJWT, jwtVerify } from 'jose';
 import * as client from 'openid-client';
 
@@ -32,6 +32,11 @@ export interface FlowState {
   family?: string;
   /** The invitation taken to the provider, by ID, never its token (Slice 26). */
   invitation?: string;
+  /**
+   * The terms of use agreed to on the invitation page (Slice 38): version,
+   * language, and the moment (ms) — recorded when the provider sends back.
+   */
+  terms?: { version: number; locale: Locale; at: number };
 }
 
 /**
@@ -50,6 +55,9 @@ export async function signFlowState(key: Uint8Array, flow: FlowState): Promise<s
     pv: flow.verifier,
     ...(flow.family !== undefined ? { fam: flow.family } : {}),
     ...(flow.invitation !== undefined ? { inv: flow.invitation } : {}),
+    ...(flow.terms !== undefined
+      ? { tv: flow.terms.version, tl: flow.terms.locale, ta: flow.terms.at }
+      : {}),
   })
     .setProtectedHeader({ alg: ALGORITHM })
     .setIssuer(FLOW_ISSUER)
@@ -72,11 +80,18 @@ export async function verifyFlowState(
       audience: FLOW_AUDIENCE,
       algorithms: [ALGORITHM],
     });
-    const { use, cfg, st, nc, pv, fam, inv } = payload;
+    const { use, cfg, st, nc, pv, fam, inv, tv, tl, ta } = payload;
     if (use !== FLOW_USE || cfg !== config) return null;
     if (typeof st !== 'string' || typeof nc !== 'string' || typeof pv !== 'string') return null;
     if (fam !== undefined && typeof fam !== 'string') return null;
     if (inv !== undefined && typeof inv !== 'string') return null;
+    const terms =
+      typeof tv === 'number' && isLocale(tl) && typeof ta === 'number'
+        ? { version: tv, locale: tl, at: ta }
+        : undefined;
+    if (terms === undefined && (tv !== undefined || tl !== undefined || ta !== undefined)) {
+      return null;
+    }
     return {
       config,
       state: st,
@@ -84,6 +99,7 @@ export async function verifyFlowState(
       verifier: pv,
       ...(fam !== undefined ? { family: fam } : {}),
       ...(inv !== undefined ? { invitation: inv } : {}),
+      ...(terms !== undefined ? { terms } : {}),
     };
   } catch {
     return null;
@@ -166,7 +182,7 @@ export async function beginSignIn(
   configuration: client.Configuration,
   config: OidcConfigName,
   redirectUri: string,
-  carry: Pick<FlowState, 'family' | 'invitation'> = {},
+  carry: Pick<FlowState, 'family' | 'invitation' | 'terms'> = {},
 ): Promise<{ url: URL; flow: FlowState }> {
   const flow: FlowState = {
     ...carry,

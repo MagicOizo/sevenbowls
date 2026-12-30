@@ -1,4 +1,10 @@
-import { ROLE_PERMISSIONS, ROLES, type SessionDescription } from '@sevenbowls/shared';
+import {
+  ROLE_PERMISSIONS,
+  ROLES,
+  type SessionDescription,
+  type TermsAnswer,
+  type TermsVersion,
+} from '@sevenbowls/shared';
 import { vi } from 'vitest';
 
 /**
@@ -52,6 +58,8 @@ export interface FamilyApiOptions {
   theme?: string;
   /** Whether the instance offers self-registration; no when omitted. */
   registration?: boolean;
+  /** The terms of use (Slice 38); none in force when omitted. */
+  terms?: TermsAnswer;
   /** Answers the rest; undefined falls through to the defaults below. */
   handler?: Handler;
 }
@@ -62,6 +70,30 @@ const notFound = (): Response =>
 /** The answer of a sign-in for this session. */
 export function sessionAnswer(session: SessionDescription = TEST_SESSION): Response {
   return Response.json({ accessToken: 'access', expiresIn: 900, ...session });
+}
+
+/** A published version of the terms of use for the tests. */
+export function termsVersion(
+  version: number,
+  effectiveAt: string,
+  fields: Partial<TermsVersion> = {},
+): TermsVersion {
+  return {
+    version,
+    effectiveAt,
+    publishedAt: '2026-11-01T10:00:00.000Z',
+    texts: { de: `## Fassung ${String(version)}\n\nText der Fassung ${String(version)}.` },
+    summaries: {},
+    ...fields,
+  };
+}
+
+/** The answer of `GET /api/v1/terms` for these versions, latest first. */
+export function termsAnswer(current: TermsVersion | null, upcoming: TermsVersion | null = null) {
+  const versions = [upcoming, current]
+    .filter((version): version is TermsVersion => version !== null)
+    .map(({ version, effectiveAt }) => ({ version, effectiveAt }));
+  return { current, upcoming, versions };
 }
 
 /** Stubs `fetch` with the family API; returns the list of calls. */
@@ -116,6 +148,9 @@ export function stubFamilyApi(options: FamilyApiOptions = {}): Call[] {
         return Response.json({ available: options.registration ?? false });
       }
       if (input === '/api/v1/legal') return Response.json({ imprint: {}, privacy: {} });
+      if (input === '/api/v1/terms') {
+        return Response.json(options.terms ?? { current: null, upcoming: null, versions: [] });
+      }
       if (input === '/api/v1/passkeys') return Response.json({ passkeys: [] });
       if (input === '/api/v1/sessions') {
         return Response.json({

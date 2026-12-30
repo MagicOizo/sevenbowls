@@ -9,16 +9,19 @@ import {
   familySlugProblem,
   isLocale,
   suggestFamilySlug,
+  termsToAccept,
 } from '@sevenbowls/shared';
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 
+import TermsConsent from '../components/TermsConsent.vue';
 import SbButton from '../design-system/components/SbButton.vue';
 import SbTextField from '../design-system/components/SbTextField.vue';
 import { errorText, isCancelled } from '../lib/error-text';
 import { passkeysSupported } from '../lib/passkeys';
 import { fetchRegistrationAvailable } from '../lib/registration';
+import { loadTerms, reloadTerms, terms } from '../lib/terms';
 import {
   ApiError,
   addPasskey,
@@ -36,6 +39,8 @@ import { LEGAL_PATHS, START_PATH, WELCOME_PATH } from '../router/paths';
  * admin and signed in, and is offered a passkey once, as after an invitation.
  * Reached from the welcome page while the instance offers it (decided
  * 2026-12-18); the privacy policy is linked before anything is sent (§2.5.2).
+ * The terms of use are agreed to with a box to tick, as the family's admin
+ * (Slice 38); without it nothing is sent.
  */
 const { t, locale } = useI18n();
 const router = useRouter();
@@ -52,8 +57,9 @@ const email = ref('');
 const website = ref('');
 const code = ref('');
 const registrationId = ref('');
+const agreed = ref(false);
 const errors = ref<
-  Partial<Record<'familyName' | 'slug' | 'displayName' | 'email' | 'code', string>>
+  Partial<Record<'familyName' | 'slug' | 'displayName' | 'email' | 'code' | 'terms', string>>
 >({});
 const working = ref(false);
 const message = ref<string | null>(null);
@@ -105,7 +111,8 @@ onMounted(async () => {
     await redeemFragment();
     return;
   }
-  state.value = (await fetchRegistrationAvailable()) ? 'form' : 'unavailable';
+  const [available] = await Promise.all([fetchRegistrationAvailable(), loadTerms()]);
+  state.value = available ? 'form' : 'unavailable';
 });
 
 onBeforeUnmount(() => {
@@ -115,6 +122,14 @@ onBeforeUnmount(() => {
 function report(error: unknown): void {
   quiet.value = isCancelled(error);
   if (error instanceof ApiError) {
+    // Another version than the page showed: show the new one, ask again.
+    if (error.code === 'terms_changed') {
+      agreed.value = false;
+      void reloadTerms();
+      errors.value = { terms: t('terms.changed') };
+      if (state.value !== 'form') state.value = 'form';
+      return;
+    }
     if (error.code === 'registration_unavailable') {
       state.value = 'unavailable';
       return;
@@ -153,12 +168,23 @@ function validate(): boolean {
     next.displayName = t('register.tooLong', { max: DISPLAY_NAME_MAX_LENGTH });
   }
   if (!/^[^@\s]+@[^@\s]+$/.test(email.value.trim())) next.email = t('login.emailInvalid');
+  if (accepting() !== null && !agreed.value) next.terms = t('terms.required');
   errors.value = next;
   return Object.keys(next).length === 0;
 }
 
+/** The version the box agrees to, or null while the instance has none in force. */
+function accepting() {
+  return terms.value === null ? null : termsToAccept(terms.value);
+}
+
 function currentLocale(): Locale {
   return isLocale(locale.value) ? locale.value : 'de';
+}
+
+function termsField(): { terms?: { version: number; locale: Locale } } {
+  const version = accepting();
+  return version === null ? {} : { terms: { version: version.version, locale: currentLocale() } };
 }
 
 async function submit(): Promise<void> {
@@ -172,6 +198,7 @@ async function submit(): Promise<void> {
       displayName: displayName.value.trim(),
       email: email.value.trim(),
       locale: currentLocale(),
+      ...termsField(),
       ...(website.value !== '' ? { website: website.value } : {}),
     });
     state.value = 'code';
@@ -287,6 +314,7 @@ async function createPasskey(): Promise<void> {
             <input v-model="website" type="text" name="website" tabindex="-1" autocomplete="off" />
           </label>
         </div>
+        <TermsConsent v-if="terms" v-model="agreed" :terms="terms" admin :error="errors.terms" />
         <p class="sb-register__privacy">
           {{ t('register.privacyBefore') }}
           <a :href="LEGAL_PATHS.privacy" target="_blank" rel="noopener">{{

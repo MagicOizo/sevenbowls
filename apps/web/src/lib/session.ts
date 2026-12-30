@@ -8,6 +8,7 @@ import {
   type OidcStartAnswer,
   type ProfileInput,
   type RegistrationInput,
+  type TermsConsent,
   type RegistrationRequested,
   type SessionAnswer,
   type SessionDescription,
@@ -356,9 +357,11 @@ export function readInvitation(token: string): Promise<InvitationInfo> {
   return publicCall<InvitationInfo>('/auth/invitation/info', { token });
 }
 
-/** Accepts an invitation, which signs in. */
-export async function acceptInvitation(token: string): Promise<void> {
-  startSession(await publicCall<unknown>('/auth/invitation/accept', { token }));
+/** Accepts an invitation, which signs in; with the agreement to the terms of use (Slice 38). */
+export async function acceptInvitation(token: string, terms?: TermsConsent): Promise<void> {
+  startSession(
+    await publicCall<unknown>('/auth/invitation/accept', { token, ...(terms ? { terms } : {}) }),
+  );
 }
 
 /**
@@ -369,7 +372,7 @@ export async function acceptInvitation(token: string): Promise<void> {
  * login page with `?oidc_error=`. Throws ApiError while still on the page.
  */
 export async function startOidcSignIn(
-  from: { slug: string } | { invitation: string },
+  from: { slug: string } | { invitation: string; terms?: TermsConsent },
 ): Promise<void> {
   const { url } = await publicCall<OidcStartAnswer>('/auth/oidc/start', from);
   window.location.assign(url);

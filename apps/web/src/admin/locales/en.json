@@ -6,6 +6,7 @@
     "nav": {
       "families": "Families",
       "settings": "Settings",
+      "terms": "Terms of use",
       "admins": "Admins",
       "account": "Account"
     },
@@ -30,6 +31,7 @@
         "identity_conflict": "This account is already linked to another identity at the sign-in provider. Sign in with a passkey and unlink it in the list of server admins.",
         "account_inactive": "This account is disabled or not set up yet. Redeem your setup link first.",
         "invitation_invalid": "This invitation is no longer valid.",
+        "terms_changed": "New terms of use took effect meanwhile. Try again.",
         "rate_limited": "Too many sign-in attempts in a short time. Wait a few minutes, then try again.",
         "failed": "Signing in through the sign-in provider did not work. Please try again."
       }
@@ -178,7 +180,8 @@
         "limitInvalid": "A whole number between 1 and {max}.",
         "problem": {
           "mail": "Mail is not set up — the confirmation code travels by mail.",
-          "privacy": "The privacy policy is missing; the form points to it before anything is sent."
+          "privacy": "The privacy policy is missing; the form points to it before anything is sent.",
+          "terms": "No version of the terms of use is in force yet – whoever registers agrees to them as the family admin (area “Terms of use”)."
         }
       },
       "errors": {
@@ -238,6 +241,57 @@
       "missing": "Missing: {pages}. An instance reachable from the internet must have it.",
       "missingLink": "To the settings",
       "footer": "Legal"
+    },
+    "terms": {
+      "intro": "Unlike the imprint and the privacy policy, the terms of use are an agreement: they start as a draft, are published for a day they take effect and never change after that. Whoever registers a family or accepts an invitation agrees to the latest version. Without a version in force there is no self-registration.",
+      "loading": "Loading …",
+      "loadFailed": "The terms of use could not be loaded.",
+      "retry": "Try again",
+      "versions": "Published versions",
+      "none": "No version published yet.",
+      "versionLine": "Version {version} · in force from {date}",
+      "status": {
+        "current": "in force",
+        "upcoming": "announced",
+        "earlier": "earlier version"
+      },
+      "publishedOn": "published on {date}",
+      "page": "Page",
+      "pdf": "PDF ({language})",
+      "draft": "Draft of version {version}",
+      "draftFirst": "The first version may take effect at once.",
+      "draftNext": "A new version has to be announced six full weeks before it takes effect.",
+      "text": "Text (Markdown)",
+      "textHint": "Sevenbowls puts the version and the day it takes effect at the top of the page and the PDF; they do not belong in the text.",
+      "summary": "Summary of changes",
+      "summaryHint": "Required from version 2 on: shown on the page and in the announcement to the family admins.",
+      "summaryFirst": "Leave it empty for the first version.",
+      "save": "Save draft",
+      "saved": "Draft saved.",
+      "makePdf": "Make PDF preview",
+      "openPdf": "Open PDF preview",
+      "templateHint": "The template is not binding and no legal advice. It can only go into an empty field.",
+      "discard": "Discard draft",
+      "discardTitle": "Discard the draft?",
+      "discardText": "The draft is deleted in both languages. Published versions stay as they are.",
+      "discarded": "Draft discarded.",
+      "publishTitle": "Publish",
+      "publishFirst": "The first version can take effect from today.",
+      "publishNext": "From {date} at the earliest: six full weeks after the announcement.",
+      "effectiveOn": "In force from",
+      "publish": "Publish version {version}",
+      "published": "Version {version} is published.",
+      "confirmTitle": "Publish version {version}?",
+      "confirmToday": "Version {version} takes effect at once.",
+      "confirmDay": "Version {version} takes effect on {date}. Until then the previous version applies.",
+      "confirmFinal": "After that the version can no longer be changed or deleted. The PDFs are made now and stay as they are.",
+      "cancel": "Cancel",
+      "errors": {
+        "noText": "The draft needs a text in at least one language.",
+        "noSummary": "A new version needs a summary of its changes.",
+        "noticeTooShort": "Not that early: {date} at the earliest.",
+        "noDraft": "There is no draft to publish."
+      }
     },
     "families": {
       "intro": "Every family has a slug for its sign-in page and at least one family admin. Of a family you only see here who it is – never what it plans or cooks.",

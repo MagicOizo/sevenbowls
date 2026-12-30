@@ -5,10 +5,18 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 import { i18n } from '../lib/i18n';
 import { FAMILY_STORAGE_KEY } from '../lib/last-family';
 import { resetLegal } from '../lib/legal';
+import { resetTerms } from '../lib/terms';
 import { resetSession, session } from '../lib/session';
 import { followPageTitle, guardSession, routes } from '../router';
 import { axeViolations } from '../test/axe';
-import { type Call, sessionAnswer, stubFamilyApi, TEST_SESSION } from '../test/family-api';
+import {
+  type Call,
+  sessionAnswer,
+  stubFamilyApi,
+  termsAnswer,
+  termsVersion,
+  TEST_SESSION,
+} from '../test/family-api';
 
 let stopTitle: (() => void) | undefined;
 
@@ -39,6 +47,7 @@ describe('signing in to a family', () => {
   afterEach(() => {
     stopTitle?.();
     resetLegal();
+    resetTerms();
     resetSession();
     vi.unstubAllGlobals();
     i18n.global.locale.value = 'de';
@@ -407,6 +416,105 @@ describe('signing in to a family', () => {
       expect(sentTo(calls, '/api/v1/auth/invitation/accept')).toEqual({ token: 'invite-token' });
       // No passkeys in this browser: straight on, no offer.
       expect(router.currentRoute.value.path).toBe('/plan');
+      wrapper.unmount();
+    });
+
+    test('under terms of use, the box must be ticked and its version goes along (Slice 38)', async () => {
+      let version = 1;
+      const calls = stubFamilyApi({
+        terms: termsAnswer(termsVersion(1, '2026-10-01T00:00:00Z')),
+        handler: (call) => {
+          if (call.path === '/api/v1/auth/invitation/info') return Response.json(INFO);
+          if (call.path === '/api/v1/terms' && version === 2) {
+            return Response.json(
+              termsAnswer(
+                termsVersion(1, '2026-10-01T00:00:00Z'),
+                termsVersion(2, '2027-03-01T00:00:00Z'),
+              ),
+            );
+          }
+          if (call.path === '/api/v1/auth/invitation/accept') {
+            const sent = (call.body as { terms?: { version: number } }).terms;
+            return sent?.version === version
+              ? sessionAnswer()
+              : Response.json(
+                  { error: { code: 'terms_changed', message: 'x', details: { version } } },
+                  { status: 409 },
+                );
+          }
+          return undefined;
+        },
+      });
+      openWithFragment('/f/mueller/invite#invite-token');
+      const { router, wrapper } = await mountAt('/f/mueller/invite');
+      const box = wrapper.get('input[type="checkbox"]');
+      expect(wrapper.text()).toContain(
+        'Ich habe die Nutzungsbedingungen (Fassung 1) gelesen und stimme ihnen zu.',
+      );
+      expect(wrapper.text()).not.toContain('Als Familien-Admin');
+      expect(wrapper.get('a[href="/api/v1/terms/1/pdf?lang=de"]').text()).toBe('PDF (Deutsch)');
+      const accept = () =>
+        wrapper.findAll('button').find((b) => b.text() === 'Einladung annehmen')!;
+
+      // Not ticked: nothing is sent.
+      await accept().trigger('click');
+      await flushPromises();
+      expect(sentTo(calls, '/api/v1/auth/invitation/accept')).toBeUndefined();
+      expect(wrapper.text()).toContain('Bitte stimme den Nutzungsbedingungen zu.');
+      expect(box.attributes('aria-invalid')).toBe('true');
+      expect(await axeViolations(wrapper.element)).toEqual([]);
+
+      // Meanwhile version 2 was announced: the page shows it and asks again.
+      version = 2;
+      await box.setValue(true);
+      await accept().trigger('click');
+      await flushPromises();
+      expect(wrapper.text()).toContain('Die Nutzungsbedingungen haben sich gerade geändert.');
+      expect(wrapper.text()).toContain('(Fassung 2)');
+      expect(wrapper.text()).toContain('bis dahin Fassung 1. Deine Zustimmung gilt für beide.');
+      expect((box.element as HTMLInputElement).checked).toBe(false);
+
+      await box.setValue(true);
+      await accept().trigger('click');
+      await flushPromises();
+      expect(sentTo(calls, '/api/v1/auth/invitation/accept')).toEqual({
+        token: 'invite-token',
+        terms: { version: 2, locale: 'de' },
+      });
+      expect(router.currentRoute.value.path).toBe('/plan');
+      wrapper.unmount();
+    });
+
+    test('the agreement goes to the provider too (Slice 38)', async () => {
+      const calls = stubFamilyApi({
+        terms: termsAnswer(termsVersion(1, '2026-10-01T00:00:00Z')),
+        handler: (call) => {
+          if (call.path === '/api/v1/auth/invitation/info') {
+            return Response.json({ ...INFO, oidc: { label: 'Authentik' } });
+          }
+          if (call.path === '/api/v1/auth/oidc/start') {
+            return Response.json({ url: 'https://login.example.com/authorize' });
+          }
+          return undefined;
+        },
+      });
+      openWithFragment('/f/mueller/invite#invite-token');
+      const { wrapper } = await mountAt('/f/mueller/invite');
+      const assign = vi.fn();
+      vi.stubGlobal('location', { ...window.location, assign });
+      const button = () =>
+        wrapper.findAll('button').find((b) => b.text() === 'Mit Authentik annehmen')!;
+      await button().trigger('click');
+      await flushPromises();
+      expect(sentTo(calls, '/api/v1/auth/oidc/start')).toBeUndefined();
+      await wrapper.get('input[type="checkbox"]').setValue(true);
+      await button().trigger('click');
+      await flushPromises();
+      expect(sentTo(calls, '/api/v1/auth/oidc/start')).toEqual({
+        invitation: 'invite-token',
+        terms: { version: 1, locale: 'de' },
+      });
+      expect(assign).toHaveBeenCalledWith('https://login.example.com/authorize');
       wrapper.unmount();
     });
 

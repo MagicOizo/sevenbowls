@@ -1595,7 +1595,7 @@ einem längeren Wert, über den neuen Rundmail-Helfer `mail/broadcast.ts` (`list
 Abweichung vom Plan: Die Admin-Familienliste zeigt die wirksame Frist nicht; sie zeigt nur den Tag
 gelöschter Familien, und Papierkorb-Inhalte sieht der Server-Admin ohnehin nicht.
 
-### Slice 38 — Nutzungsbedingungen: Fassungen, PDF, Zustimmung
+### Slice 38 — Nutzungsbedingungen: Fassungen, PDF, Zustimmung (umgesetzt 2026-12-30, `0.9.0-slice.3`)
 
 Tabellen `terms_versions` (Fassung, Texte DE/EN, Zusammenfassung, Inkrafttreten, Veröffentlichung,
 PDFs; ein Trigger verbietet das Ändern veröffentlichter Fassungen) und `terms_decisions`. Fassung 1
@@ -1604,6 +1604,32 @@ Server mit `pdfkit` und den Schriften der App. Öffentlich: `/nutzungsbedingunge
 Slice 36) mit Archiv und PDFs. Im Admin-Bereich: Entwurf, Vorschau, Veröffentlichen. Pflicht-Häkchen
 bei Registrierung und Einladung (lokal und OIDC), `409 TERMS_CHANGED` bei veralteter Fassung. Ohne
 gültige Fassung gibt es keine Selbstregistrierung; Einladungen laufen dann wie bisher (Home-Lab).
+
+**Umgesetzt (0.9.0-slice.3, 2026-12-30).** Migration `025-terms.ts`: `terms_versions` (höchstens ein
+Entwurf über einen Teilindex; der Trigger `terms_versions_keep_published` weist `UPDATE`/`DELETE`
+veröffentlichter Zeilen ab, auch für den Eigentümer; `published_by` ohne Fremdschlüssel, weil die
+Zeile nie mehr geändert wird) und `terms_decisions` (eindeutig je Nutzer und Fassung, mit Familie
+und Nutzer per `CASCADE` gelöscht). `registrations` merkt sich Fassung, Sprache und Zeitpunkt der
+Zustimmung; aufgezeichnet wird beim Bestätigen, mit dem Zeitpunkt der Anfrage. Beide Tabellen stehen
+in `INSTANCE_TABLES`, `terms_decisions` im Export der Familie. Stichtage zählen in Berliner Tagen
+(`shared/terms.ts`: `earliestTermsDay`, `termsEffectiveAt`): Fassung 1 ab heute (dann sofort),
+jede weitere frühestens am 43. Tag, also nach sechs vollen Wochen ab dem Tag nach der Ankündigung,
+und nur mit Zusammenfassung. Öffentlich: `GET /api/v1/terms`, `/terms/:version`,
+`/terms/:version/pdf?lang=` (Rückfall auf die andere Sprache, `immutable`, PDF-CSP), dazu die
+vorgerenderte Seite `/nutzungsbedingungen` mit `?fassung=N` und JSON-Block `sb-terms`. Impressum und
+Datenschutz verlinken sie im statischen Teil, sobald es eine Fassung gibt. Admin:
+`/admin/api/v1/terms` (Entwurf speichern und verwerfen, PDF-Vorschau aus dem Formular,
+Veröffentlichen mit `400 terms_notice_too_short` und `details.earliest`, `409 terms_no_draft`),
+Audit `ADMIN_TERMS_PUBLISHED`, Seite `/admin/terms` mit den Vorlagen `terms-de.md`/`terms-en.md`.
+Zustimmung: `RegistrationInput.terms`, `POST /auth/invitation/accept` mit `terms`, OIDC-Start mit
+Einladung trägt sie im Flow-Cookie (`tv`/`tl`/`ta`) und zeichnet beim Rückweg auf. Wird zwischen
+Start und Rückweg erstmals eine Fassung gültig, endet der Rückweg mit `terms_changed`, ohne etwas zu
+verknüpfen. `requireTermsConsent` antwortet bei fehlender oder veralteter Fassung mit
+`409 terms_changed` und `details.version`, die Formulare laden dann neu und fragen erneut.
+Abweichungen vom Plan: Die PDF nutzt die Standardschrift Helvetica statt Lora/Nunito Sans, weil die
+Schriften der App nur als woff2 im Web-Build liegen und pdfkit TTF braucht; ein eigener kleiner
+Zeilenumbruch ersetzt pdfkits `continued`-Text, der an Stilwechseln falsch umbrach. Ohne Häkchen
+bleibt der Knopf aktiv und das Formular nennt den Fehler am Kästchen, wie bei den anderen Feldern.
 
 ### Slice 39 — Änderungsverfahren der Nutzungsbedingungen
 

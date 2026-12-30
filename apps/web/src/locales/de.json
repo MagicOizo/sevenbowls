@@ -26,7 +26,8 @@
     "styleguide": "Style-Guide",
     "legal": "Rechtliches",
     "imprint": "Impressum",
-    "privacy": "Datenschutz"
+    "privacy": "Datenschutz",
+    "terms": "Nutzungsbedingungen"
   },
   "locales": {
     "de": "Deutsch",
@@ -308,6 +309,23 @@
     "back": "Zu Sevenbowls",
     "updated": "Zuletzt geändert am {date}"
   },
+  "terms": {
+    "title": "Nutzungsbedingungen",
+    "missing": "Für diese Instanz gelten keine Nutzungsbedingungen.",
+    "unknown": "Diese Fassung gibt es nicht.",
+    "versionLine": "Fassung {version} · gültig ab {date}",
+    "statusUpcoming": "angekündigt",
+    "statusEarlier": "frühere Fassung",
+    "upcoming": "Neue Fassung {version} gilt ab {date}.",
+    "read": "Fassung {version} lesen",
+    "allVersions": "Alle Fassungen",
+    "pdf": "PDF ({language})",
+    "consent": "Ich habe die Nutzungsbedingungen (Fassung {version}) gelesen und stimme ihnen zu.",
+    "consentAdmin": "Als Familien-Admin bin ich dafür verantwortlich, wie meine Familie Sevenbowls nutzt.",
+    "consentUpcoming": "Fassung {version} gilt ab {date}, bis dahin Fassung {current}. Deine Zustimmung gilt für beide.",
+    "required": "Bitte stimme den Nutzungsbedingungen zu.",
+    "changed": "Die Nutzungsbedingungen haben sich gerade geändert. Lies bitte die neue Fassung und stimme ihr zu."
+  },
   "family": {
     "loading": "Wird geladen …",
     "loginPage": "Anmeldung",
@@ -352,6 +370,7 @@
       "identity_conflict": "Dieses Konto ist schon mit einer anderen Identität beim Anmeldedienst verknüpft. Melde dich mit Passkey oder Code an und löse die Verknüpfung im Profil, oder bitte deinen Familien-Admin darum.",
       "account_inactive": "Dieses Konto ist deaktiviert oder die Einladung noch nicht angenommen. Öffne zuerst den Link aus deiner Einladung.",
       "invitation_invalid": "Diese Einladung gilt nicht mehr: Sie wurde schon angenommen, zurückgezogen oder ist abgelaufen.",
+      "terms_changed": "Inzwischen gelten neue Nutzungsbedingungen. Öffne den Link aus deiner Einladung noch einmal und stimme ihnen zu.",
       "rate_limited": "Zu viele Anmeldeversuche in kurzer Zeit. Warte ein paar Minuten und versuche es dann noch einmal.",
       "failed": "Die Anmeldung über den Anmeldedienst hat nicht geklappt. Versuche es noch einmal."
     }

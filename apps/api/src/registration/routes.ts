@@ -33,6 +33,8 @@ import { generateId, isEntityId } from '../lib/ids.js';
 import { createMailer } from '../mail/mailer.js';
 import { mailLink, registrationCodeMail, registrationNoticeMail } from '../mail/templates.js';
 import { parseBody } from '../passkeys/shared.js';
+import { requireTermsConsent, termsConsentSchema } from '../terms/consent.js';
+import { recordTermsAcceptance, versionsAgreedAt } from '../terms/repository.js';
 import { readRegistrationState } from './availability.js';
 import {
   type Registration,
@@ -70,6 +72,7 @@ const requestSchema = z.object({
     .max(254)
     .transform((email) => email.toLowerCase()),
   locale: z.enum(LOCALES),
+  terms: termsConsentSchema.optional(),
   website: z.string().max(500).optional(),
 });
 
@@ -138,7 +141,7 @@ export function addRegistrationRoutes(router: Router, deps: ApiDeps): void {
     const state = await readRegistrationState(pool, config.configEncryptionKey);
     if (!state.available) throw unavailable();
     const body = parseFamilyBody(requestSchema, req.body);
-    const { website, ...fields } = body;
+    const { website, terms, ...fields } = body;
 
     // The honeypot: a field no person sees. A bot that fills it hears what a
     // person would, with an ID that leads nowhere, and nothing is stored.
@@ -149,6 +152,9 @@ export function addRegistrationRoutes(router: Router, deps: ApiDeps): void {
       return;
     }
 
+    // Registration is offered only while terms are in force (availability.ts):
+    // without the agreement to the latest version, nothing is stored.
+    const consent = await requireTermsConsent(pool, terms);
     if (await isSlugTaken(pool, fields.slug)) throw slugTaken(fields.slug);
     if ((await countRecentRegistrations(pool, fields.email)) >= LOGIN_CODE_MAX_REQUESTS) {
       auditRegistrationRequested({ registration: null, reason: 'throttled', ip: req.ip });
@@ -165,7 +171,7 @@ export function addRegistrationRoutes(router: Router, deps: ApiDeps): void {
 
     const issued = await withTransaction(pool, async (client) => {
       await deleteStaleRegistrations(client);
-      return insertRegistration(client, fields);
+      return insertRegistration(client, { ...fields, terms: consent?.consent ?? null });
     });
     auditRegistrationRequested({ registration: issued.id, reason: null, ip: req.ip });
     const answer: RegistrationRequested = { id: issued.id };
@@ -223,6 +229,19 @@ export function addRegistrationRoutes(router: Router, deps: ApiDeps): void {
       role: ROLES.FAMILY_ADMIN,
       locale: registration.locale,
     });
+    // The agreement given on the form, at the moment it was sent: to the
+    // version it named, and the one in force then if that was another.
+    if (registration.terms !== null) {
+      const { at, ...consent } = registration.terms;
+      await recordTermsAcceptance(client, {
+        userId,
+        familyId: family.id,
+        versions: await versionsAgreedAt(client, consent, at),
+        locale: consent.locale,
+        context: 'registration',
+        at,
+      });
+    }
     const user = await findUserById(client, userId);
     if (!user) throw new Error(`User ${userId} vanished while registering`);
     const session = await issueSession(client, keys, 'family', user, originOf(req, 'registration'));

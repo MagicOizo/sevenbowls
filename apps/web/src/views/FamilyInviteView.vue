@@ -1,10 +1,17 @@
 <script setup lang="ts">
 import { faArrowRightToBracket, faKey } from '@fortawesome/free-solid-svg-icons';
-import { type InvitationInfo, isFamilyTheme } from '@sevenbowls/shared';
+import {
+  type InvitationInfo,
+  isFamilyTheme,
+  isLocale,
+  type TermsConsent as TermsAgreement,
+  termsToAccept,
+} from '@sevenbowls/shared';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 
+import TermsConsent from '../components/TermsConsent.vue';
 import SbButton from '../design-system/components/SbButton.vue';
 import { errorText, isCancelled } from '../lib/error-text';
 import { pageTheme } from '../lib/family-theme';
@@ -18,6 +25,7 @@ import {
   readInvitation,
   startOidcSignIn,
 } from '../lib/session';
+import { loadTerms, reloadTerms, terms } from '../lib/terms';
 import { START_PATH } from '../router/paths';
 
 /**
@@ -29,8 +37,9 @@ import { START_PATH } from '../router/paths';
  * the profile is the place for it. When the family has a sign-in provider,
  * the invitation can also be accepted there (Slice 26): the identity that
  * comes back is linked to exactly this person, and the app starts at once.
+ * Under terms of use, either way needs the box ticked first (Slice 38).
  */
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const router = useRouter();
 
 type State = 'loading' | 'noToken' | 'invalid' | 'unavailable' | 'ready' | 'offer';
@@ -42,7 +51,28 @@ const leaving = ref(false);
 const message = ref<string | null>(null);
 const quiet = ref(false);
 const heading = ref<HTMLElement | null>(null);
+const agreed = ref(false);
+const termsError = ref<string | null>(null);
 let token = '';
+
+/** The agreement to send, or null while no terms are in force; undefined: not ticked yet. */
+function consent(): TermsAgreement | null | undefined {
+  const version = terms.value === null ? null : termsToAccept(terms.value);
+  if (version === null) return null;
+  if (!agreed.value) {
+    termsError.value = t('terms.required');
+    return undefined;
+  }
+  termsError.value = null;
+  return { version: version.version, locale: isLocale(locale.value) ? locale.value : 'de' };
+}
+
+/** The API knows a newer version than the page: show it and ask again. */
+function termsChanged(): void {
+  agreed.value = false;
+  termsError.value = t('terms.changed');
+  void reloadTerms();
+}
 
 onMounted(async () => {
   token = window.location.hash.slice(1);
@@ -62,7 +92,7 @@ onMounted(async () => {
 async function lookUp(): Promise<void> {
   state.value = 'loading';
   try {
-    info.value = await readInvitation(token);
+    [info.value] = await Promise.all([readInvitation(token), loadTerms()]);
     pageTheme.value = isFamilyTheme(info.value.familyTheme) ? info.value.familyTheme : null;
     // The language the inviter chose for this person, unless this device has one (Slice 11a).
     applyFamilyLocale(info.value.locale);
@@ -81,9 +111,11 @@ onBeforeUnmount(() => {
 
 async function accept(): Promise<void> {
   message.value = null;
+  const agreement = consent();
+  if (agreement === undefined) return;
   working.value = true;
   try {
-    await acceptInvitation(token);
+    await acceptInvitation(token, agreement ?? undefined);
     if (!passkeysSupported()) {
       await router.replace(START_PATH);
       return;
@@ -94,6 +126,10 @@ async function accept(): Promise<void> {
   } catch (error) {
     if (error instanceof ApiError && error.code === 'invitation_invalid') {
       state.value = 'invalid';
+      return;
+    }
+    if (error instanceof ApiError && error.code === 'terms_changed') {
+      termsChanged();
       return;
     }
     message.value = errorText(t, error);
@@ -118,9 +154,11 @@ const oidcLabel = computed(() => {
 
 async function acceptWithOidc(): Promise<void> {
   message.value = null;
+  const agreement = consent();
+  if (agreement === undefined) return;
   working.value = true;
   try {
-    await startOidcSignIn({ invitation: token });
+    await startOidcSignIn({ invitation: token, ...(agreement ? { terms: agreement } : {}) });
     leaving.value = true;
   } catch (error) {
     if (error instanceof ApiError && error.code === 'oidc_sign_in_failed') {
@@ -129,6 +167,8 @@ async function acceptWithOidc(): Promise<void> {
         return;
       }
       message.value = t(oidcLoginFailureKey(error.details.reason));
+    } else if (error instanceof ApiError && error.code === 'terms_changed') {
+      termsChanged();
     } else {
       message.value = errorText(t, error);
     }
@@ -178,6 +218,7 @@ async function createPasskey(): Promise<void> {
       <h1 tabindex="-1">{{ t('family.inviteTitle', { name: info.familyName }) }}</h1>
       <p>{{ t('invite.intro', { name: info.displayName, family: info.familyName }) }}</p>
       <p class="sb-invite__account">{{ t('invite.account', { email: info.email }) }}</p>
+      <TermsConsent v-if="terms" v-model="agreed" :terms="terms" :error="termsError" />
       <SbButton
         v-if="localSignIn"
         class="sb-invite__wide"
