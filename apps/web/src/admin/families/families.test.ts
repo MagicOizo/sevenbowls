@@ -172,6 +172,34 @@ describe('admin families', () => {
     wrapper.unmount();
   });
 
+  test('with terms of use, each family shows how it answered them (Slice 39)', async () => {
+    stubApi({
+      signedIn: true,
+      handler: (call) =>
+        call.path === '/admin/api/v1/families'
+          ? json({
+              families: [FAMILY, { ...FAMILY, id: 'fBBBBBBBBBBB', name: 'Zander', slug: 'zander' }],
+              next: null,
+              terms: {
+                current: { version: 1, effectiveAt: '2026-01-01T00:00:00Z' },
+                upcoming: { version: 2, effectiveAt: '2027-03-01T00:00:00Z' },
+                families: {
+                  [FAMILY.id]: { current: 'accepted', upcoming: 'objected' },
+                  fBBBBBBBBBBB: { current: 'accepted', upcoming: null },
+                },
+              },
+            })
+          : undefined,
+    });
+    const wrapper = await mountAdmin('/families');
+    expect(wrapper.get('thead').text()).toContain('Nutzungsbedingungen');
+    const [first, second] = wrapper.findAll('tbody tr');
+    expect(first?.text()).toContain('Fassung 1: zugestimmt');
+    expect(first?.get('.sb-families__terms--objected').text()).toBe('Fassung 2: widersprochen');
+    expect(second?.text()).toContain('Fassung 2: offen');
+    wrapper.unmount();
+  });
+
   test('creating proposes the slug from the name and shows the link once', async () => {
     let created: Call | undefined;
     stubApi({

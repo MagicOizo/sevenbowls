@@ -92,7 +92,9 @@
           "login_code": "sign-in code",
           "registration_code": "registration code",
           "registration_notice": "new-family notice",
-          "trash_max_notice": "notice of the longest trash retention"
+          "trash_max_notice": "notice of the longest trash retention",
+          "terms_notice": "announcement of the terms of use",
+          "terms_objection": "objection to the terms of use"
         },
         "serverAnswer": "Server's answer",
         "lastSendSummary": "{purpose} on {at}"
@@ -278,6 +280,7 @@
       "publishTitle": "Publish",
       "publishFirst": "The first version can take effect from today.",
       "publishNext": "From {date} at the earliest: six full weeks after the announcement.",
+      "publishWaiting": "Version {version} is announced and applies from {date}. Until then you cannot publish another version, but you can prepare the draft.",
       "effectiveOn": "In force from",
       "publish": "Publish version {version}",
       "published": "Version {version} is published.",
@@ -285,12 +288,14 @@
       "confirmToday": "Version {version} takes effect at once.",
       "confirmDay": "Version {version} takes effect on {date}. Until then the previous version applies.",
       "confirmFinal": "After that the version can no longer be changed or deleted. The PDFs are made now and stay as they are.",
+      "confirmMail": "Every family admin gets a mail with the version as PDF and can agree or object.",
       "cancel": "Cancel",
       "errors": {
         "noText": "The draft needs a text in at least one language.",
         "noSummary": "A new version needs a summary of its changes.",
         "noticeTooShort": "Not that early: {date} at the earliest.",
-        "noDraft": "There is no draft to publish."
+        "noDraft": "There is no draft to publish.",
+        "alreadyAnnounced": "An announced version is not in force yet. Until its day you cannot publish another one."
       }
     },
     "families": {
@@ -463,6 +468,13 @@
           "cancel": "Cancel",
           "opened": "Code and passkey are open again for this family."
         }
+      },
+      "terms": {
+        "column": "Terms of use",
+        "line": "Version {version}: {answer}",
+        "accepted": "agreed",
+        "objected": "objected",
+        "open": "open"
       }
     },
     "setup": {

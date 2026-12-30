@@ -39,7 +39,15 @@ export interface MailTransport {
     subject: string;
     text: string;
     html: string;
+    attachments?: MailAttachment[];
   }): Promise<{ response?: string }>;
+}
+
+/** A file sent along (Slice 39: the terms of use as PDF), in nodemailer's shape. */
+export interface MailAttachment {
+  filename: string;
+  content: Buffer;
+  contentType: string;
 }
 
 /** The options a transport is built from (nodemailer's SMTP options, the ones we set). */
@@ -75,6 +83,7 @@ export interface OutgoingMail {
   purpose: MailPurpose;
   locale: Locale;
   content: MailContent;
+  attachments?: MailAttachment[];
 }
 
 /** A server that never answers must not hold a request open. */
@@ -221,7 +230,12 @@ export function createMailer(deps: MailerDeps): Mailer {
     const transport = createTransport(config.transport);
 
     try {
-      const info = await transport.sendMail({ from: config.from, to: mail.to, ...rendered });
+      const info = await transport.sendMail({
+        from: config.from,
+        to: mail.to,
+        ...rendered,
+        ...(mail.attachments?.length ? { attachments: mail.attachments } : {}),
+      });
       auditMailSent({ purpose: mail.purpose, user: mail.userId, server });
       const status: MailSendStatus = {
         at: now().toISOString(),

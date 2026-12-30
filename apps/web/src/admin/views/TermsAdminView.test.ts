@@ -20,7 +20,14 @@ const PUBLISHED: TermsVersion = {
 };
 
 function answer(overrides: Partial<AdminTermsAnswer> = {}): AdminTermsAnswer {
-  return { draft: null, versions: [], nextVersion: 1, earliestDay: TODAY, ...overrides };
+  return {
+    draft: null,
+    versions: [],
+    upcoming: null,
+    nextVersion: 1,
+    earliestDay: TODAY,
+    ...overrides,
+  };
 }
 
 const error = (status: number, code: string, details: object = {}): Response =>
@@ -209,6 +216,36 @@ describe('the terms of use in the admin area (Slice 38)', () => {
       .trigger('click');
     await flushPromises();
     expect(wrapper.get('[role="alert"]').text()).toContain('So früh geht es nicht');
+    wrapper.unmount();
+  });
+
+  test('while a version is announced, the next waits for its day (Slice 39)', async () => {
+    const announced = {
+      ...PUBLISHED,
+      version: 2,
+      effectiveAt: '2027-03-01T00:00:00.000Z',
+      summaries: { de: 'Neu.' },
+    };
+    stubTerms({
+      current: answer({
+        versions: [announced, PUBLISHED],
+        upcoming: 2,
+        nextVersion: 3,
+        earliestDay: addDays(TODAY, 43),
+        draft: {
+          textDe: '# Drei',
+          textEn: '',
+          summaryDe: 'Mehr.',
+          summaryEn: '',
+          updatedAt: TODAY,
+        },
+      }),
+    });
+    const wrapper = await mountTerms();
+    expect(wrapper.text()).toContain(
+      'Fassung 2 ist angekündigt und gilt ab dem 1. März 2027. Bis dahin kannst du keine weitere Fassung veröffentlichen',
+    );
+    expect(button(wrapper, 'Fassung 3 veröffentlichen').attributes('disabled')).toBeDefined();
     wrapper.unmount();
   });
 });

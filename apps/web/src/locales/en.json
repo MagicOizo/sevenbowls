@@ -326,6 +326,48 @@
     "required": "Please agree to the terms of use.",
     "changed": "The terms of use have just changed. Please read the new version and agree to it."
   },
+  "termsDecision": {
+    "title": "Terms of use",
+    "introGate": "Version {version} of the terms of use applies since {date}. As family admin you agree to it for “{family}” or object to it before going on.",
+    "introAhead": "Version {version} of the terms of use applies from {date}. You can agree to it for “{family}” or object to it now already. On that day at the latest Sevenbowls asks you.",
+    "introObjected": "You objected to version {version} of the terms of use for “{family}”. You can still agree to it.",
+    "summary": "What changes",
+    "meaning": "Without your agreement the new version does not apply to your family. If you object, you can go on using Sevenbowls for now. The operator learns of it, and either side may end the use with notice. You can export your data at any time.",
+    "accept": "Agree",
+    "object": "Object",
+    "objectTitle": "Object to the terms of use?",
+    "objectConfirm": "The operator of this instance learns of your objection and may end your family’s use with notice. Until then you can go on using Sevenbowls and export your data. You can still agree afterwards.",
+    "cancel": "Cancel",
+    "changed": "Another version came meanwhile. Please read the current one and answer it.",
+    "alreadyAccepted": "Another family admin has agreed for your family already.",
+    "doneAccepted": "Thank you, you agreed to the new version for your family.",
+    "doneObjected": "Your objection is saved. The operator learns of it.",
+    "back": "Back to Sevenbowls",
+    "statusAccepted": "Version {version}: agreed on {date} by {name}.",
+    "statusObjected": "Version {version}: objected on {date} by {name}.",
+    "nothing": "There is nothing to answer right now.",
+    "onlyAdmins": "A family admin agrees to the terms of use for “{family}”.",
+    "profile": "To your profile, to sign out for instance"
+  },
+  "familyTerms": {
+    "title": "Terms of use",
+    "current": "Version {version}, in force since {date}",
+    "upcoming": "Version {version}, in force from {date}",
+    "open": "Not answered yet",
+    "accepted": "Agreed on {date} by {name}",
+    "objected": "Objected on {date} by {name}",
+    "intro": "As family admin you agree to new versions for your family or object to them.",
+    "decide": "Agree or object",
+    "read": "Read the terms of use"
+  },
+  "termsNotice": {
+    "label": "Note on the terms of use",
+    "upcoming": "Version {version} of the terms of use applies from {date}.",
+    "decide": "Agree or object",
+    "current": "Version {version} of the terms of use applies since {date}.",
+    "read": "Read",
+    "close": "Close the note"
+  },
   "family": {
     "loading": "Loading …",
     "loginPage": "Sign in",
@@ -534,7 +576,8 @@
     "local_sign_in_closed": "Your family signs in through its sign-in provider only. Open code and passkey again first.",
     "local_sign_in_not_closable": "Code and passkey can be closed only once the provider's last test was successful.",
     "retention_above_server_max": "This is longer than the operator of this instance allows. Choose a shorter one.",
-    "oidc_config_incomplete": "Some details of the provider are still missing for a test."
+    "oidc_config_incomplete": "Some details of the provider are still missing for a test.",
+    "terms_pending": "Please answer the new terms of use first."
   },
   "invitationResult": {
     "sent": "The invitation went by mail to {email}.",

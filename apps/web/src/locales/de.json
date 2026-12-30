@@ -326,6 +326,48 @@
     "required": "Bitte stimme den Nutzungsbedingungen zu.",
     "changed": "Die Nutzungsbedingungen haben sich gerade geändert. Lies bitte die neue Fassung und stimme ihr zu."
   },
+  "termsDecision": {
+    "title": "Nutzungsbedingungen",
+    "introGate": "Seit dem {date} gilt Fassung {version} der Nutzungsbedingungen. Als Familien-Admin stimmst du ihr für „{family}“ zu oder widersprichst ihr, bevor es weitergeht.",
+    "introAhead": "Fassung {version} der Nutzungsbedingungen gilt ab dem {date}. Du kannst ihr für „{family}“ schon jetzt zustimmen oder widersprechen. Spätestens an diesem Tag fragt Sevenbowls dich.",
+    "introObjected": "Du hast Fassung {version} der Nutzungsbedingungen für „{family}“ widersprochen. Du kannst ihr weiterhin zustimmen.",
+    "summary": "Was sich ändert",
+    "meaning": "Ohne Zustimmung gilt die neue Fassung für eure Familie nicht. Widersprichst du, könnt ihr Sevenbowls vorerst weiter nutzen. Der Betreiber erfährt davon, und beide Seiten können die Nutzung mit Frist beenden. Eure Daten könnt ihr jederzeit exportieren.",
+    "accept": "Zustimmen",
+    "object": "Widersprechen",
+    "objectTitle": "Den Nutzungsbedingungen widersprechen?",
+    "objectConfirm": "Der Betreiber dieser Instanz erfährt von deinem Widerspruch und kann die Nutzung durch eure Familie mit Frist beenden. Bis dahin könnt ihr Sevenbowls weiter nutzen und eure Daten exportieren. Zustimmen kannst du auch danach noch.",
+    "cancel": "Abbrechen",
+    "changed": "Inzwischen gibt es eine andere Fassung. Lies bitte die aktuelle und antworte darauf.",
+    "alreadyAccepted": "Ein anderer Familien-Admin hat für eure Familie bereits zugestimmt.",
+    "doneAccepted": "Danke, du hast der neuen Fassung für eure Familie zugestimmt.",
+    "doneObjected": "Dein Widerspruch ist gespeichert. Der Betreiber erfährt davon.",
+    "back": "Zurück zu Sevenbowls",
+    "statusAccepted": "Fassung {version}: zugestimmt am {date} von {name}.",
+    "statusObjected": "Fassung {version}: widersprochen am {date} von {name}.",
+    "nothing": "Gerade gibt es nichts zu beantworten.",
+    "onlyAdmins": "Den Nutzungsbedingungen stimmt ein Familien-Admin für „{family}“ zu.",
+    "profile": "Zu deinem Profil, etwa um dich abzumelden"
+  },
+  "familyTerms": {
+    "title": "Nutzungsbedingungen",
+    "current": "Fassung {version}, gültig seit {date}",
+    "upcoming": "Fassung {version}, gültig ab {date}",
+    "open": "Noch nicht beantwortet",
+    "accepted": "Zugestimmt am {date} von {name}",
+    "objected": "Widersprochen am {date} von {name}",
+    "intro": "Als Familien-Admin stimmst du neuen Fassungen für deine Familie zu oder widersprichst ihnen.",
+    "decide": "Zustimmen oder widersprechen",
+    "read": "Nutzungsbedingungen lesen"
+  },
+  "termsNotice": {
+    "label": "Hinweis zu den Nutzungsbedingungen",
+    "upcoming": "Ab dem {date} gilt Fassung {version} der Nutzungsbedingungen.",
+    "decide": "Zustimmen oder widersprechen",
+    "current": "Seit dem {date} gilt Fassung {version} der Nutzungsbedingungen.",
+    "read": "Lesen",
+    "close": "Hinweis schließen"
+  },
   "family": {
     "loading": "Wird geladen …",
     "loginPage": "Anmeldung",
@@ -534,7 +576,8 @@
     "local_sign_in_closed": "Eure Familie meldet sich nur über ihren Anmeldedienst an. Öffnet zuerst Code und Passkey wieder.",
     "local_sign_in_not_closable": "Code und Passkey lassen sich erst schließen, wenn die letzte Prüfung des Anbieters erfolgreich war.",
     "retention_above_server_max": "Diese Frist ist länger, als der Betreiber dieser Instanz erlaubt. Wählt eine kürzere.",
-    "oidc_config_incomplete": "Zum Prüfen fehlen noch Angaben zum Anbieter."
+    "oidc_config_incomplete": "Zum Prüfen fehlen noch Angaben zum Anbieter.",
+    "terms_pending": "Bitte beantworte zuerst die neuen Nutzungsbedingungen."
   },
   "invitationResult": {
     "sent": "Die Einladung ging per Mail an {email}.",

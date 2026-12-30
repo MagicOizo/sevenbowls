@@ -2,6 +2,7 @@ import type { Locale } from './locales.js';
 import type { FamilyRole } from './permissions.js';
 import type { RetentionDays, TrashRetentionCap } from './retention.js';
 import type { MailSendStatus } from './settings.js';
+import type { AdminFamiliesTerms } from './terms.js';
 import type { FamilyTheme } from './themes.js';
 
 /**
@@ -161,6 +162,8 @@ export interface AdminFamilyPage {
    * null while that is off. The list shows the day from `deletedAt`.
    */
   retentionDays: RetentionDays | null;
+  /** How the families on the page stand to the terms of use (Slice 39); null without terms. */
+  terms: AdminFamiliesTerms | null;
 }
 
 /** A member as the server admin sees them: name, address, role, status. */

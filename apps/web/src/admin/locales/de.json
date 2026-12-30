@@ -92,7 +92,9 @@
           "login_code": "Anmelde-Code",
           "registration_code": "Registrierungs-Code",
           "registration_notice": "Hinweis auf neue Familie",
-          "trash_max_notice": "Hinweis auf die Höchstfrist des Papierkorbs"
+          "trash_max_notice": "Hinweis auf die Höchstfrist des Papierkorbs",
+          "terms_notice": "Ankündigung der Nutzungsbedingungen",
+          "terms_objection": "Widerspruch gegen die Nutzungsbedingungen"
         },
         "serverAnswer": "Antwort des Servers",
         "lastSendSummary": "{purpose} am {at}"
@@ -278,6 +280,7 @@
       "publishTitle": "Veröffentlichen",
       "publishFirst": "Die erste Fassung kann ab heute gelten.",
       "publishNext": "Frühestens ab {date}: sechs volle Wochen nach der Ankündigung.",
+      "publishWaiting": "Fassung {version} ist angekündigt und gilt ab dem {date}. Bis dahin kannst du keine weitere Fassung veröffentlichen, den Entwurf aber schon vorbereiten.",
       "effectiveOn": "Gültig ab",
       "publish": "Fassung {version} veröffentlichen",
       "published": "Fassung {version} ist veröffentlicht.",
@@ -285,12 +288,14 @@
       "confirmToday": "Fassung {version} gilt sofort.",
       "confirmDay": "Fassung {version} gilt ab {date}. Bis dahin gilt die bisherige Fassung.",
       "confirmFinal": "Danach lässt sich die Fassung nicht mehr ändern oder löschen. Die PDFs entstehen jetzt und bleiben, wie sie sind.",
+      "confirmMail": "Alle Familien-Admins bekommen eine Mail mit der Fassung als PDF und können zustimmen oder widersprechen.",
       "cancel": "Abbrechen",
       "errors": {
         "noText": "Der Entwurf braucht einen Text in mindestens einer Sprache.",
         "noSummary": "Eine neue Fassung braucht die Änderungen in Kürze.",
         "noticeTooShort": "So früh geht es nicht: frühestens ab {date}.",
-        "noDraft": "Es gibt keinen Entwurf zum Veröffentlichen."
+        "noDraft": "Es gibt keinen Entwurf zum Veröffentlichen.",
+        "alreadyAnnounced": "Eine angekündigte Fassung gilt noch nicht. Bis zu ihrem Tag kannst du keine weitere veröffentlichen."
       }
     },
     "families": {
@@ -463,6 +468,13 @@
           "cancel": "Abbrechen",
           "opened": "Code und Passkey sind für diese Familie wieder offen."
         }
+      },
+      "terms": {
+        "column": "Nutzungsbedingungen",
+        "line": "Fassung {version}: {answer}",
+        "accepted": "zugestimmt",
+        "objected": "widersprochen",
+        "open": "offen"
       }
     },
     "setup": {

@@ -1,4 +1,5 @@
 import type { Locale } from './locales.js';
+import { ROLES, type Role } from './permissions.js';
 import { addDays } from './plan.js';
 
 /**
@@ -183,6 +184,11 @@ export interface TermsDraft {
 export interface AdminTermsAnswer {
   draft: TermsDraft | null;
   versions: TermsVersion[];
+  /**
+   * The version announced and not yet in force (Slice 39): while there is
+   * one, no other may be published.
+   */
+  upcoming: number | null;
   /** The number the draft gets when published. */
   nextVersion: number;
   /** The earliest day it may take effect if published now (earliestTermsDay). */
@@ -192,4 +198,77 @@ export interface AdminTermsAnswer {
 /** What publishing takes: the day the draft takes effect (`YYYY-MM-DD`, Berlin). */
 export interface TermsPublishInput {
   effectiveOn: string;
+}
+
+/**
+ * A family's answer to a version (Slice 39): agreed — at registration, at an
+ * invitation, in the family settings or at the gate — or objected to.
+ */
+export const TERMS_DECISIONS = ['accepted', 'objected'] as const;
+
+export type TermsDecision = (typeof TERMS_DECISIONS)[number];
+
+/** Where a family admin answers (Slice 39): ahead in the settings, or at the gate once it applies. */
+export const TERMS_DECISION_CONTEXTS = ['family', 'gate'] as const;
+
+export type TermsDecisionContext = (typeof TERMS_DECISION_CONTEXTS)[number];
+
+/** One version as a family stands to it. */
+export interface FamilyTermsEntry {
+  version: number;
+  effectiveAt: string;
+  /** The family's answer: the latest of any of its family admins; null while open. */
+  decision: TermsDecision | null;
+  decidedAt: string | null;
+  /** Who answered for the family. */
+  decidedBy: string | null;
+  /** Whether the signed-in member agreed to this version themselves. */
+  agreedByMe: boolean;
+}
+
+/**
+ * The terms as the family of a session stands to them (Slice 39), part of
+ * every session answer: the version in force and the one announced. Null
+ * while no version applies or is announced.
+ */
+export interface FamilyTermsStatus {
+  current: FamilyTermsEntry | null;
+  upcoming: FamilyTermsEntry | null;
+}
+
+/** What `POST /api/v1/family/terms/decision` takes. */
+export interface TermsDecisionInput {
+  version: number;
+  decision: TermsDecision;
+  /** The language of the text the family admin read. */
+  locale: Locale;
+  context: TermsDecisionContext;
+}
+
+/**
+ * Whether a member is held at the gate (Slice 39): a family admin whose family
+ * has neither agreed to nor objected to the version in force. Members and
+ * children are never held; they only see a note.
+ */
+export function isTermsPending(role: Role, terms: FamilyTermsStatus | null): boolean {
+  return role === ROLES.FAMILY_ADMIN && terms?.current != null && terms.current.decision === null;
+}
+
+/** How a family stands to the version in force and the announced one, for the admin's list. */
+export interface AdminFamilyTerms {
+  current: TermsDecision | null;
+  upcoming: TermsDecision | null;
+}
+
+/** The terms in the admin's list of families (Slice 39); null while there are none. */
+export interface AdminFamiliesTerms {
+  current: TermsVersionRef | null;
+  upcoming: TermsVersionRef | null;
+  /** Per family ID on the page. */
+  families: Record<string, AdminFamilyTerms>;
+}
+
+/** The answer of `GET` and `POST /api/v1/family/terms…`. */
+export interface FamilyTermsAnswer {
+  terms: FamilyTermsStatus | null;
 }

@@ -167,6 +167,16 @@ export const ERROR_CODES = {
   TERMS_NOTICE_TOO_SHORT: 'terms_notice_too_short',
   /** There is no draft of the terms to publish or show (Slice 38). */
   TERMS_NO_DRAFT: 'terms_no_draft',
+  /**
+   * A family admin whose family has not answered the terms in force (Slice
+   * 39): only the answer, the profile, the export and signing out go on;
+   * `details.version` is the version.
+   */
+  TERMS_PENDING: 'terms_pending',
+  /** The family agreed to this version already; an objection comes too late (Slice 39). */
+  TERMS_ALREADY_ACCEPTED: 'terms_already_accepted',
+  /** A version is announced and not yet in force; no other may be published meanwhile (Slice 39). */
+  TERMS_ALREADY_ANNOUNCED: 'terms_already_announced',
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];

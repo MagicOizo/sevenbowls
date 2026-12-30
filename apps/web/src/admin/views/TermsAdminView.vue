@@ -132,6 +132,17 @@ async function run(work: () => Promise<void>): Promise<void> {
   }
 }
 
+/**
+ * The version announced and not yet in force (Slice 39): until its day no
+ * other is published, so each family answers one change at a time.
+ */
+const announced = computed(() => {
+  const number = answer.value?.upcoming ?? null;
+  return number === null
+    ? null
+    : (answer.value?.versions.find((version) => version.version === number) ?? null);
+});
+
 function termsError(error: unknown): string {
   if (error instanceof AdminApiError) {
     if (error.code === ERROR_CODES.TERMS_NOTICE_TOO_SHORT) {
@@ -140,6 +151,9 @@ function termsError(error: unknown): string {
       return t('admin.terms.errors.noticeTooShort', { date: earliest ? dayOf(earliest) : '' });
     }
     if (error.code === ERROR_CODES.TERMS_NO_DRAFT) return t('admin.terms.errors.noDraft');
+    if (error.code === ERROR_CODES.TERMS_ALREADY_ANNOUNCED) {
+      return t('admin.terms.errors.alreadyAnnounced');
+    }
   }
   return errorText(t, error);
 }
@@ -355,7 +369,15 @@ const publishesToday = computed(() => effectiveOn.value === termsDayOf(new Date(
 
       <section class="sb-terms-admin__card" aria-labelledby="terms-publish">
         <h2 id="terms-publish">{{ t('admin.terms.publishTitle') }}</h2>
-        <p class="sb-terms-admin__hint">
+        <p v-if="announced" class="sb-terms-admin__hint">
+          {{
+            t('admin.terms.publishWaiting', {
+              version: announced.version,
+              date: day(announced.effectiveAt),
+            })
+          }}
+        </p>
+        <p v-else class="sb-terms-admin__hint">
           {{
             isFirst
               ? t('admin.terms.publishFirst')
@@ -367,7 +389,7 @@ const publishesToday = computed(() => effectiveOn.value === termsDayOf(new Date(
           <input :id="dateId" v-model="effectiveOn" type="date" :min="answer.earliestDay" />
         </div>
         <div class="sb-terms-admin__tools">
-          <SbButton :disabled="working || !hasText" @click="askToPublish">
+          <SbButton :disabled="working || !hasText || announced !== null" @click="askToPublish">
             {{ t('admin.terms.publish', { version: answer.nextVersion }) }}
           </SbButton>
         </div>
@@ -394,6 +416,7 @@ const publishesToday = computed(() => effectiveOn.value === termsDayOf(new Date(
           }}
         </p>
         <p>{{ t('admin.terms.confirmFinal') }}</p>
+        <p>{{ t('admin.terms.confirmMail') }}</p>
         <template #footer>
           <SbButton variant="ghost" @click="confirmOpen = false">{{
             t('admin.terms.cancel')

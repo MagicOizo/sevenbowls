@@ -31,6 +31,7 @@ export const TEST_SESSION: SessionDescription = {
     localSignIn: true,
   },
   permissions: [...ROLE_PERMISSIONS[ROLES.FAMILY_ADMIN]],
+  terms: null,
 };
 
 export interface Call {
@@ -125,6 +126,9 @@ export function stubFamilyApi(options: FamilyApiOptions = {}): Call[] {
             );
       }
       if (input === '/api/v1/auth/logout') return new Response(null, { status: 204 });
+      if (input === '/api/v1/me' && (init.method ?? 'GET') === 'GET' && options.session) {
+        return Response.json(options.session);
+      }
       if (input === '/api/v1/families/default') {
         return options.defaultFamily
           ? Response.json({ slug: options.defaultFamily, name: `Familie ${options.defaultFamily}` })

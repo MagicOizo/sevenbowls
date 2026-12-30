@@ -1631,7 +1631,7 @@ Schriften der App nur als woff2 im Web-Build liegen und pdfkit TTF braucht; ein 
 Zeilenumbruch ersetzt pdfkits `continued`-Text, der an Stilwechseln falsch umbrach. Ohne Häkchen
 bleibt der Knopf aktiv und das Formular nennt den Fehler am Kästchen, wie bei den anderen Feldern.
 
-### Slice 39 — Änderungsverfahren der Nutzungsbedingungen
+### Slice 39 — Änderungsverfahren der Nutzungsbedingungen (umgesetzt 2026-12-30, `0.9.0-slice.4`)
 
 Rundmail an die Familien-Admins mit PDF im Anhang. In den Familieneinstellungen kann man vorab
 zustimmen oder widersprechen. Ab dem Stichtag sperrt ein Gate den Familien-Admin
@@ -1639,6 +1639,28 @@ zustimmen oder widersprechen. Ab dem Stichtag sperrt ein Gate den Familien-Admin
 Mitglieder sehen ein Banner. Ein Widerspruch geht per Mail an die Server-Admins; die Kündigung nach
 den Bedingungen ist ein bewusster Schritt des Betreibers. Die Admin-Übersicht zeigt den Stand je
 Familie.
+
+**Umgesetzt (0.9.0-slice.4, 2026-12-30).** Die Antwort gilt für die **Familie**: gespeichert wird
+sie je Person in `terms_decisions` (Kontext `family` vorab, `gate` ab dem Stichtag), es zählt die
+jüngste Antwort eines heutigen Familien-Admins der Familie. Die Zustimmung eines Mitglieds bei
+seiner Einladung ist seine eigene, keine Antwort der Familie. Eine Zustimmung ist endgültig
+(`409 terms_already_accepted` für einen späteren Widerspruch); ein Widerspruch lässt sich jederzeit
+in eine Zustimmung wandeln. Das Gate steckt in der Abfrage, die jede Anfrage ohnehin macht
+(`findSessionUser`, Spalte `terms_pending`), und in `requireAuth` (`terms/gate.ts`): offen bleiben
+`/auth`, `/me`, `/sessions`, `/passkeys`, `/legal`, `/terms`, `/family/terms` und `/family/export`.
+Der Routentest schreibt die offenen Routen aus. Jede Sitzungsantwort trägt `terms`
+(`FamilyTermsStatus`: gültige und angekündigte Fassung mit Antwort der Familie und eigener
+Zustimmung); die App führt mit `isTermsPending` zur Seite `/family/terms`, auch wenn die API
+unterwegs `403 terms_pending` meldet. Diese eine Seite ist Gate, Ziel des Mail-Links und der Karte
+„Nutzungsbedingungen“ auf der Familienseite (dort Stand und Link statt eigener Knöpfe). Am Gate
+bleiben Export und Profil (Abmelden) erreichbar. Neu gegenüber dem Plan: Solange eine Fassung
+angekündigt ist, wird keine weitere veröffentlicht (`409 terms_already_announced`), damit jede
+Familie eine Änderung nach der anderen beantwortet. Fassung 1 schickt die Mail „Es gibt jetzt
+Nutzungsbedingungen“; gilt sie sofort, fragt das Gate bestehende Familien-Admins bei der nächsten
+Anfrage. Der Hinweis über der App: Familien-Admins sehen die angekündigte, noch offene Fassung,
+Mitglieder und Kinder eine gültige Fassung, der sie nicht selbst zugestimmt haben; geschlossen
+bleibt er auf dem Gerät je Fassung zu. Mail-Zwecke `terms_notice` und `terms_objection`, Audit
+`FAMILY_TERMS_DECIDED`.
 
 ## Paket Admin-Host (→ 0.10.0)
 

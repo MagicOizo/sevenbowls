@@ -7,6 +7,7 @@ import { addPublicFamilyRoutes } from '../families/routes.js';
 import { addFileRoutes } from '../files/routes.js';
 import { addFridgeRoutes } from '../fridge/routes.js';
 import { addLegalRoutes } from '../legal/routes.js';
+import { addFamilyTermsRoutes } from '../terms/family-routes.js';
 import { addTermsRoutes } from '../terms/routes.js';
 import { addLiveRoutes } from '../live/routes.js';
 import { addMealSlotRoutes } from '../meal-slots/routes.js';
@@ -62,6 +63,7 @@ export function createFamilyRouter(deps: ApiDeps): Router {
   addExportRoutes(router, deps);
   addLegalRoutes(router, deps);
   addTermsRoutes(router, deps);
+  addFamilyTermsRoutes(router, deps);
   addPublicFamilyRoutes(router, deps);
   addRegistrationRoutes(router, deps);
   return router;

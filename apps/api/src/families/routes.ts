@@ -39,6 +39,7 @@ import { createMailer, isMailReady } from '../mail/mailer.js';
 import { signInWaysOfFamily } from '../oidc/family-providers.js';
 import { oidcButtonOf } from '../settings/oidc.js';
 import { readRawValues, readSettings } from '../settings/repository.js';
+import { familiesTermsOf } from '../terms/repository.js';
 import { deliverInvitation, invitationLink, issueInvitation } from './invitations.js';
 import {
   clearDefaultIf,
@@ -238,12 +239,17 @@ export function addFamilyAdminRoutes(router: Router, deps: ApiDeps): void {
     const query = listSchema.safeParse(req.query);
     if (!query.success) throw badRequest('Expected ?q=…&after=…');
     const [retention] = await readRawValues(pool, ['retention.deletedFamilies']);
+    const listed = await listFamilies(pool, {
+      ...(query.data.q ? { query: query.data.q } : {}),
+      ...(query.data.after !== undefined ? { after: query.data.after } : {}),
+    });
     const page: AdminFamilyPage = {
-      ...(await listFamilies(pool, {
-        ...(query.data.q ? { query: query.data.q } : {}),
-        ...(query.data.after !== undefined ? { after: query.data.after } : {}),
-      })),
+      ...listed,
       retentionDays: retentionDaysOfSetting(retention),
+      terms: await familiesTermsOf(
+        pool,
+        listed.families.map((family) => family.id),
+      ),
     };
     res.set('Cache-Control', 'no-store');
     res.json(page);

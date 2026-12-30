@@ -6,6 +6,20 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.9.0-slice.4 — 2026-12-30
+
+- **Announcing the terms of use:** publishing a version mails every family admin, in their
+  language, with the version as PDF attached, what changes and from when.
+- **Answering:** a family admin agrees or objects for the family at `/family/terms`, ahead of the day
+  from the new card on the family page or the mail's link. From the day on, a family admin whose
+  family has not answered is asked before anything else; the profile, the export and signing out
+  stay open. Members and children are never held and see a note instead. An agreement is final; an
+  objection keeps the family going, is mailed to the server admins and can still become an
+  agreement.
+- **Admin area:** the family list shows how each family answered the version in force and the one
+  announced. While a version is announced, no other can be published.
+- **Privacy policy template:** the answers to new versions and the objection mail.
+
 ## 0.9.0-slice.3 — 2026-12-30
 
 - **Terms of use:** server admins write them at `/admin/terms` in German and English, from a

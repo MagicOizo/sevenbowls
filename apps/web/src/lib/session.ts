@@ -3,12 +3,15 @@ import {
   type ErrorBody,
   type ErrorCode,
   type ErrorDetails,
+  type FamilyTermsAnswer,
   type InvitationInfo,
+  isTermsPending,
   type Locale,
   type OidcStartAnswer,
   type ProfileInput,
   type RegistrationInput,
   type TermsConsent,
+  type TermsDecisionInput,
   type RegistrationRequested,
   type SessionAnswer,
   type SessionDescription,
@@ -17,7 +20,7 @@ import type {
   PublicKeyCredentialCreationOptionsJSON,
   PublicKeyCredentialRequestOptionsJSON,
 } from '@simplewebauthn/browser';
-import { computed, ref } from 'vue';
+import { computed, ref, toRaw } from 'vue';
 
 import { rememberFamily } from './last-family';
 import { applySessionLocale } from './locale';
@@ -86,6 +89,15 @@ export const startedOffline = ref(false);
 let accessToken: string | null = null;
 let firstRefresh: Promise<boolean> | null = null;
 
+/**
+ * Whether the signed-in member is held at the gate of the terms of use
+ * (Slice 39): a family admin whose family has not answered the version in
+ * force. The router then leads to the page that asks.
+ */
+export const termsPending = computed(() =>
+  session.value ? isTermsPending(session.value.user.role, session.value.terms ?? null) : false,
+);
+
 /** The permissions of the signed-in member; null without a session. */
 export const permissions = computed<ReadonlySet<string> | null>(() =>
   session.value ? new Set(session.value.permissions) : null,
@@ -116,7 +128,12 @@ function isSessionAnswer(body: unknown): body is SessionAnswer {
 function startSession(body: unknown): void {
   if (!isSessionAnswer(body)) throw new ApiError(500, ERROR_CODES.INTERNAL, 'Not a session');
   accessToken = body.accessToken;
-  const description = { user: body.user, family: body.family, permissions: body.permissions };
+  const description: SessionDescription = {
+    user: body.user,
+    family: body.family,
+    permissions: body.permissions,
+    terms: body.terms ?? null,
+  };
   session.value = description;
   sessionState.value = 'signedIn';
   sessionLost.value = false;
@@ -240,7 +257,13 @@ async function sendWithSession(path: string, init: RequestInit): Promise<Respons
     const renewed = accessToken !== null && accessToken !== used;
     if (renewed || (await refreshSession())) response = await send();
   }
-  if (!response.ok) throw await errorFrom(response);
+  if (!response.ok) {
+    const error = await errorFrom(response);
+    // New terms took effect while the app was open (Slice 39): the session
+    // learns it, and the router leads to the page that asks.
+    if (error.code === ERROR_CODES.TERMS_PENDING) void reloadSession().catch(() => undefined);
+    throw error;
+  }
   return response;
 }
 
@@ -437,6 +460,22 @@ export async function reloadSession(): Promise<void> {
   const answer = await api<SessionDescription>('/me');
   session.value = answer;
   remember(answer);
+}
+
+/**
+ * A family admin's answer to a version of the terms of use for the family
+ * (Slice 39); the session then knows how the family stands.
+ */
+export async function decideTerms(input: TermsDecisionInput): Promise<void> {
+  const answer = await api<FamilyTermsAnswer>('/family/terms/decision', {
+    method: 'POST',
+    body: input,
+  });
+  if (session.value === null) return;
+  // The raw description: the device keeps a copy, and a reactive proxy cannot be cloned.
+  const description: SessionDescription = { ...toRaw(session.value), terms: answer.terms };
+  session.value = description;
+  remember(description);
 }
 
 /** Unlinks the member's own account from their provider identity (Slice 26). */

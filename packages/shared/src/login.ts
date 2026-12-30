@@ -1,5 +1,6 @@
 import type { Locale } from './locales.js';
 import type { Role } from './permissions.js';
+import type { FamilyTermsStatus } from './terms.js';
 import type { FamilyTheme } from './themes.js';
 
 /**
@@ -93,6 +94,8 @@ export interface SessionDescription {
   user: SessionUser;
   family: SessionFamily | null;
   permissions: string[];
+  /** How the family stands to the terms of use (Slice 39); null without terms or family. */
+  terms: FamilyTermsStatus | null;
 }
 
 /**

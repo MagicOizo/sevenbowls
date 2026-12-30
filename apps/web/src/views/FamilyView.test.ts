@@ -227,6 +227,45 @@ describe('the family page', () => {
     document.body.innerHTML = '';
   });
 
+  test('shows how the family stands to the terms of use, and leads to the answer (Slice 39)', async () => {
+    stubMembers({
+      ...TEST_SESSION,
+      terms: {
+        current: {
+          version: 1,
+          effectiveAt: '2026-01-01T00:00:00.000Z',
+          decision: 'accepted',
+          decidedAt: '2026-01-05T10:00:00.000Z',
+          decidedBy: 'Anna Müller',
+          agreedByMe: true,
+        },
+        upcoming: {
+          version: 2,
+          effectiveAt: '2027-03-01T00:00:00.000Z',
+          decision: null,
+          decidedAt: null,
+          decidedBy: null,
+          agreedByMe: false,
+        },
+      },
+    });
+    const wrapper = await mountFamily();
+    const card = wrapper.get('.sb-family-terms');
+    expect(card.text()).toContain('Fassung 1, gültig seit 1. Januar 2026');
+    expect(card.text()).toContain('Zugestimmt am 5. Januar 2026 von Anna Müller');
+    expect(card.text()).toContain('Fassung 2, gültig ab 1. März 2027');
+    expect(card.text()).toContain('Noch nicht beantwortet');
+    expect(card.get('a[href="/family/terms"]').text()).toBe('Zustimmen oder widersprechen');
+    wrapper.unmount();
+  });
+
+  test('without terms of use there is no card for them', async () => {
+    stubMembers();
+    const wrapper = await mountFamily();
+    expect(wrapper.find('.sb-family-terms').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
   test('lists members and open invitations; nobody acts on themselves', async () => {
     stubMembers();
     const wrapper = await mountFamily();

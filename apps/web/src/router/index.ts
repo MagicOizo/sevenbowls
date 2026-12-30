@@ -18,7 +18,7 @@ import { fetchDefaultFamily } from '../lib/families';
 import { i18n } from '../lib/i18n';
 import { lastFamily } from '../lib/last-family';
 import { pageSubject } from '../lib/page-subject';
-import { ensureSession, session, sessionLost, startedOffline } from '../lib/session';
+import { ensureSession, session, sessionLost, startedOffline, termsPending } from '../lib/session';
 import CategoriesView from '../views/dishes/CategoriesView.vue';
 import DishesLayout from '../views/dishes/DishesLayout.vue';
 import DishesView from '../views/dishes/DishesView.vue';
@@ -30,6 +30,7 @@ import FamilyLoginView from '../views/FamilyLoginView.vue';
 import FamilyView from '../views/FamilyView.vue';
 import FridgeView from '../views/fridge/FridgeView.vue';
 import LegalView from '../views/LegalView.vue';
+import TermsDecisionView from '../views/TermsDecisionView.vue';
 import TermsView from '../views/TermsView.vue';
 import ProfileView from '../views/ProfileView.vue';
 import MealSlotsView from '../views/plan/MealSlotsView.vue';
@@ -48,6 +49,7 @@ import {
   REGISTER_PATH,
   SHOPPING_FROM_PLAN_PATH,
   START_PATH,
+  TERMS_DECISION_PATH,
   TERMS_PATH,
   TRASH_PATH,
   WELCOME_PATH,
@@ -58,7 +60,14 @@ import {
 
 /** The pages with a title of their own that are neither an area nor a family's sign-in page. */
 type NamedPage =
-  'profile' | 'welcome' | 'register' | 'trash' | 'mealSlots' | 'shoppingFromPlan' | 'terms';
+  | 'profile'
+  | 'welcome'
+  | 'register'
+  | 'trash'
+  | 'mealSlots'
+  | 'shoppingFromPlan'
+  | 'terms'
+  | 'termsDecision';
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -74,6 +83,8 @@ declare module 'vue-router' {
     page?: NamedPage;
     /** Only with a session; without one the guard leads to a sign-in. */
     requiresSession?: boolean;
+    /** Reachable by a family admin held at the gate of the terms of use (Slice 39). */
+    openAtTermsGate?: boolean;
   }
 }
 
@@ -243,7 +254,7 @@ export const routes: RouteRecordRaw[] = [
         path: PROFILE_PATH.slice(1),
         name: 'profile',
         component: ProfileView,
-        meta: { page: 'profile', requiresSession: true },
+        meta: { page: 'profile', requiresSession: true, openAtTermsGate: true },
       },
     ],
   },
@@ -307,6 +318,13 @@ export const routes: RouteRecordRaw[] = [
         component: RegisterView,
         meta: { page: 'register' },
       },
+      // The answer to new terms of use (Slice 39): quiet, without the app's navigation.
+      {
+        path: TERMS_DECISION_PATH.slice(1),
+        name: 'termsDecision',
+        component: TermsDecisionView,
+        meta: { page: 'termsDecision', requiresSession: true, openAtTermsGate: true },
+      },
     ],
   },
   ...devRoutes,
@@ -320,8 +338,36 @@ export const routes: RouteRecordRaw[] = [
  */
 export function guardSession(target: Router): () => void {
   return target.beforeEach(async (to) => {
-    if (!to.meta.requiresSession || (await ensureSession())) return true;
-    return signInTarget(to.fullPath);
+    if (!to.meta.requiresSession) return true;
+    if (!(await ensureSession())) return signInTarget(to.fullPath);
+    return termsGateTarget(to.fullPath, to.meta.openAtTermsGate) ?? true;
+  });
+}
+
+/**
+ * The gate of the terms of use (Slice 39): a family admin whose family has
+ * not answered the version in force is led to the page that asks — and back
+ * to where they were going once answered. Null when the way is open.
+ */
+function termsGateTarget(fullPath: string, open = false): RouteLocationRaw | null {
+  if (!termsPending.value || open) return null;
+  return {
+    path: TERMS_DECISION_PATH,
+    ...(fullPath !== START_PATH && fullPath !== '/' ? { query: { redirect: fullPath } } : {}),
+  };
+}
+
+/**
+ * New terms that take effect while the app is open (the API answers `403
+ * terms_pending`, lib/session.ts learns it) lead to the gate at once, not
+ * only at the next navigation. Returns what removes the watch.
+ */
+export function followTermsGate(target: Router): () => void {
+  return watch(termsPending, async (pending) => {
+    const current = target.currentRoute.value;
+    if (!pending || !current.meta.requiresSession) return;
+    const gate = termsGateTarget(current.fullPath, current.meta.openAtTermsGate);
+    if (gate !== null) await target.replace(gate);
   });
 }
 
@@ -345,6 +391,7 @@ export const router = createRouter({
 });
 guardSession(router);
 followSessionEnd(router);
+followTermsGate(router);
 
 /** The window title names the page, so tabs, history and screen readers can tell them apart. */
 export function pageTitle(
@@ -368,6 +415,7 @@ export function pageTitle(
       mealSlots: t('mealSlots.title'),
       shoppingFromPlan: t('shopping.plan.title'),
       terms: t('terms.title'),
+      termsDecision: t('termsDecision.title'),
     }[meta.page];
     return t('app.pageTitle', { page });
   }

@@ -2,7 +2,7 @@ import { type Locale, type MailPurpose, ROLES, isLocale } from '@sevenbowls/shar
 
 import type { Queryable } from '../db/pool.js';
 import { ApiError } from '../lib/api-error.js';
-import type { Mailer } from './mailer.js';
+import type { MailAttachment, Mailer } from './mailer.js';
 import type { MailContent } from './templates.js';
 
 /**
@@ -71,6 +71,7 @@ export async function broadcast(
   recipients: readonly FamilyAdminRecipient[],
   purpose: MailPurpose,
   contentOf: (recipient: FamilyAdminRecipient) => MailContent,
+  attachmentsOf?: (recipient: FamilyAdminRecipient) => MailAttachment[],
 ): Promise<number> {
   let sent = 0;
   for (const recipient of recipients) {
@@ -81,6 +82,7 @@ export async function broadcast(
         purpose,
         locale: recipient.locale,
         content: contentOf(recipient),
+        ...(attachmentsOf ? { attachments: attachmentsOf(recipient) } : {}),
       });
       sent += 1;
     } catch (error) {

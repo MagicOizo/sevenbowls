@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
+import { ROLES } from './permissions.js';
 import {
   earliestTermsDay,
   isTermsDay,
+  isTermsPending,
   shownTermsVersion,
   type TermsAnswer,
   termsDayOf,
@@ -59,4 +61,30 @@ describe('terms of use', () => {
     assert.equal(shownTermsVersion(both, 2)?.version, 2);
     assert.equal(shownTermsVersion(both, 7), null);
   });
+});
+
+test('only a family admin whose family has not answered the version in force is held (Slice 39)', () => {
+  const entry = (decision: 'accepted' | 'objected' | null) => ({
+    version: 2,
+    effectiveAt: '2026-12-01T00:00:00.000Z',
+    decision,
+    decidedAt: null,
+    decidedBy: null,
+    agreedByMe: false,
+  });
+  assert.equal(isTermsPending(ROLES.FAMILY_ADMIN, { current: entry(null), upcoming: null }), true);
+  assert.equal(
+    isTermsPending(ROLES.FAMILY_ADMIN, { current: entry('objected'), upcoming: null }),
+    false,
+  );
+  assert.equal(
+    isTermsPending(ROLES.FAMILY_ADMIN, { current: entry('accepted'), upcoming: null }),
+    false,
+  );
+  // Announced only: nothing applies yet.
+  assert.equal(isTermsPending(ROLES.FAMILY_ADMIN, { current: null, upcoming: entry(null) }), false);
+  assert.equal(isTermsPending(ROLES.FAMILY_ADMIN, null), false);
+  for (const role of [ROLES.MEMBER, ROLES.CHILD]) {
+    assert.equal(isTermsPending(role, { current: entry(null), upcoming: null }), false);
+  }
 });

@@ -3,6 +3,7 @@ import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import { errors as joseErrors } from 'jose';
 
 import type { Pool } from '../db/pool.js';
+import { passesTermsGate, termsPending } from '../terms/gate.js';
 import { forbidden, unauthenticated } from './errors.js';
 import { hasPermission } from './permissions.js';
 import { type AuthUser, findSessionUser } from './repository.js';
@@ -63,7 +64,9 @@ function bearerToken(header: string | undefined): string | undefined {
 /**
  * Verifies the access token of one world and loads the user onto
  * `res.locals`. Every failure is the same 401 to the caller; the reason goes
- * to the audit trail through the error (lib/error-handler.ts).
+ * to the audit trail through the error (lib/error-handler.ts). A family admin
+ * whose family has not answered new terms of use is held at the gate
+ * (terms/gate.ts, Slice 39) with a 403.
  */
 export function createRequireAuth(pool: Pool, keys: SigningKeys, audience: Audience): Guard {
   const requireAuth = (req: Request, res: Response, next: NextFunction): void => {
@@ -88,6 +91,9 @@ export function createRequireAuth(pool: Pool, keys: SigningKeys, audience: Audie
       const refusal = sessionRefusal(found.user, audience);
       if (refusal !== null) throw unauthenticated(audience, refusal);
       if (!found.sessionLive) throw unauthenticated(audience, 'session_ended');
+      // Only family sessions can be pending (auth/repository.ts); the path is
+      // the one below the router's mount, /api/v1.
+      if (found.termsPending && !passesTermsGate(req.path)) throw termsPending();
 
       res.locals[AUTH_USER_KEY] = found.user;
       res.locals[SESSION_ID_KEY] = claims.sessionId;

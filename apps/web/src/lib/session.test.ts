@@ -1,7 +1,15 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import { sessionAnswer } from '../test/family-api';
-import { api, ensureSession, resetSession, sessionLost, sessionState } from './session';
+import {
+  api,
+  ensureSession,
+  resetSession,
+  session,
+  sessionLost,
+  sessionState,
+  termsPending,
+} from './session';
 
 /** An API whose access tokens run out when the test says so. */
 let refreshes: number;
@@ -61,4 +69,37 @@ test('only a refusal ends the session, a dead spot does not', async () => {
     Response.json({ error: { code: 'invalid_refresh_token', message: 'x' } }, { status: 401 });
   await expect(api('/a')).rejects.toMatchObject({ status: 401 });
   expect([sessionState.value, sessionLost.value]).toEqual(['signedOut', true]);
+});
+
+test('new terms in force learnt from a refusal lead the session to the gate (Slice 39)', async () => {
+  await ensureSession();
+  expect(termsPending.value).toBe(false);
+  const pending = {
+    ...(await sessionAnswer().json()),
+    terms: {
+      current: {
+        version: 2,
+        effectiveAt: '2026-12-01T00:00:00.000Z',
+        decision: null,
+        decidedAt: null,
+        decidedBy: null,
+        agreedByMe: false,
+      },
+      upcoming: null,
+    },
+  };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (path: string) =>
+      path.endsWith('/me')
+        ? Response.json(pending)
+        : Response.json(
+            { error: { code: 'terms_pending', message: 'x', details: { version: 2 } } },
+            { status: 403 },
+          ),
+    ),
+  );
+  await expect(api('/plan')).rejects.toMatchObject({ status: 403, code: 'terms_pending' });
+  await vi.waitFor(() => expect(session.value?.terms?.current?.version).toBe(2));
+  expect(termsPending.value).toBe(true);
 });

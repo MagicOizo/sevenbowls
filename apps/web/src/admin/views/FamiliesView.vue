@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { faPlus, faHouse } from '@fortawesome/free-solid-svg-icons';
 import {
+  type AdminFamiliesTerms,
   type AdminFamily,
   type AdminFamilyPage,
   type RetentionDays,
   retentionDueAt,
+  type TermsDecision,
 } from '@sevenbowls/shared';
 import { onMounted, ref, useId } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -21,7 +23,8 @@ import { adminPageName } from '../router';
  * The families of the instance (Notes/sevenbowls-plan.md §2.4, Slice 6): name,
  * slug and status — never anything a family holds. Searching asks the API;
  * the list pages on with "show more". A deleted family names the day its
- * retention removes it (Slice 30).
+ * retention removes it (Slice 30). Once there are terms of use, how each
+ * family answered the version in force and the announced one (Slice 39).
  */
 const { t, locale } = useI18n();
 const searchId = useId();
@@ -35,6 +38,49 @@ const loadError = ref<string | null>(null);
 const creating = ref(false);
 /** The retention of deleted families (Slice 30), with the list; null while off. */
 const retentionDays = ref<RetentionDays | null>(null);
+
+/** The terms of use with the list (Slice 39); null while there are none. */
+const terms = ref<AdminFamiliesTerms | null>(null);
+
+const answerText = (decision: TermsDecision | null): string =>
+  decision === 'accepted'
+    ? t('admin.families.terms.accepted')
+    : decision === 'objected'
+      ? t('admin.families.terms.objected')
+      : t('admin.families.terms.open');
+
+/** How a family stands, one line per version: the one in force, then the announced one. */
+function termsLines(family: AdminFamily): Array<{ key: string; text: string; objected: boolean }> {
+  const page = terms.value;
+  if (page === null) return [];
+  const answers = page.families[family.id] ?? { current: null, upcoming: null };
+  return [
+    ...(page.current
+      ? [
+          {
+            key: 'current',
+            text: t('admin.families.terms.line', {
+              version: page.current.version,
+              answer: answerText(answers.current),
+            }),
+            objected: answers.current === 'objected',
+          },
+        ]
+      : []),
+    ...(page.upcoming
+      ? [
+          {
+            key: 'upcoming',
+            text: t('admin.families.terms.line', {
+              version: page.upcoming.version,
+              answer: answerText(answers.upcoming),
+            }),
+            objected: answers.upcoming === 'objected',
+          },
+        ]
+      : []),
+  ];
+}
 
 /** When a deleted family goes for good by itself, in words; null when it does not. */
 function purgeDay(family: AdminFamily): string | null {
@@ -61,6 +107,10 @@ async function load({ more = false }: { more?: boolean } = {}): Promise<void> {
     families.value = more ? [...families.value, ...page.families] : page.families;
     next.value = page.next;
     retentionDays.value = page.retentionDays ?? null;
+    terms.value =
+      more && terms.value && page.terms
+        ? { ...page.terms, families: { ...terms.value.families, ...page.terms.families } }
+        : (page.terms ?? null);
     loaded.value = true;
   } catch (error) {
     loadError.value = familyErrorText(t, error);
@@ -113,6 +163,7 @@ onMounted(load);
           <th scope="col">{{ t('admin.families.fields.slug') }}</th>
           <th scope="col">{{ t('admin.families.fields.status') }}</th>
           <th scope="col">{{ t('admin.families.signIn.column') }}</th>
+          <th v-if="terms" scope="col">{{ t('admin.families.terms.column') }}</th>
         </tr>
       </thead>
       <tbody>
@@ -145,6 +196,16 @@ onMounted(load);
               {{ t('admin.families.signIn.local.short') }}
             </span>
           </td>
+          <td v-if="terms">
+            <span
+              v-for="line in termsLines(family)"
+              :key="line.key"
+              class="sb-families__terms"
+              :class="{ 'sb-families__terms--objected': line.objected }"
+            >
+              {{ line.text }}
+            </span>
+          </td>
         </tr>
       </tbody>
     </table>
@@ -162,6 +223,16 @@ onMounted(load);
 </template>
 
 <style scoped>
+.sb-families__terms {
+  display: block;
+  font-size: 0.9rem;
+}
+
+.sb-families__terms--objected {
+  color: var(--sb-color-error-fg);
+  font-weight: 600;
+}
+
 .sb-families__only {
   color: var(--sb-color-text-muted);
   font-size: 0.9rem;

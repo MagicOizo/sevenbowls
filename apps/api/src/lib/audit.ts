@@ -75,6 +75,7 @@ export const AUDIT_EVENTS = [
   'FAMILY_SETTINGS_CHANGED',
   'FAMILY_EXPORTED',
   'FAMILY_PROFILE_CHANGED',
+  'FAMILY_TERMS_DECIDED',
   'TRASH_PURGED',
   'REGISTRATION_REQUESTED',
   'REGISTRATION_FAILED',
@@ -1106,4 +1107,26 @@ export function auditFamilyOidcRemoved(fields: {
  */
 export function auditFamilyOidcSecretUnreadable(fields: { family: string }): void {
   logEvent('error', 'FAMILY_OIDC_SECRET_UNREADABLE', { family: fields.family });
+}
+
+/**
+ * A family admin agreed to a version of the terms of use for the family, or
+ * objected to it (Slice 39); `context`: ahead in the settings or at the gate.
+ */
+export function auditTermsDecided(fields: {
+  user: string;
+  family: string;
+  version: number;
+  decision: 'accepted' | 'objected';
+  context: 'family' | 'gate';
+  ip: SourceIp;
+}): void {
+  logEvent(fields.decision === 'objected' ? 'warn' : 'info', 'FAMILY_TERMS_DECIDED', {
+    user: fields.user,
+    family: fields.family,
+    version: fields.version,
+    decision: fields.decision,
+    context: fields.context,
+    ip: fields.ip,
+  });
 }

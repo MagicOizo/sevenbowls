@@ -3,6 +3,7 @@ import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 
+import TermsNotice from '../components/TermsNotice.vue';
 import SbLogo from '../design-system/components/SbLogo.vue';
 import { keepShoppingFresh } from '../lib/shopping-store';
 import { START_PATH } from '../router/paths';
@@ -67,6 +68,7 @@ watch(
       <ProfileLink class="sb-layout__profile" />
     </div>
     <main id="main" ref="main" class="sb-layout__main" tabindex="-1">
+      <TermsNotice />
       <RouterView />
     </main>
     <AppFooter class="sb-layout__footer" />

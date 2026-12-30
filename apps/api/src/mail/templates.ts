@@ -354,3 +354,151 @@ export function trashMaxNoticeMail(
     ],
   };
 }
+
+function longDate(locale: Locale, at: Date): string {
+  return new Intl.DateTimeFormat(locale === 'de' ? 'de-DE' : 'en-GB', {
+    dateStyle: 'long',
+    timeZone: 'Europe/Berlin',
+  }).format(at);
+}
+
+/**
+ * The announcement of a version of the terms of use to a family admin
+ * (Slice 39), with the version as PDF attached where there is one in a
+ * language: from when it applies, the changes in short, how to agree or
+ * object and what an objection means (§8 of the template). The first version
+ * introduces terms where there were none.
+ */
+export function termsNoticeMail(
+  locale: Locale,
+  fields: {
+    name: string;
+    familyName: string;
+    version: number;
+    effectiveAt: Date;
+    /** Whether it applies from the moment it was published (only the first may). */
+    immediate: boolean;
+    summary: string;
+    attached: boolean;
+    termsLink: string;
+    decideLink: string;
+  },
+): MailContent {
+  const { name, familyName, version, summary, attached, termsLink, decideLink } = fields;
+  const de = locale === 'de';
+  const first = version === 1;
+  const from = longDate(locale, fields.effectiveAt);
+  const n = String(version);
+  const blocks: MailBlock[] = [
+    { kind: 'paragraph', text: de ? `Hallo ${name},` : `Hello ${name},` },
+  ];
+  if (first) {
+    blocks.push({
+      kind: 'paragraph',
+      text: fields.immediate
+        ? de
+          ? `der Betreiber dieser Instanz hat Nutzungsbedingungen für Sevenbowls eingeführt. Sie gelten ab sofort, auch für „${familyName}“, sobald du ihnen zustimmst.`
+          : `the operator of this instance has introduced terms of use for Sevenbowls. They apply from now on, for “${familyName}” as soon as you agree to them.`
+        : de
+          ? `der Betreiber dieser Instanz führt Nutzungsbedingungen für Sevenbowls ein. Sie gelten ab dem ${from}, für „${familyName}“, sobald du ihnen zustimmst.`
+          : `the operator of this instance is introducing terms of use for Sevenbowls. They apply from ${from}, for “${familyName}” as soon as you agree to them.`,
+    });
+  } else {
+    blocks.push({
+      kind: 'paragraph',
+      text: de
+        ? `der Betreiber dieser Instanz ändert die Nutzungsbedingungen. Die neue Fassung ${n} gilt ab dem ${from}. Bis dahin gilt für „${familyName}“ die bisherige Fassung.`
+        : `the operator of this instance is changing the terms of use. The new version ${n} applies from ${from}. Until then the current version stays in force for “${familyName}”.`,
+    });
+  }
+  if (summary.trim()) {
+    blocks.push({
+      kind: 'paragraph',
+      text: de
+        ? `Die Änderungen in Kürze: ${summary.trim()}`
+        : `The changes in short: ${summary.trim()}`,
+    });
+  }
+  blocks.push({
+    kind: 'paragraph',
+    text: attached
+      ? de
+        ? `Die Fassung ${n} liegt dieser Mail als PDF bei.`
+        : `Version ${n} is attached to this mail as a PDF.`
+      : de
+        ? `Die Fassung ${n} findest du über den Link unten.`
+        : `You find version ${n} through the link below.`,
+  });
+  blocks.push({
+    kind: 'paragraph',
+    text: first
+      ? de
+        ? 'Als Familien-Admin stimmst du ihnen für deine Familie zu oder widersprichst ihnen: in den Familieneinstellungen oder bei deiner nächsten Anmeldung. Widersprichst du, können beide Seiten die Nutzung beenden. Eure Daten könnt ihr jederzeit exportieren.'
+        : 'As family admin you agree to them for your family or object to them: in the family settings or when you next sign in. If you object, either side may end the use. You can export your data at any time.'
+      : de
+        ? `Als Familien-Admin kannst du der neuen Fassung für deine Familie zustimmen oder widersprechen: vorab in den Familieneinstellungen, spätestens bei deiner ersten Anmeldung ab dem ${from}. Ohne Zustimmung gilt die neue Fassung für eure Familie nicht. Widersprichst du, können beide Seiten die Nutzung beenden. Bis dahin gilt die bisherige Fassung weiter, und eure Daten könnt ihr jederzeit exportieren.`
+        : `As family admin you can agree to the new version for your family or object to it: ahead in the family settings, at the latest when you first sign in from ${from}. Without your agreement the new version does not apply to your family. If you object, either side may end the use. Until then the current version stays in force, and you can export your data at any time.`,
+  });
+  blocks.push({
+    kind: 'link',
+    label: de ? 'Zustimmen oder widersprechen' : 'Agree or object',
+    href: decideLink,
+  });
+  blocks.push({
+    kind: 'link',
+    label: de ? 'Nutzungsbedingungen lesen' : 'Read the terms of use',
+    href: termsLink,
+  });
+  return {
+    subject: first
+      ? de
+        ? 'Sevenbowls: es gibt jetzt Nutzungsbedingungen'
+        : 'Sevenbowls: there are terms of use now'
+      : de
+        ? `Sevenbowls: neue Nutzungsbedingungen ab dem ${from}`
+        : `Sevenbowls: new terms of use from ${from}`,
+    blocks,
+  };
+}
+
+/**
+ * The note to every active server admin that a family objected to a version
+ * of the terms of use (Slice 39). The family stays usable; ending the use is
+ * the operator's deliberate step (§7 of the template).
+ */
+export function termsObjectionMail(
+  locale: Locale,
+  fields: {
+    name: string;
+    adminName: string;
+    familyName: string;
+    slug: string;
+    version: number;
+    link: string;
+  },
+): MailContent {
+  const { name, adminName, familyName, slug, link } = fields;
+  const de = locale === 'de';
+  const n = String(fields.version);
+  return {
+    subject: de
+      ? `Sevenbowls: „${familyName}“ widerspricht den Nutzungsbedingungen`
+      : `Sevenbowls: “${familyName}” objects to the terms of use`,
+    blocks: [
+      { kind: 'paragraph', text: de ? `Hallo ${name},` : `Hello ${name},` },
+      {
+        kind: 'paragraph',
+        text: de
+          ? `${adminName} hat für die Familie „${familyName}“ (Kennung ${slug}) der Fassung ${n} der Nutzungsbedingungen widersprochen.`
+          : `${adminName} has objected to version ${n} of the terms of use for the family “${familyName}” (slug ${slug}).`,
+      },
+      {
+        kind: 'paragraph',
+        text: de
+          ? 'Die Familie kann Sevenbowls weiter nutzen. Willst du die Nutzung beenden, kündige sie mit der Frist aus deinen Nutzungsbedingungen, damit die Familie ihre Daten exportieren kann, und lösche sie danach im Admin-Bereich.'
+          : 'The family can go on using Sevenbowls. If you want to end the use, give notice with the period of your terms of use, so the family can export its data, and delete it in the admin area afterwards.',
+      },
+      { kind: 'link', label: de ? 'Familie ansehen' : 'View the family', href: link },
+    ],
+  };
+}

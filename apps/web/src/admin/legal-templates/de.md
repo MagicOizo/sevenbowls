@@ -24,8 +24,10 @@ erfahren per Mail Name und Kennung jeder neuen Familie (Art. 6 Abs. 1 lit. b DSG
 
 **Zustimmung zu den Nutzungsbedingungen:** Wer eine Familie registriert oder eine Einladung
 annimmt, stimmt den Nutzungsbedingungen zu. Gespeichert werden dazu Mitglied, Familie, Fassung,
-Sprache, Zeitpunkt und Anlass (Registrierung, Einladung) – als Nachweis, wer welcher Fassung
-zugestimmt hat (Art. 6 Abs. 1 lit. b und f DSGVO). Die Angaben werden mit dem Mitglied oder der
+Sprache, Zeitpunkt und Anlass (Registrierung, Einladung, Familieneinstellungen, Abfrage in der App)
+– als Nachweis, wer welcher Fassung zugestimmt hat. Ebenso gespeichert werden Zustimmung oder
+Widerspruch eines Familien-Admins zu einer neuen Fassung; einen Widerspruch erfahren die Betreiber
+per Mail mit dem Namen des Admins und der Familie (Art. 6 Abs. 1 lit. b und f DSGVO). Die Angaben werden mit dem Mitglied oder der
 Familie gelöscht.
 
 **Inhalte der Familie:** Gerichte, Wochenpläne und Einkaufslisten, die ihr selbst eingebt. Sie sind

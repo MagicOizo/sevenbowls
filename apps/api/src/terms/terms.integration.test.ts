@@ -143,7 +143,7 @@ describe('terms of use', () => {
     const empty = (await admin.get()).body as AdminTermsAnswer;
     assert.deepEqual(
       { ...empty, earliestDay: undefined },
-      { draft: null, versions: [], nextVersion: 1, earliestDay: undefined },
+      { draft: null, versions: [], upcoming: null, nextVersion: 1, earliestDay: undefined },
     );
     assert.equal(empty.earliestDay, termsDayOf(new Date()), 'the first may take effect today');
 

@@ -238,6 +238,7 @@ machine, and the Dockerfile deletes it from the image.
 | `FAMILY_SETTINGS_CHANGED`          | info      | a family admin changed the family's settings (keys only)                   |
 | `FAMILY_EXPORTED`                  | info      | a family admin downloaded the family's export (number of files)            |
 | `FAMILY_PROFILE_CHANGED`           | info      | a member changed their own name or language (field names only)             |
+| `FAMILY_TERMS_DECIDED`             | info/warn | a family admin agreed to new terms of use or objected (warn), with context |
 | `TRASH_PURGED`                     | warn      | dishes or ingredients went for good (numbers only); `by=retention`: by age |
 | `REGISTRATION_REQUESTED`           | info/warn | a family registration was asked for: code made, or why not (no address)    |
 | `REGISTRATION_FAILED`              | warn      | a registration code or link did not work, or the slug went meanwhile       |

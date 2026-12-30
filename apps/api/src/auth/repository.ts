@@ -13,6 +13,7 @@ import {
 
 import type { Queryable } from '../db/pool.js';
 import { generateId } from '../lib/ids.js';
+import { TERMS_PENDING_SQL } from '../terms/repository.js';
 import type { Audience } from './tokens.js';
 
 /**
@@ -104,17 +105,20 @@ export async function findSessionUser(
   userId: string,
   sessionId: string,
   audience: Audience,
-): Promise<{ user: AuthUser; sessionLive: boolean } | null> {
-  const result = await db.query<UserRow & { session_live: boolean }>(
+): Promise<{ user: AuthUser; sessionLive: boolean; termsPending: boolean } | null> {
+  const result = await db.query<UserRow & { session_live: boolean; terms_pending: boolean }>(
     `SELECT ${USER_COLUMNS},
             EXISTS (SELECT 1 FROM refresh_tokens t
                      WHERE t.session_id = $2 AND t.user_id = u.id AND t.audience = $3
-                       AND t.revoked_at IS NULL AND t.expires_at > now()) AS session_live
+                       AND t.revoked_at IS NULL AND t.expires_at > now()) AS session_live,
+            ($3 = 'family' AND ${TERMS_PENDING_SQL}) AS terms_pending
        FROM ${USER_FROM} WHERE u.id = $1`,
     [userId, sessionId, audience],
   );
   const row = result.rows[0];
-  return row ? { user: toAuthUser(row), sessionLive: row.session_live } : null;
+  return row
+    ? { user: toAuthUser(row), sessionLive: row.session_live, termsPending: row.terms_pending }
+    : null;
 }
 
 /** The user with this ID, with their family, or null. */

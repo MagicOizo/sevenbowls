@@ -90,6 +90,8 @@ export const MAIL_PURPOSES = [
   'registration_code',
   'registration_notice',
   'trash_max_notice',
+  'terms_notice',
+  'terms_objection',
 ] as const;
 
 export type MailPurpose = (typeof MAIL_PURPOSES)[number];

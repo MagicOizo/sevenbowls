@@ -1,6 +1,7 @@
 import type { RequestHandler, Response, Router } from 'express';
 
 import { hasOidcIdentity } from '../oidc/identities.js';
+import { readFamilyTerms } from '../terms/repository.js';
 import type { ApiDeps } from './deps.js';
 import { clearRefreshCookie, readRefreshCookie, setRefreshCookie } from './http.js';
 import { isLocalSignInOpen } from './local-sign-in.js';
@@ -12,7 +13,7 @@ import { ACCESS_TOKEN_TTL_SECONDS, type Audience } from './tokens.js';
 
 /**
  * What the client learns about the signed-in user: who, in which family,
- * allowed to do what. The same shape from `/me` and from a refresh, so the
+ * allowed to do what, and how the family stands to the terms of use. The same shape from `/me` and from a refresh, so the
  * SPA boots with one call.
  */
 export async function describeUser(
@@ -42,6 +43,11 @@ export async function describeUser(
             }),
           },
     permissions: await getEffectivePermissions(deps.pool, user.id),
+    // How the family stands to the terms of use (Slice 39): the gate and the notes.
+    terms:
+      user.family === null
+        ? null
+        : await readFamilyTerms(deps.pool, { userId: user.id, familyId: user.family.id }),
   };
 }
 

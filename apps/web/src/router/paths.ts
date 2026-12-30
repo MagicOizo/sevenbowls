@@ -47,6 +47,14 @@ export function dishPath(id: string): string {
 export const TRASH_PATH = `${areaPath('family')}/trash`;
 
 /**
+ * Where a family admin answers new terms of use for the family (Slice 39):
+ * the gate once they apply, the link of the announcement mail and of the
+ * family page before. The service worker's allowlist covers it with the
+ * area's prefix.
+ */
+export const TERMS_DECISION_PATH = `${areaPath('family')}/terms`;
+
+/**
  * The family's meals (Slice 16), a page below the week plan, for everyone who
  * plans. The service worker's allowlist covers it with the area's prefix.
  */

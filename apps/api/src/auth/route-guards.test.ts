@@ -6,6 +6,7 @@ import { isAdminPermission } from '@sevenbowls/shared';
 import { API_MOUNTS } from '../app.js';
 import { testConfig, UNREACHABLE_POOL } from '../test/fixtures.js';
 import { discoverApiRoutes } from '../test/route-table.js';
+import { passesTermsGate } from '../terms/gate.js';
 import type { GuardInfo } from './middleware.js';
 import { createSigningKeys } from './tokens.js';
 
@@ -165,4 +166,39 @@ test('the exception lists name only routes that exist', () => {
   ]) {
     assert.ok(signatures.has(signature), `${signature} is listed but not served`);
   }
+});
+
+/**
+ * The family routes a family admin still reaches while their family has not
+ * answered new terms of use (terms/gate.ts, Slice 39), written out: a route
+ * that slips under an open prefix shows up here.
+ */
+const OPEN_AT_THE_TERMS_GATE = [
+  'DELETE /api/v1/me/oidc',
+  'DELETE /api/v1/passkeys/:id',
+  'DELETE /api/v1/sessions/:id',
+  'GET /api/v1/family/terms',
+  'GET /api/v1/me',
+  'GET /api/v1/passkeys',
+  'GET /api/v1/sessions',
+  'PATCH /api/v1/me',
+  'PATCH /api/v1/passkeys/:id',
+  'POST /api/v1/family/export',
+  'POST /api/v1/family/terms/decision',
+  'POST /api/v1/passkeys',
+  'POST /api/v1/passkeys/options',
+  'POST /api/v1/sessions/revoke-others',
+];
+
+test('the terms gate leaves open only the routes to answer, to look after oneself and to leave', () => {
+  const open = routes
+    .filter(
+      (route) =>
+        route.audience === 'family' &&
+        route.guards.some((guard) => isAuth(guard, 'family')) &&
+        passesTermsGate(route.path.slice('/api/v1'.length)),
+    )
+    .map((route) => route.signature)
+    .sort();
+  assert.deepEqual(open, OPEN_AT_THE_TERMS_GATE);
 });

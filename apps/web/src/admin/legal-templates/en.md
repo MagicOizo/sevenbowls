@@ -24,7 +24,9 @@ name and slug of every new family by mail (Art. 6(1)(b) GDPR).
 
 **Agreement to the terms of use:** whoever registers a family or accepts an invitation agrees to
 the terms of use. For this the member, the family, the version, the language, the time and the
-occasion (registration, invitation) are stored – as proof of who agreed to which version
+occasion (registration, invitation, family settings, question in the app) are stored – as proof of who agreed to which
+version. So is a family admin's agreement or objection to a new version; an objection is reported
+to the operators by mail with the admin's and the family's name
 (Art. 6(1)(b) and (f) GDPR). These details are deleted with the member or the family.
 
 **The family's content:** dishes, week plans and shopping lists you enter yourselves. Only the

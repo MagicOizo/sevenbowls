@@ -477,6 +477,16 @@ agrees when they accept an invitation — with code and passkey as with the prov
 stored per person and version with family, language, time and occasion, and is part of the
 family's export. An instance without terms in force asks nobody, but offers no self-registration.
 
+**Changes.** Publishing a version mails every family admin of an active family, in their language,
+with the version as PDF attached, its summary, the day it takes effect and a link to answer. A
+family admin agrees or objects for the family — ahead of the day from the family page, from that
+day on before anything else: the family API then answers `403 terms_pending` and the app shows the
+question, with only the profile, the export and signing out open. Members and children are never
+held; they see a note. An agreement is final; an objection keeps the family going, is mailed to the
+server admins, and can still turn into an agreement — ending the use is the operator's own step,
+under the terms. While a version is announced, no other is published. The family list in the admin
+area shows each family's answer.
+
 ### Retention
 
 Deleted things are kept until somebody removes them for good, unless a retention says otherwise.
