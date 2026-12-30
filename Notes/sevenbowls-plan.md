@@ -1662,6 +1662,16 @@ Mitglieder und Kinder eine gültige Fassung, der sie nicht selbst zugestimmt hab
 bleibt er auf dem Gerät je Fassung zu. Mail-Zwecke `terms_notice` und `terms_objection`, Audit
 `FAMILY_TERMS_DECIDED`.
 
+**Release 0.9.0** — die vier Vorschauen als volles Release; Release-Commit 2026-12-30. Geprüft:
+`npm run check:backup` gegen das Produktions-Image (Stand 0.9.0-slice.4, Code wie 0.9.0): eine
+Instanz von 0.8.0 an Ort und Stelle aktualisiert (Migration 025), ihre Sicherung auf frischer 0.9.0
+gleich bis auf die Zeile, Sicherung und Rückspielen der neuen Version, Sitzung, Bild und
+verschlüsselte Einstellung danach intakt, kaputte Sicherungen abgewiesen. Gate, Ankündigung,
+Widerspruch und Admin-Liste mit dem gebauten Server und Playwright (Slice 39). CHANGELOG mit
+Upgrade-Hinweis: Selbstregistrierung erst wieder mit gültiger Fassung der Nutzungsbedingungen.
+Beispiel für `SEVENBOWLS_VERSION` in README und `.env.example` auf 0.9.0. Veröffentlichung durch den
+Autor.
+
 ## Paket Admin-Host (→ 0.10.0)
 
 Anforderung aus dem Betrieb: `Notes/sevenbowls-anforderung-admin-host.md` (2026-12-29). Ein

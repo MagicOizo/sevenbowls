@@ -6,6 +6,37 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.9.0 — 2026-12-30
+
+Legal texts and time limits, as a public instance needs them: the imprint and privacy policy read
+without JavaScript, the families' trash has a longest retention, and the terms of use are a
+versioned agreement that every family agrees to and that changes only with notice. Released as the
+four previews below.
+
+- **Imprint and privacy policy without JavaScript:** `/impressum` and `/datenschutz` carry their
+  text in the HTML the server sends, in the visitor's language, and say when they were last changed.
+- **A longest retention for the families' trash:** a server admin sets at
+  `/admin/settings#retention` how long deleted things stay in a family's trash at most. It applies
+  after 7 days, the family admins it shortens get a mail first, and a dry run counts what would go.
+- **Terms of use:** written at `/admin/terms` in German and English from a non-binding template and
+  published in versions that never change, each with a PDF made by the server. Anyone reads them at
+  `/nutzungsbedingungen`, also without JavaScript, with every earlier version.
+- **Agreement:** registering a family and accepting an invitation, by code, passkey or sign-in
+  provider, need the box for the latest version ticked; who agreed to what, when and how is stored
+  and part of the family's export.
+- **Changes with notice:** every version after the first takes effect six weeks after it is
+  published at the earliest. Family admins get it by mail with the PDF and agree or object for the
+  family, ahead from the family page or, once it applies, before anything else. Members are never
+  held. An objection keeps the family going and is mailed to the server admins; the admin's family
+  list shows every family's answer.
+
+**Upgrading from 0.8.0:** migration 025 runs on start; `docker-compose.yml` and `.env` stay as they
+are. **Self-registration is offered only while a version of the terms of use is in force:** an
+instance that lets families register itself stops offering it until a server admin publishes one,
+and the settings page says so. The first version may apply at once; then every family admin is
+asked to answer it on their next request, so choose a later day to give them notice. The longest
+retention of the trash starts off, so the update deletes nothing.
+
 ## 0.9.0-slice.4 — 2026-12-30
 
 - **Announcing the terms of use:** publishing a version mails every family admin, in their
