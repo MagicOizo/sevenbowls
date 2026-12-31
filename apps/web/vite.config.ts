@@ -135,7 +135,8 @@ function pwa(): PluginOption[] {
       // Fonts only in the Latin subsets German and English need; the other
       // scripts' files load from the network when a text ever uses them.
       globPatterns: [
-        '**/*.{js,css,html,svg,png,ico}',
+        // The ingredients' pictures (Slice 44) are WebP, and work offline too.
+        '**/*.{js,css,html,svg,png,ico,webp}',
         'assets/*-latin-wght-*.woff2',
         'assets/*-latin-ext-wght-*.woff2',
       ],

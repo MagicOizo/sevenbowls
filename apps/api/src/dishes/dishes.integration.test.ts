@@ -187,6 +187,15 @@ describe('dishes', () => {
     );
     assert.equal(saved.prepMinutes, 35);
     assert.equal(saved.recipeUrl, 'https://example.org/lauchsuppe');
+    // Each line shows the ingredient's picture, or the look of its category (Slice 44).
+    assert.deepEqual(
+      saved.lines.map((entry) => [entry.picture, entry.category]),
+      [
+        [null, { color: 'gray', icon: 'box' }],
+        ['milk', { color: 'gray', icon: 'box' }],
+        [null, { color: 'gray', icon: 'box' }],
+      ],
+    );
 
     const tags = await (await as(USERS.child.id)).get('/tags');
     assert.deepEqual((tags.body as TagList).tags, ['Suppe', 'vegetarisch']);

@@ -119,6 +119,8 @@ export default tseslint.config(
             // theme by name.
             '/^members\\.(roles|roleHints)\\./',
             '/^familySettings\\.themes\\./',
+            // A picture of the ingredients' set by name (Slice 44, typed against INGREDIENT_PICTURES).
+            '/^ingredientPictures\\./',
             // A sign-in method by name, and the sentence after choosing it (Slice 25).
             '/^familySignIn\\.(methods|saved)\\./',
             // How a device signed in (Slice 9a).

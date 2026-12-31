@@ -6,6 +6,8 @@
  * `units.<key>`) — a key never reaches the screen as it is.
  */
 
+import type { IngredientPicture } from './ingredient-pictures.js';
+
 /**
  * The units, fixed (decided 2026-12-17). Within a dimension they convert by
  * `factor` to its first unit, so the shopping list can add 500 g and 1 kg;
@@ -214,6 +216,8 @@ export interface Ingredient {
   defaultUnit: Unit | null;
   /** Always at home: never missing for a dish, and not bought unless asked for (§2.7). */
   staple: boolean;
+  /** Its picture of the set (Slice 44); null shows the category's icon. */
+  picture: IngredientPicture | null;
 }
 
 /** The answer of `GET /api/v1/ingredients`: every active ingredient, the whole catalogue. */
@@ -228,6 +232,11 @@ export interface IngredientInput {
   defaultUnit: Unit | null;
   /** Left out for a new one, its category decides ({@link STAPLE_CATEGORY}). */
   staple?: boolean;
+  /**
+   * Left out for a new one, its name decides: a name of the starter set, in
+   * either language, brings that entry's picture. `null` for none.
+   */
+  picture?: IngredientPicture | null;
 }
 
 /**
@@ -241,6 +250,7 @@ export interface DefaultIngredient {
   categoryId: string;
   defaultUnit: Unit | null;
   staple: boolean;
+  picture: IngredientPicture | null;
 }
 
 /** The answer of `GET /api/v1/ingredients/defaults`: what the family can still add. */

@@ -4,6 +4,7 @@ import {
   type CategoryIcon,
   ERROR_CODES,
   type Ingredient,
+  type IngredientPicture,
   OTHER_CATEGORY,
   STAPLE_CATEGORY,
   type Unit,
@@ -11,6 +12,7 @@ import {
   isCategoryIcon,
   isDefaultCategoryKey,
   isUnit,
+  knownIngredientPicture,
 } from '@sevenbowls/shared';
 
 import type { PoolClient } from '../db/pool.js';
@@ -213,6 +215,7 @@ interface IngredientRow {
   category_id: string;
   default_unit: string | null;
   staple: boolean;
+  picture: string | null;
 }
 
 function toIngredient(row: IngredientRow): Ingredient {
@@ -225,10 +228,11 @@ function toIngredient(row: IngredientRow): Ingredient {
     categoryId: row.category_id,
     defaultUnit: row.default_unit,
     staple: row.staple,
+    picture: knownIngredientPicture(row.picture),
   };
 }
 
-const INGREDIENT_COLUMNS = 'id, name, category_id, default_unit, staple';
+const INGREDIENT_COLUMNS = 'id, name, category_id, default_unit, staple, picture';
 
 /** Every active ingredient of the family; the client sorts by its own language. */
 export async function listIngredients(client: PoolClient): Promise<Ingredient[]> {
@@ -273,15 +277,22 @@ async function writeIngredient<T>(work: () => Promise<T>): Promise<T> {
 export async function insertIngredient(
   client: PoolClient,
   familyId: string,
-  input: { name: string; categoryId: string; defaultUnit: Unit | null; staple?: boolean },
+  input: {
+    name: string;
+    categoryId: string;
+    defaultUnit: Unit | null;
+    staple?: boolean;
+    picture: IngredientPicture | null;
+  },
 ): Promise<string> {
   await requireCategory(client, input.categoryId);
   const id = generateId('ingredient');
   await writeIngredient(() =>
     client.query(
-      `INSERT INTO ingredients (id, family_id, name, category_id, default_unit, staple)
+      `INSERT INTO ingredients (id, family_id, name, category_id, default_unit, staple, picture)
        VALUES ($1, $2, $3, $4, $5,
-               COALESCE($6, (SELECT key IS NOT DISTINCT FROM $7 FROM categories WHERE id = $4)))`,
+               COALESCE($6, (SELECT key IS NOT DISTINCT FROM $7 FROM categories WHERE id = $4)),
+               $8)`,
       [
         id,
         familyId,
@@ -290,16 +301,24 @@ export async function insertIngredient(
         input.defaultUnit,
         input.staple ?? null,
         STAPLE_CATEGORY,
+        input.picture,
       ],
     ),
   );
   return id;
 }
 
+/** Changes what is given; a new name keeps the picture, which is a choice of its own. */
 export async function updateIngredient(
   client: PoolClient,
   id: string,
-  changes: { name?: string; categoryId?: string; defaultUnit?: Unit | null; staple?: boolean },
+  changes: {
+    name?: string;
+    categoryId?: string;
+    defaultUnit?: Unit | null;
+    staple?: boolean;
+    picture?: IngredientPicture | null;
+  },
 ): Promise<void> {
   if (changes.categoryId !== undefined) await requireCategory(client, changes.categoryId);
   await writeIngredient(() =>
@@ -308,7 +327,8 @@ export async function updateIngredient(
           SET name = COALESCE($2, name),
               category_id = COALESCE($3, category_id),
               default_unit = CASE WHEN $4 THEN $5 ELSE default_unit END,
-              staple = COALESCE($6, staple)
+              staple = COALESCE($6, staple),
+              picture = CASE WHEN $7 THEN $8 ELSE picture END
         WHERE id = $1`,
       [
         id,
@@ -317,6 +337,8 @@ export async function updateIngredient(
         changes.defaultUnit !== undefined,
         changes.defaultUnit ?? null,
         changes.staple ?? null,
+        changes.picture !== undefined,
+        changes.picture ?? null,
       ],
     ),
   );

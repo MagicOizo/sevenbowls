@@ -21,6 +21,7 @@ const known = (...names: string[]): Ingredient[] =>
     categoryId: 'w',
     defaultUnit: null,
     staple: false,
+    picture: null,
   }));
 
 describe('matching a name with the catalogue', () => {

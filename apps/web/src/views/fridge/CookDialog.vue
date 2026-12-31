@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import {
+  type Category,
   type CookResult,
   DISH_LIMITS,
   type FridgeDish,
   type FridgeMatch,
+  type Ingredient,
   isoWeek,
   isoWeekday,
   isPlanDate,
@@ -17,10 +19,12 @@ import { useI18n } from 'vue-i18n';
 
 import SbButton from '../../design-system/components/SbButton.vue';
 import SbDialog from '../../design-system/components/SbDialog.vue';
+import SbIngredientPicture from '../../design-system/components/SbIngredientPicture.vue';
 import SbTextField from '../../design-system/components/SbTextField.vue';
 import SbToggle from '../../design-system/components/SbToggle.vue';
 import { errorText } from '../../lib/error-text';
 import { cookDish } from '../../lib/fridge';
+import { lookOf } from '../../lib/ingredient-pictures';
 import { fetchMealSlots, mealSlotLabel } from '../../lib/meal-slots';
 import { deviceToday, entryName, fetchPlan } from '../../lib/plan';
 import { fetchShoppingLists, lastShoppingList, quantityText, sumKey } from '../../lib/shopping';
@@ -33,7 +37,12 @@ import ListTarget from '../shopping/ListTarget.vue';
  * together they arrive together, and the list knows the plan entry, so the
  * way from the week plan does not offer it again.
  */
-const props = defineProps<{ match: FridgeMatch<FridgeDish> | null }>();
+const props = defineProps<{
+  match: FridgeMatch<FridgeDish> | null;
+  /** The catalogue and its categories, for the ingredients' pictures (Slice 44). */
+  ingredients: Ingredient[];
+  categories: Category[];
+}>();
 const emit = defineEmits<{ close: []; done: [result: CookResult, dish: FridgeDish] }>();
 
 const { t, locale } = useI18n();
@@ -258,7 +267,13 @@ async function submit(): Promise<void> {
                 :note="row.note"
                 :quantity="quantityText(t, row.sum, locale)"
                 @update:model-value="tick(row.key, $event)"
-              />
+              >
+                <template #picture>
+                  <SbIngredientPicture
+                    v-bind="lookOf(row.sum.ingredientId, null, ingredients, categories)"
+                  />
+                </template>
+              </BuyRow>
             </li>
           </ul>
           <p v-if="tried && wanted.length === 0" class="sb-cook__error" role="alert">

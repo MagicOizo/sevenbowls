@@ -8,6 +8,7 @@ import {
   PERMISSIONS,
   STAPLE_CATEGORY,
   UNIT_KEYS,
+  isIngredientPicture,
   isUnit,
 } from '@sevenbowls/shared';
 import { computed, nextTick, onMounted, ref } from 'vue';
@@ -17,6 +18,7 @@ import SbButton from '../../design-system/components/SbButton.vue';
 import SbBadge from '../../design-system/components/SbBadge.vue';
 import SbCategoryChip from '../../design-system/components/SbCategoryChip.vue';
 import SbDialog from '../../design-system/components/SbDialog.vue';
+import SbIngredientPicture from '../../design-system/components/SbIngredientPicture.vue';
 import SbTextField from '../../design-system/components/SbTextField.vue';
 import SbToggle from '../../design-system/components/SbToggle.vue';
 import SbTypeahead, { type TypeaheadOption } from '../../design-system/components/SbTypeahead.vue';
@@ -31,8 +33,10 @@ import {
   unitLabel,
 } from '../../lib/catalog';
 import { errorText } from '../../lib/error-text';
+import { ingredientPictureUrl } from '../../lib/ingredient-pictures';
 import { ApiError, permissions } from '../../lib/session';
 import DefaultIngredientsDialog from './DefaultIngredientsDialog.vue';
+import IngredientPicturePicker from './IngredientPicturePicker.vue';
 
 /**
  * The family's ingredient catalogue (Notes/sevenbowls-plan.md §2.3, Slice 11):
@@ -115,6 +119,8 @@ const name = ref('');
 const categoryId = ref<string | null>(null);
 const unit = ref<string | null>(null);
 const staple = ref(false);
+/** Left undefined for a new one, the server takes the picture its name brings (Slice 44). */
+const picture = ref<string | null | undefined>(undefined);
 const errors = ref<{ name?: string; category?: string }>({});
 const dialogError = ref<string | null>(null);
 const working = ref(false);
@@ -134,11 +140,13 @@ function open(next: Dialog): void {
     categoryId.value = otherId.value;
     unit.value = null;
     staple.value = false;
+    picture.value = undefined;
   } else if (next.kind === 'edit') {
     name.value = next.ingredient.name;
     categoryId.value = next.ingredient.categoryId;
     unit.value = next.ingredient.defaultUnit;
     staple.value = next.ingredient.staple;
+    picture.value = ingredientPictureUrl(next.ingredient.picture) ? next.ingredient.picture : null;
   }
   dialog.value = next;
 }
@@ -148,6 +156,15 @@ function chooseCategory(id: string | null): void {
   categoryId.value = id;
   const chosen = categories.value?.find((category) => category.id === id);
   if (chosen?.key === STAPLE_CATEGORY) staple.value = true;
+}
+
+/** The category the form has chosen, for the picture's stand-in. */
+const formCategory = computed(
+  () => categories.value?.find((category) => category.id === categoryId.value) ?? null,
+);
+
+function categoryOf(ingredient: Ingredient): Category | null {
+  return categories.value?.find((category) => category.id === ingredient.categoryId) ?? null;
 }
 
 function close(): void {
@@ -179,6 +196,9 @@ async function submit(): Promise<void> {
     categoryId: categoryId.value,
     defaultUnit: isUnit(unit.value) ? unit.value : null,
     staple: staple.value,
+    ...(isIngredientPicture(picture.value) || picture.value === null
+      ? { picture: picture.value }
+      : {}),
   };
   try {
     if (current.kind === 'create') {
@@ -324,7 +344,8 @@ const readOnly = computed(() => dialog.value?.kind === 'edit' && !mayWrite.value
               class="sb-ingredients__item"
               @click="open({ kind: 'edit', ingredient })"
             >
-              <span>{{ ingredient.name }}</span>
+              <SbIngredientPicture :picture="ingredient.picture" :category="group.category" />
+              <span class="sb-ingredients__name">{{ ingredient.name }}</span>
               <SbBadge v-if="ingredient.staple">{{ t('ingredients.staple') }}</SbBadge>
               <span v-if="ingredient.defaultUnit" class="sb-ingredients__unit">
                 {{ unitLabel(t, ingredient.defaultUnit) }}
@@ -343,7 +364,13 @@ const readOnly = computed(() => dialog.value?.kind === 'edit' && !mayWrite.value
       </template>
       <dl v-else-if="readOnly && dialog?.kind === 'edit'" class="sb-ingredients__facts">
         <dt>{{ t('ingredients.fieldName') }}</dt>
-        <dd>{{ dialog.ingredient.name }}</dd>
+        <dd class="sb-ingredients__named">
+          <SbIngredientPicture
+            :picture="dialog.ingredient.picture"
+            :category="categoryOf(dialog.ingredient)"
+          />
+          {{ dialog.ingredient.name }}
+        </dd>
         <dt>{{ t('ingredients.fieldCategory') }}</dt>
         <dd>
           {{ categoryNameOf(dialog.ingredient.categoryId) }}
@@ -386,6 +413,11 @@ const readOnly = computed(() => dialog.value?.kind === 'edit' && !mayWrite.value
         <p class="sb-ingredients__hint">{{ t('ingredients.unitHint') }}</p>
         <SbToggle v-model="staple" :label="t('ingredients.staple')" />
         <p class="sb-ingredients__hint">{{ t('ingredients.stapleHint') }}</p>
+        <IngredientPicturePicker
+          v-model="picture"
+          :category="formCategory"
+          :auto="dialog.kind === 'create'"
+        />
       </form>
       <p v-if="dialogError" class="sb-ingredients__error" role="alert">{{ dialogError }}</p>
 
@@ -512,6 +544,12 @@ h1:focus {
   border: 0;
   border-radius: var(--sb-radius-m);
   cursor: pointer;
+}
+
+.sb-ingredients__named {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
 }
 
 .sb-ingredients__item:hover {

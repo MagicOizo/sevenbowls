@@ -38,6 +38,7 @@ const INGREDIENTS: Ingredient[] = [
     categoryId: 'wAAAAAAAAAAC',
     defaultUnit: 'piece',
     staple: false,
+    picture: null,
   },
   {
     id: 'zAAAAAAAAAAB',
@@ -45,6 +46,7 @@ const INGREDIENTS: Ingredient[] = [
     categoryId: 'wAAAAAAAAAAC',
     defaultUnit: 'ml',
     staple: false,
+    picture: null,
   },
 ];
 
@@ -91,6 +93,8 @@ const SOUP: Dish = {
       ingredientId: 'zAAAAAAAAAAA',
       ingredientName: 'Lauch',
       ingredientDeleted: false,
+      picture: 'onion',
+      category: { color: 'green', icon: 'carrot' },
       amount: 1.5,
       unit: 'piece',
       note: 'in Ringen',
@@ -99,6 +103,8 @@ const SOUP: Dish = {
       ingredientId: 'zAAAAAAAAAAZ',
       ingredientName: 'Petersilie',
       ingredientDeleted: true,
+      picture: null,
+      category: { color: 'green', icon: 'carrot' },
       amount: null,
       unit: null,
       note: null,
@@ -314,6 +320,10 @@ describe('a dish’s page', () => {
     expect(lines[0]).toContain('Lauch');
     expect(lines[1]).toContain('Petersilie');
     expect(lines[1]).toContain('gelöscht');
+    const pictures = wrapper.findAll('.sb-dish__lines .sb-ingredient-picture');
+    expect(pictures[0]!.get('img').attributes('src')).toMatch(/onion/);
+    expect(pictures[1]!.find('img').exists()).toBe(false);
+    expect(pictures[1]!.find('svg').exists()).toBe(true);
     const link = wrapper.get('.sb-dish__recipe a');
     expect(link.attributes('href')).toBe('https://example.org/lauchsuppe');
     expect(wrapper.get('[data-testid="source-notice"]').text()).toContain('Quelle: example.org.');

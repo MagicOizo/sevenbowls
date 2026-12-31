@@ -36,6 +36,7 @@ const ONION: Ingredient = {
   categoryId: PRODUCE,
   defaultUnit: null,
   staple: false,
+  picture: null,
 };
 const FLOUR: Ingredient = {
   id: 'zAAAAAAAAAAB',
@@ -43,6 +44,7 @@ const FLOUR: Ingredient = {
   categoryId: DRY,
   defaultUnit: 'g',
   staple: false,
+  picture: null,
 };
 
 const list = (id: string, name: string): ShoppingList => ({

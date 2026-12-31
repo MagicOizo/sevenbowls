@@ -12,6 +12,7 @@ const FLOUR: Ingredient = {
   categoryId: 'wAAAAAAAAAAA',
   defaultUnit: 'g',
   staple: false,
+  picture: null,
 };
 
 const category = (id: string): Category => ({

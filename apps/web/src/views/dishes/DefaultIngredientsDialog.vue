@@ -7,6 +7,7 @@ import { useI18n } from 'vue-i18n';
 import SbButton from '../../design-system/components/SbButton.vue';
 import SbCategoryChip from '../../design-system/components/SbCategoryChip.vue';
 import SbDialog from '../../design-system/components/SbDialog.vue';
+import SbIngredientPicture from '../../design-system/components/SbIngredientPicture.vue';
 import {
   addDefaultIngredients,
   byName,
@@ -133,7 +134,11 @@ async function submit(): Promise<void> {
               :note="entry.staple ? t('ingredients.staple') : undefined"
               :quantity="entry.defaultUnit ? unitLabel(t, entry.defaultUnit) : ''"
               @update:model-value="choose(entry.key, $event)"
-            />
+            >
+              <template #picture>
+                <SbIngredientPicture :picture="entry.picture" :category="group.category" />
+              </template>
+            </BuyRow>
           </li>
         </ul>
       </section>

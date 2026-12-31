@@ -54,6 +54,7 @@ const INGREDIENTS: Ingredient[] = [
     categoryId: 'wAAAAAAAAAAA',
     defaultUnit: 'piece',
     staple: false,
+    picture: 'onion',
   },
   {
     id: 'zAAAAAAAAAAB',
@@ -61,6 +62,7 @@ const INGREDIENTS: Ingredient[] = [
     categoryId: 'wAAAAAAAAAAA',
     defaultUnit: null,
     staple: false,
+    picture: null,
   },
   {
     id: 'zAAAAAAAAAAC',
@@ -68,6 +70,7 @@ const INGREDIENTS: Ingredient[] = [
     categoryId: 'wAAAAAAAAAAB',
     defaultUnit: 'g',
     staple: false,
+    picture: null,
   },
 ];
 
@@ -78,6 +81,7 @@ const DEFAULTS: DefaultIngredient[] = [
     categoryId: 'wAAAAAAAAAAC',
     defaultUnit: 'pinch',
     staple: true,
+    picture: null,
   },
   {
     key: 'carrot',
@@ -85,6 +89,7 @@ const DEFAULTS: DefaultIngredient[] = [
     categoryId: 'wAAAAAAAAAAA',
     defaultUnit: 'g',
     staple: false,
+    picture: 'carrot',
   },
   {
     key: 'milk',
@@ -92,6 +97,7 @@ const DEFAULTS: DefaultIngredient[] = [
     categoryId: 'wAAAAAAAAAAB',
     defaultUnit: 'ml',
     staple: false,
+    picture: null,
   },
 ];
 
@@ -141,6 +147,11 @@ function stubCatalog(
       }
       if (call.path === '/api/v1/ingredients' && call.method === 'POST') {
         return json({ id: 'zAAAAAAAAAAD', ...(call.body as object) }, 201);
+      }
+      if (call.path.startsWith('/api/v1/ingredients/') && call.method === 'PATCH') {
+        const id = call.path.split('/').pop();
+        const ingredient = INGREDIENTS.find((item) => item.id === id);
+        return json({ ...ingredient, ...(call.body as object) });
       }
       if (call.path.startsWith('/api/v1/ingredients/') && call.method === 'DELETE') {
         return new Response(null, { status: 204 });
@@ -283,9 +294,9 @@ describe('the ingredients page', () => {
     const wrapper = await mountAt('/dishes/ingredients');
     const groups = wrapper.findAll('section.sb-ingredients__group');
     expect(groups.map((group) => group.get('h2').text())).toEqual(['Obst & Gemüse', 'Kühlregal']);
-    expect(groups[0]!.findAll('li > button > span:first-child').map((span) => span.text())).toEqual(
-      ['Äpfel', 'Zwiebeln'],
-    );
+    expect(
+      groups[0]!.findAll('li > button > .sb-ingredients__name').map((span) => span.text()),
+    ).toEqual(['Äpfel', 'Zwiebeln']);
     expect(groups[0]!.get('.sb-ingredients__unit').text()).toBe('Stück');
     expect(await axeViolations(wrapper.element)).toEqual([]);
 
@@ -313,6 +324,85 @@ describe('the ingredients page', () => {
       body: { name: 'Kohlrabi', categoryId: 'wAAAAAAAAAAC', defaultUnit: null, staple: false },
     });
     expect(wrapper.text()).toContain('„Kohlrabi“ ist angelegt.');
+    wrapper.unmount();
+  });
+
+  test('a row shows the picture of the ingredient, or the icon of its category without one', async () => {
+    stubCatalog();
+    const wrapper = await mountAt('/dishes/ingredients');
+    const row = (name: string) =>
+      wrapper
+        .findAll('button.sb-ingredients__item')
+        .find((button) => button.text().startsWith(name))!;
+    const onion = row('Zwiebeln').get('.sb-ingredient-picture');
+    expect(onion.attributes('aria-hidden')).toBe('true');
+    expect(onion.get('img').attributes('src')).toMatch(/onion/);
+    expect(onion.get('img').attributes('alt')).toBe('');
+    const apples = row('Äpfel').get('.sb-ingredient-picture');
+    expect(apples.find('img').exists()).toBe(false);
+    expect(apples.find('svg').exists()).toBe(true);
+    wrapper.unmount();
+  });
+
+  test('a new ingredient leaves its picture to its name, unless one is chosen', async () => {
+    const calls = stubCatalog();
+    const wrapper = await mountAt('/dishes/ingredients');
+    await wrapper.get('button.sb-button--primary').trigger('click');
+    let dialog = wrapper.get('dialog');
+    await dialog.get<HTMLInputElement>('input[type="text"]').setValue('Knolle');
+    expect(dialog.text()).toContain('Passend zum Namen');
+    await dialog.get('form').trigger('submit');
+    await flushPromises();
+    const creating = () =>
+      calls.filter((call) => call.method === 'POST' && call.path === '/api/v1/ingredients');
+    const first = creating()[0];
+    expect(first?.body).not.toHaveProperty('picture');
+
+    await wrapper.get('button.sb-button--primary').trigger('click');
+    dialog = wrapper.get('dialog');
+    await dialog.get<HTMLInputElement>('input[type="text"]').setValue('Knoblauchzehen');
+    const toggle = dialog.findAll('button').find((button) => button.text() === 'Bild wählen')!;
+    expect(toggle.attributes('aria-expanded')).toBe('false');
+    await toggle.trigger('click');
+    expect(toggle.attributes('aria-expanded')).toBe('true');
+    expect(dialog.get('[role="radiogroup"]').attributes('aria-labelledby')).toBeTruthy();
+    await dialog.get('input[type="search"]').setValue('knob');
+    const options = dialog.findAll('[role="radiogroup"] label').map((label) => label.text());
+    expect(options).toEqual(['Passend zum Namen', 'Kein Bild', 'Knoblauch']);
+    await dialog.get('input[type="radio"][value="garlic"]').setValue(true);
+    expect(dialog.text()).toContain('Knoblauch');
+    await dialog.get('form').trigger('submit');
+    await flushPromises();
+    const second = creating()[1];
+    expect(second?.body).toMatchObject({ name: 'Knoblauchzehen', picture: 'garlic' });
+    wrapper.unmount();
+  });
+
+  test('the picture of an ingredient can be taken away, and the icon of its category shows', async () => {
+    const calls = stubCatalog();
+    const wrapper = await mountAt('/dishes/ingredients');
+    await wrapper
+      .findAll('button.sb-ingredients__item')
+      .find((button) => button.text().startsWith('Zwiebeln'))!
+      .trigger('click');
+    const dialog = wrapper.get('dialog');
+    expect(dialog.get('.sb-picture-picker__current').text()).toContain('Zwiebel');
+    expect(dialog.find('input[type="radio"][value="auto"]').exists()).toBe(false);
+    expect(dialog.get<HTMLInputElement>('input[type="radio"][value="onion"]').element.checked).toBe(
+      true,
+    );
+    await dialog.get('input[type="radio"][value=""]').setValue(true);
+    expect(dialog.text()).toContain('Ohne Bild zeigt die Zutat das Symbol ihrer Warengruppe.');
+    expect(
+      dialog.get('.sb-picture-picker__current .sb-ingredient-picture').find('img').exists(),
+    ).toBe(false);
+    await dialog.get('form').trigger('submit');
+    await flushPromises();
+    expect(calls.find((call) => call.method === 'PATCH')).toMatchObject({
+      path: '/api/v1/ingredients/zAAAAAAAAAAA',
+      body: { name: 'Zwiebeln', picture: null },
+    });
+    expect(await axeViolations(wrapper.element)).toEqual([]);
     wrapper.unmount();
   });
 

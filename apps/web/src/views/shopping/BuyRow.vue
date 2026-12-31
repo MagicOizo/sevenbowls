@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
  * Something that may go on a shopping list, to be ticked when it should: from
- * the week plan (Slice 19) and from the fridge (Slice 22).
+ * the week plan (Slice 19) and from the fridge (Slice 22). The `picture`
+ * slot puts the ingredient's picture before the name (Slice 44).
  */
 defineProps<{ name: string; note?: string; quantity: string }>();
 const on = defineModel<boolean>({ required: true });
@@ -10,6 +11,7 @@ const on = defineModel<boolean>({ required: true });
 <template>
   <label class="sb-buy-row" :class="{ 'is-off': !on }">
     <input v-model="on" type="checkbox" />
+    <span v-if="$slots.picture" class="sb-buy-row__picture"><slot name="picture" /></span>
     <span class="sb-buy-row__text">
       <span class="sb-buy-row__name">{{ name }}</span>
       <span v-if="note" class="sb-buy-row__note">{{ note }}</span>
@@ -36,6 +38,15 @@ const on = defineModel<boolean>({ required: true });
   height: 1.5rem;
   margin: 0;
   accent-color: var(--sb-color-secondary);
+}
+
+.sb-buy-row__picture {
+  display: inline-flex;
+  flex: none;
+}
+
+.is-off .sb-buy-row__picture {
+  opacity: 0.55;
 }
 
 .sb-buy-row__text {

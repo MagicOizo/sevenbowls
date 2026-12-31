@@ -148,7 +148,9 @@ Vorgang um), Datumsfelder als `DATE`, Zeitstempel als `timestamptz`.
   danach nicht mehr auswählbar, in Gerichten weiter angezeigt, der Name ist wieder frei. `staple`
   (seit Slice 22) heißt „immer da“ (2.7); ohne Angabe beginnt eine Zutat der Warengruppe `spices` so.
   Seit Slice 42 beginnt eine neue Familie mit einem **Grundstock** von 86 Zutaten in ihrer Sprache;
-  bestehende ergänzen ihn auf der Zutaten-Seite.
+  bestehende ergänzen ihn auf der Zutaten-Seite. `picture` (seit Slice 44) nennt ein Bild aus dem
+  mitgelieferten Satz (`INGREDIENT_PICTURES`) oder keines; ohne Bild zeigt die Zutat das Symbol
+  ihrer Warengruppe.
 - `dishes` (seit Slice 12) — Name (je Familie eindeutig unter den aktiven), Beschreibung,
   Zubereitung (Rezepttext), Rezept-Link (nur http/https) oder Rezept-Datei und Bild (Slice 13),
   Bewertung (1–5), Kindertauglichkeit (1–3), Frequenz (`often`, `normal`, `rare`, `special`),
@@ -838,8 +840,7 @@ Veröffentlichung durch den Autor.
   Gerichteliste **und im Wochenplan**. Vorschlag: die Variante folgt fest aus der ID des Gerichts,
   damit sie überall gleich bleibt, und die Farben passen zu Theme und Dunkelmodus.
 - **Backlog — Bilder für die Zutaten** (2026-12-19, Wunsch des Autors): Zutaten zeigen ein Bild statt
-  nur Text. Offen: wo überall (Katalog, Zutatenzeilen, Einkaufsliste) und woher die Bilder kommen
-  (eigene Fotos, mitgelieferter Satz passend zu den Vorgabe-Zutaten, Symbol als Ersatz).
+  nur Text. Umgesetzt in Slice 44 (Paket Backlog, `0.11.0-slice.3`); Fotos folgen in Slice 45.
 - **Slice 12 — Gerichte:** Liste als Karten mit Suche und Filtern, Anzeige-/Bearbeiten-Maske,
   Zutatenliste, Bewertung, Kindertauglichkeit, Frequenz, Monate/Wochentage/Mahlzeiten.
   **Umgesetzt (0.3.0-slice.3, 2026-12-18).** Entscheidungen des Autors: die **Mahlzeiten-Vorliebe
@@ -1801,10 +1802,11 @@ Vorgabe-Zutaten, weil ein mitgelieferter Bildersatz für die Zutaten auf sie auf
 
 1. Vorgabe-Zutaten (Slice 42)
 2. Seite „nicht gefunden“ für Browser (Slice 43, eingeschoben 2026-12-31)
-3. Bilder für die Zutaten
-4. Platzhalterbild für Gerichte ohne Bild
-5. Profilbild und Profilfarbe
-6. Rezept teilen
+3. Bilder für die Zutaten (Slice 44)
+4. Fotos für die Zutaten, wo es gute freie gibt (Slice 45, eingeschoben 2026-12-31)
+5. Platzhalterbild für Gerichte ohne Bild
+6. Profilbild und Profilfarbe
+7. Rezept teilen
 
 **Seite „nicht gefunden“ für Browser** (Hinweis des Autors vom Betrieb auf `sevenbowls.app`,
 2026-12-31): Wer außerhalb des Tunnels `https://sevenbowls.app/admin/` oder einen anderen Pfad mit
@@ -1821,6 +1823,71 @@ unbekannte Pfade bekommen die App, die zur Anmeldung oder nach `/welcome` weiter
 Seit 0.10.0 läuft die offizielle Instanz `sevenbowls.app` mit echten Familien (Nutzungsbedingungen,
 Impressum und Datenschutz in beiden Sprachen aktiv, 2026-12-31). Neues muss deshalb auch für
 bestehende Familien taugen, nicht nur für neue.
+
+### Slice 44 — Bilder für die Zutaten (umgesetzt 2026-12-31, `0.11.0-slice.3`)
+
+**Entscheidungen des Autors (2026-12-31):**
+
+- **Mitgelieferter Satz, Symbol als Ersatz:** keine Uploads, also nichts Neues für Dateispeicher,
+  Export, Papierkorb oder Backup. Ohne Bild zeigt eine Zutat das Symbol ihrer Warengruppe in deren
+  Farbe.
+- **Fotos, wo es gute gibt, sonst Emoji.** Pixabay scheidet aus: Seine Bedingungen (Stand
+  20.10.2026) verbieten, Bilder im Wesentlichen unverändert weiterzugeben („Standalone“, §5;
+  Verkleinern und Zuschneiden zählen dazu), und das massenhafte Kopieren (§8). Ein Repo und ein
+  Image mit den Dateien wären genau das. Es geht nur, was nachweislich CC0 oder gemeinfrei ist
+  (Pixabay vor dem 9.1.2019, Wikimedia Commons, Openverse). Diese Scheibe baut den Mechanismus mit
+  Noto Emoji. Slice 45 ersetzt einzelne Bilder unter demselben Namen durch Fotos, nachdem der
+  Autor die Auswahl gesehen hat.
+- **Überall, wo Zutaten stehen:** Zutaten-Seite, Zutatenliste im Gericht, Einkaufsliste (auch „aus dem
+  Plan“), Kühlschrank (Chips und Koch-Dialog).
+- **Bestand nach Namen:** Die Migration gibt den Zutaten, die es schon gibt, das Bild ihres Namens.
+- **Eigene Auswahl** aus dem Satz, auch für selbst angelegte Zutaten, und „kein Bild“.
+
+**Umgesetzt (0.11.0-slice.3, 2026-12-31).**
+
+- **Bildersatz:** `INGREDIENT_PICTURES` in `@sevenbowls/shared` umfasst 68 Namen (Gemüse, Obst,
+  Backwaren, Milchprodukte, Fleisch und Fisch, Vorrat, Getränke). Ein Bild kann für mehrere Zutaten
+  stehen, `cheese` etwa für Parmesan, Feta und Reibekäse.
+  - Die Quellen liegen unter `scripts/ingredient-pictures/sources/`. Die Noto-SVGs sind aus
+    `2D/svg` und auf einen Commit festgelegt. Seit dem Umbau des Repos (September 2026) trägt der
+    Stamm die OFL. Der Ordner `2D/svg` hat aber eine eigene Apache-2.0-Lizenz, und die README nennt
+    die Bilder Apache 2.0.
+  - `manifest.json` nennt je Bild Datei, Quelle, Urheber und Lizenz. Ein Test lässt nur Apache-2.0,
+    CC0-1.0 und „Public domain“ zu und hält Manifest, Quellen, Ausgabe und die gemeinsame Liste
+    zusammen.
+  - `node scripts/ingredient-pictures/build.ts` schreibt quadratische WebP-Dateien mit 160 px nach
+    `apps/web/src/assets/ingredient-pictures/`, zusammen etwa 240 KB. Die Ausgabe ist eingecheckt.
+  - Die Lizenz liegt unter `apps/web/public/third-party/noto-emoji/` und geht so mit ins Image.
+    Die README hat einen Bildnachweis.
+- **Kein `data:`-Bild:** Vite hätte Dateien unter 4 KB als `data:`-URL eingebettet, und die CSP
+  (`img-src 'self'`) hätte sie blockiert. Die Bilder werden deshalb mit `?url&no-inline` geladen;
+  ein Test hält das fest. Der Service Worker hat sie im Precache (`webp` in `globPatterns`).
+- **Datenmodell:** Migration 026 fügt `ingredients.picture` hinzu.
+  - Bewusst ohne Liste im CHECK, nur mit dem Format: Der Satz kann sich ohne Migration ändern, und
+    ein Name, den er nicht mehr hat, gilt beim Lesen als „kein Bild“ (`knownIngredientPicture`).
+  - Die Zuordnung Name → Bild steht festgeschrieben in der Migration.
+- **Zuordnung nach Namen:** `pictureForName(name, locale)` vergleicht in JavaScript, getrimmt und
+  ohne Groß-/Kleinschreibung, in beiden Sprachen. Die Sprache der Familie geht vor, denn „Paprika“
+  ist auf Deutsch das Gemüse und auf Englisch das Gewürz.
+  - Das gilt beim Anlegen ohne Angabe (`POST /ingredients`), für den Grundstock und das Nachtragen
+    der Vorgaben (`DEFAULT_PICTURES`, 73 der 86 Vorgaben haben eines) und in der Migration.
+  - Wo der Satz nichts Passendes hat, gibt es kein Ersatzbild, also keine Kastanie für Muskatnuss.
+  - Umbenennen ändert das Bild nicht.
+- **API:** `picture` steht in `Ingredient` und `DefaultIngredient`. `POST` und `PATCH` nehmen einen
+  Namen des Satzes oder `null`. Gerichtszeilen (`DishLine`) bringen `picture` und `category`
+  (Farbe und Symbol) mit, denn die Gerichtsansicht lädt den Katalog erst beim Bearbeiten.
+- **Oberfläche:**
+  - `SbIngredientPicture` zeigt das Bild auf einer runden Kachel, sonst das Symbol der Warengruppe.
+    Es ist immer `aria-hidden`, weil der Name daneben steht.
+  - `SbCheckItem` und `BuyRow` haben einen Slot `picture`.
+  - Die Auswahl im Zutaten-Dialog ist eine Radiogruppe aus nativen Radios (Pfeiltasten,
+    Screenreader), mit Suche nach dem Bildnamen in der Sprache der Familie, „Kein Bild“ und beim
+    Anlegen „Passend zum Namen“.
+  - Kühlschrank und „aus dem Plan“ laden dafür zusätzlich Warengruppen bzw. Katalog.
+- **Sichtprüfung:** Sie fand zwei Fehler, beide vor dem Commit behoben. Die Gerichtsansicht zeigte
+  leere Kreise, behoben durch `picture`/`category` in der Zeile. Im scrollenden Raster der Auswahl
+  wurden die Zeilen auf `min-height` gestaucht und verschluckten die Namen, behoben durch
+  `grid-auto-rows: max-content`.
 
 ### Slice 43 — Seite „nicht gefunden“ für Browser (umgesetzt 2026-12-31, `0.11.0-slice.2`)
 

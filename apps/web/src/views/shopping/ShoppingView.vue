@@ -31,11 +31,13 @@ import { useRoute, useRouter } from 'vue-router';
 import SbButton from '../../design-system/components/SbButton.vue';
 import SbCategoryChip from '../../design-system/components/SbCategoryChip.vue';
 import SbCheckItem from '../../design-system/components/SbCheckItem.vue';
+import SbIngredientPicture from '../../design-system/components/SbIngredientPicture.vue';
 import SbDialog from '../../design-system/components/SbDialog.vue';
 import SbTextField from '../../design-system/components/SbTextField.vue';
 import SbTypeahead from '../../design-system/components/SbTypeahead.vue';
 import { byName, categoryLabel } from '../../lib/catalog';
 import { codeText, errorText } from '../../lib/error-text';
+import { lookOf } from '../../lib/ingredient-pictures';
 import { listenLive, type LiveConnection } from '../../lib/live';
 import { permissions } from '../../lib/session';
 import {
@@ -584,7 +586,13 @@ async function submit(): Promise<void> {
               :quantity="quantityText(t, item, locale)"
               :note="note(item)"
               @update:checked="tick(item, true)"
-            />
+            >
+              <template #picture>
+                <SbIngredientPicture
+                  v-bind="lookOf(item.ingredientId, item.categoryId, ingredients, categories)"
+                />
+              </template>
+            </SbCheckItem>
             <SbButton
               variant="ghost"
               icon-only
@@ -619,7 +627,13 @@ async function submit(): Promise<void> {
               :quantity="quantityText(t, item, locale)"
               :note="item.checkedBy ? t('shopping.item.by', { name: item.checkedBy }) : undefined"
               @update:checked="tick(item, false)"
-            />
+            >
+              <template #picture>
+                <SbIngredientPicture
+                  v-bind="lookOf(item.ingredientId, item.categoryId, ingredients, categories)"
+                />
+              </template>
+            </SbCheckItem>
           </li>
         </ul>
       </section>

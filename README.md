@@ -607,3 +607,11 @@ Security reports go through [SECURITY.md](SECURITY.md).
 ## License
 
 [MIT](LICENSE)
+
+### Picture credits
+
+The ingredients' pictures are from [Noto Emoji](https://github.com/googlefonts/noto-emoji) by
+Google LLC, under the [Apache License 2.0](apps/web/public/third-party/noto-emoji/LICENSE.txt), and
+are not covered by the MIT licence. They are rendered to WebP by
+`scripts/ingredient-pictures/build.ts`; `scripts/ingredient-pictures/manifest.json` names the
+source, author and licence of each.

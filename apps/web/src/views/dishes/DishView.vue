@@ -43,6 +43,7 @@ import SbBadge from '../../design-system/components/SbBadge.vue';
 import SbButton from '../../design-system/components/SbButton.vue';
 import SbChoiceChips from '../../design-system/components/SbChoiceChips.vue';
 import SbDialog from '../../design-system/components/SbDialog.vue';
+import SbIngredientPicture from '../../design-system/components/SbIngredientPicture.vue';
 import SbTextArea from '../../design-system/components/SbTextArea.vue';
 import SbTextField from '../../design-system/components/SbTextField.vue';
 import SbTypeahead, { type TypeaheadOption } from '../../design-system/components/SbTypeahead.vue';
@@ -937,6 +938,7 @@ function closeDelete(): void {
         <ul v-else class="sb-dish__lines">
           <li v-for="(line, index) in dish.lines" :key="index">
             <span class="sb-dish__amount">{{ amountText(line) }}</span>
+            <SbIngredientPicture :picture="line.picture" :category="line.category" size="s" />
             <span>
               <span>{{ line.ingredientName }}</span><span v-if="line.note" class="sb-dish__muted"
                 >, {{ line.note }}</span
@@ -1364,8 +1366,9 @@ h2 {
 
 .sb-dish__lines li {
   display: grid;
-  grid-template-columns: minmax(5rem, max-content) 1fr;
-  gap: 1rem;
+  grid-template-columns: minmax(5rem, max-content) auto 1fr;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
   padding: 0.5rem 1rem;
 }
 

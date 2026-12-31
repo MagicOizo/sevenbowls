@@ -124,6 +124,61 @@ test('migration 019 makes staples of the spices there are, and of nothing else',
   }
 });
 
+test('migration 026 gives the ingredients there are the picture their name brings', async (t) => {
+  const opened = await openTestDatabase(t);
+  if (!opened) return;
+  const { owner } = opened;
+
+  try {
+    await freshDatabase(owner);
+    const migrator = createMigrator(owner, { log: false });
+    await migrator.up({
+      to: (await migrator.pending()).find((m) => m.name.startsWith('025'))!.name,
+    });
+    await owner.query(`
+      INSERT INTO families (id, slug, name, locale) VALUES
+        ('fAAAAAAAAAAA', 'a', 'A', 'de'),
+        ('fBBBBBBBBBBB', 'b', 'B', 'en')`);
+    await owner.query(`
+      INSERT INTO categories (id, family_id, key, name, color, icon, position) VALUES
+        ('wAAAAAAAAAAA', 'fAAAAAAAAAAA', 'produce', NULL, 'green', 'carrot', 0),
+        ('wBBBBBBBBBBB', 'fBBBBBBBBBBB', 'produce', NULL, 'green', 'carrot', 0)`);
+    await owner.query(`
+      INSERT INTO ingredients (id, family_id, name, category_id, status, deleted_at) VALUES
+        ('zAAAAAAAAAAA', 'fAAAAAAAAAAA', 'ÄPFEL', 'wAAAAAAAAAAA', 'active', NULL),
+        ('zAAAAAAAAAAB', 'fAAAAAAAAAAA', 'Paprika', 'wAAAAAAAAAAA', 'active', NULL),
+        ('zAAAAAAAAAAC', 'fAAAAAAAAAAA', 'Onions', 'wAAAAAAAAAAA', 'active', NULL),
+        ('zAAAAAAAAAAD', 'fAAAAAAAAAAA', 'Knoblauch', 'wAAAAAAAAAAA', 'deleted', now()),
+        ('zAAAAAAAAAAE', 'fAAAAAAAAAAA', 'Kohlrabi', 'wAAAAAAAAAAA', 'active', NULL),
+        ('zBBBBBBBBBBA', 'fBBBBBBBBBBB', 'Paprika', 'wBBBBBBBBBBB', 'active', NULL),
+        ('zBBBBBBBBBBB', 'fBBBBBBBBBBB', 'zwiebeln', 'wBBBBBBBBBBB', 'active', NULL)`);
+    await migrator.up();
+    const pictures = await owner.query<{ name: string; picture: string | null }>(
+      'SELECT name, picture FROM ingredients ORDER BY id',
+    );
+    assert.deepEqual(
+      pictures.rows.map((row) => [row.name, row.picture]),
+      [
+        ['ÄPFEL', 'apple'],
+        // "Paprika" is the vegetable in German, the spice in English.
+        ['Paprika', 'bell_pepper'],
+        ['Onions', 'onion'],
+        ['Knoblauch', 'garlic'],
+        ['Kohlrabi', null],
+        ['Paprika', 'chili'],
+        ['zwiebeln', 'onion'],
+      ],
+    );
+    await assert.rejects(
+      owner.query(`UPDATE ingredients SET picture = 'Not a name' WHERE id = 'zAAAAAAAAAAE'`),
+      /check constraint/,
+    );
+  } finally {
+    await freshDatabase(owner);
+    await owner.end();
+  }
+});
+
 test('two runs at once take turns instead of migrating twice', async (t) => {
   const opened = await openTestDatabase(t);
   if (!opened) return;

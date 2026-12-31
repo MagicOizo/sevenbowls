@@ -1,0 +1,413 @@
+{
+  "size": 160,
+  "pictures": {
+    "onion": {
+      "file": "noto/emoji_u1f9c5.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f9c5.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "garlic": {
+      "file": "noto/emoji_u1f9c4.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f9c4.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "potato": {
+      "file": "noto/emoji_u1f954.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f954.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "sweet_potato": {
+      "file": "noto/emoji_u1f360.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f360.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "carrot": {
+      "file": "noto/emoji_u1f955.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f955.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "bell_pepper": {
+      "file": "noto/emoji_u1fad1.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1fad1.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "tomato": {
+      "file": "noto/emoji_u1f345.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f345.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "cucumber": {
+      "file": "noto/emoji_u1f952.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f952.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "eggplant": {
+      "file": "noto/emoji_u1f346.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f346.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "broccoli": {
+      "file": "noto/emoji_u1f966.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f966.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "mushroom": {
+      "file": "noto/emoji_u1f344_200d_1f7eb.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f344_200d_1f7eb.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "leafy_greens": {
+      "file": "noto/emoji_u1f96c.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f96c.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "ginger": {
+      "file": "noto/emoji_u1fada.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1fada.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "corn": {
+      "file": "noto/emoji_u1f33d.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f33d.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "peas": {
+      "file": "noto/emoji_u1fadb.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1fadb.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "beans": {
+      "file": "noto/emoji_u1fad8.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1fad8.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "avocado": {
+      "file": "noto/emoji_u1f951.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f951.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "olive": {
+      "file": "noto/emoji_u1fad2.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1fad2.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "chili": {
+      "file": "noto/emoji_u1f336.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f336.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "herbs": {
+      "file": "noto/emoji_u1f33f.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f33f.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "lemon": {
+      "file": "noto/emoji_u1f34b.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f34b.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "lime": {
+      "file": "noto/emoji_u1f34b_200d_1f7e9.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f34b_200d_1f7e9.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "apple": {
+      "file": "noto/emoji_u1f34e.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f34e.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "pear": {
+      "file": "noto/emoji_u1f350.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f350.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "orange": {
+      "file": "noto/emoji_u1f34a.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f34a.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "banana": {
+      "file": "noto/emoji_u1f34c.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f34c.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "grapes": {
+      "file": "noto/emoji_u1f347.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f347.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "strawberry": {
+      "file": "noto/emoji_u1f353.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f353.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "blueberries": {
+      "file": "noto/emoji_u1fad0.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1fad0.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "cherries": {
+      "file": "noto/emoji_u1f352.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f352.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "peach": {
+      "file": "noto/emoji_u1f351.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f351.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "kiwi": {
+      "file": "noto/emoji_u1f95d.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f95d.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "pineapple": {
+      "file": "noto/emoji_u1f34d.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f34d.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "mango": {
+      "file": "noto/emoji_u1f96d.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f96d.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "watermelon": {
+      "file": "noto/emoji_u1f349.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f349.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "coconut": {
+      "file": "noto/emoji_u1f965.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f965.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "bread": {
+      "file": "noto/emoji_u1f35e.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f35e.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "baguette": {
+      "file": "noto/emoji_u1f956.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f956.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "bagel": {
+      "file": "noto/emoji_u1f96f.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f96f.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "flatbread": {
+      "file": "noto/emoji_u1fad3.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1fad3.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "milk": {
+      "file": "noto/emoji_u1f95b.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f95b.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "butter": {
+      "file": "noto/emoji_u1f9c8.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f9c8.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "cheese": {
+      "file": "noto/emoji_u1f9c0.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f9c0.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "yogurt": {
+      "file": "noto/emoji_u1f963.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f963.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "egg": {
+      "file": "noto/emoji_u1f95a.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f95a.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "meat": {
+      "file": "noto/emoji_u1f969.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f969.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "poultry": {
+      "file": "noto/emoji_u1f357.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f357.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "bacon": {
+      "file": "noto/emoji_u1f953.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f953.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "sausage": {
+      "file": "noto/emoji_u1f32d.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f32d.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "ham": {
+      "file": "noto/emoji_u1f356.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f356.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "fish": {
+      "file": "noto/emoji_u1f41f.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f41f.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "shrimp": {
+      "file": "noto/emoji_u1f990.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f990.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "pasta": {
+      "file": "noto/emoji_u1f35d.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f35d.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "rice": {
+      "file": "noto/emoji_u1f35a.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f35a.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "grain": {
+      "file": "noto/emoji_u1f33e.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f33e.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "soup": {
+      "file": "noto/emoji_u1f372.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f372.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "curry": {
+      "file": "noto/emoji_u1f35b.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f35b.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "can": {
+      "file": "noto/emoji_u1f96b.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f96b.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "jar": {
+      "file": "noto/emoji_u1fad9.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1fad9.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "oil": {
+      "file": "noto/emoji_u1fad7.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1fad7.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "salt": {
+      "file": "noto/emoji_u1f9c2.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f9c2.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "honey": {
+      "file": "noto/emoji_u1f36f.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f36f.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "peanuts": {
+      "file": "noto/emoji_u1f95c.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f95c.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "chestnut": {
+      "file": "noto/emoji_u1f330.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f330.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "chocolate": {
+      "file": "noto/emoji_u1f36b.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f36b.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "sweets": {
+      "file": "noto/emoji_u1f36c.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f36c.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "juice": {
+      "file": "noto/emoji_u1f9c3.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f9c3.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    },
+    "wine": {
+      "file": "noto/emoji_u1f377.svg",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f377.svg",
+      "author": "Google LLC (Noto Emoji)",
+      "license": "Apache-2.0"
+    }
+  }
+}

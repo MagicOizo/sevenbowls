@@ -6,6 +6,24 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.11.0-slice.3 — 2026-12-31
+
+- **Pictures for the ingredients:** an ingredient now shows a picture beside its name: on the
+  ingredients page, in a dish's ingredient list, on the shopping list (also "From the week plan"),
+  in the fridge and its cook dialog, and when adding defaults. The pictures come with the app
+  (68, from Google's Noto Emoji under Apache 2.0); nothing is uploaded or fetched from elsewhere,
+  and they work offline. An ingredient without one shows its category's icon in the category's
+  colour.
+- **Chosen by name, or by hand:** a new ingredient whose name is one of the defaults, in German or
+  English and in any case, gets its picture ("zwiebeln" shows the onion). The family's own language
+  comes first: "Paprika" is the vegetable in German and the spice in English. On the ingredients page
+  "Choose picture" opens the whole set, with a search and "No picture"; renaming keeps the choice.
+  API: `picture` on `Ingredient`, optional on `POST` and `PATCH /api/v1/ingredients` (a name of
+  the set, or `null`); dish lines carry `picture` and their category's `color` and `icon`.
+
+**Upgrading from 0.11.0-slice.2:** migration 026 adds the column and gives the ingredients there
+are, those in the trash too, the picture their name brings. Nothing else changes.
+
 ## 0.11.0-slice.2 — 2026-12-31
 
 - **A page for "not found":** a browser that opens a path the instance does not serve, such as

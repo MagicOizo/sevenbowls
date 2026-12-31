@@ -7,9 +7,12 @@ import {
   type DishSummary,
   ERROR_CODES,
   type FileKind,
+  isCategoryColor,
+  isCategoryIcon,
   isDishFrequency,
   isFileKind,
   isUnit,
+  knownIngredientPicture,
 } from '@sevenbowls/shared';
 
 import type { PoolClient } from '../db/pool.js';
@@ -107,6 +110,9 @@ interface LineRow {
   ingredient_id: string;
   ingredient_name: string;
   ingredient_status: string;
+  picture: string | null;
+  category_color: string;
+  category_icon: string;
   amount: string | null;
   unit: string | null;
   note: string | null;
@@ -114,10 +120,15 @@ interface LineRow {
 
 function toLine(row: LineRow): DishLine {
   if (row.unit !== null && !isUnit(row.unit)) throw new Error(`Unknown unit ${row.unit}`);
+  if (!isCategoryColor(row.category_color) || !isCategoryIcon(row.category_icon)) {
+    throw new Error(`Unknown category look ${row.category_color} ${row.category_icon}`);
+  }
   return {
     ingredientId: row.ingredient_id,
     ingredientName: row.ingredient_name,
     ingredientDeleted: row.ingredient_status !== 'active',
+    picture: knownIngredientPicture(row.picture),
+    category: { color: row.category_color, icon: row.category_icon },
     // numeric comes as text; three decimals at most, well inside a double.
     amount: row.amount === null ? null : Number(row.amount),
     unit: row.unit,
@@ -141,8 +152,11 @@ export async function getDish(
   if (!row) throw notFound();
   const lines = await client.query<LineRow>(
     `SELECT di.ingredient_id, i.name AS ingredient_name, i.status AS ingredient_status,
+            i.picture, c.color AS category_color, c.icon AS category_icon,
             di.amount, di.unit, di.note
-       FROM dish_ingredients di JOIN ingredients i ON i.id = di.ingredient_id
+       FROM dish_ingredients di
+       JOIN ingredients i ON i.id = di.ingredient_id
+       JOIN categories c ON c.id = i.category_id
       WHERE di.dish_id = $1 ORDER BY di.position`,
     [id],
   );

@@ -1,5 +1,6 @@
-import type { Unit } from './catalog.js';
+import type { CategoryColor, CategoryIcon, Unit } from './catalog.js';
 import type { DishImage, RecipeFile } from './files.js';
+import type { IngredientPicture } from './ingredient-pictures.js';
 
 /**
  * Dishes (Notes/sevenbowls-plan.md §2.3, Slice 12): what a family cooks, with
@@ -106,6 +107,10 @@ export interface DishLine {
   ingredientName: string;
   /** The ingredient was deleted from the catalogue; the line still shows it. */
   ingredientDeleted: boolean;
+  /** The ingredient's picture (Slice 44); null shows the icon of its category. */
+  picture: IngredientPicture | null;
+  /** The look of the ingredient's category, for the picture's stand-in. */
+  category: { color: CategoryColor; icon: CategoryIcon };
   /** Null for "to taste". */
   amount: number | null;
   unit: Unit | null;

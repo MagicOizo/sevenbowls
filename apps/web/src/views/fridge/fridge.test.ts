@@ -26,6 +26,7 @@ const ingredient = (id: string, name: string, staple = false): Ingredient => ({
   categoryId: 'wAAAAAAAAAAA',
   defaultUnit: null,
   staple,
+  picture: null,
 });
 const LEEK = ingredient('zAAAAAAAAAAA', 'Lauch');
 const CREAM = ingredient('zAAAAAAAAAAB', 'Sahne');

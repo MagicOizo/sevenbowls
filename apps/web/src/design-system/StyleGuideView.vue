@@ -4,6 +4,7 @@ import {
   DEFAULT_CATEGORIES,
   DEFAULT_FAMILY_THEME,
   FAMILY_THEMES,
+  INGREDIENT_PICTURES,
   type FamilyTheme,
 } from '@sevenbowls/shared';
 import { faCalendarPlus, faLeaf, faRepeat, faSnowflake } from '@fortawesome/free-solid-svg-icons';
@@ -16,6 +17,7 @@ import SbCheckItem from './components/SbCheckItem.vue';
 import SbChoiceChips from './components/SbChoiceChips.vue';
 import SbDialog from './components/SbDialog.vue';
 import SbDishCard from './components/SbDishCard.vue';
+import SbIngredientPicture from './components/SbIngredientPicture.vue';
 import SbLogo from './components/SbLogo.vue';
 import SbTextArea from './components/SbTextArea.vue';
 import SbTextField from './components/SbTextField.vue';
@@ -87,11 +89,25 @@ function createIngredient(label: string): void {
 }
 
 const shopping = ref([
-  { id: 1, label: 'Lauch', quantity: '2 Stangen', checked: true, note: 'abgehakt von Anna' },
-  { id: 2, label: 'Möhren', quantity: '500 g', checked: false },
-  { id: 3, label: 'Zwiebeln', quantity: '3 Stück', checked: false },
-  { id: 4, label: 'Rote Linsen', quantity: '250 g', checked: false, note: 'die geschälten' },
-  { id: 5, label: 'Thymian', quantity: '1 Bund', checked: true },
+  {
+    id: 1,
+    label: 'Lauch',
+    quantity: '2 Stangen',
+    checked: true,
+    note: 'abgehakt von Anna',
+    picture: null,
+  },
+  { id: 2, label: 'Möhren', quantity: '500 g', checked: false, picture: 'carrot' },
+  { id: 3, label: 'Zwiebeln', quantity: '3 Stück', checked: false, picture: 'onion' },
+  {
+    id: 4,
+    label: 'Rote Linsen',
+    quantity: '250 g',
+    checked: false,
+    note: 'die geschälten',
+    picture: 'beans',
+  },
+  { id: 5, label: 'Thymian', quantity: '1 Bund', checked: true, picture: 'herbs' },
 ]);
 
 const isDialogOpen = ref(false);
@@ -191,6 +207,29 @@ const sampleImage = `data:image/svg+xml,${encodeURIComponent(
           :key="color"
           :color="color"
           icon="carrot"
+          size="l"
+        />
+      </div>
+    </section>
+
+    <section aria-labelledby="sg-pictures">
+      <h2 id="sg-pictures">Bilder der Zutaten</h2>
+      <p>
+        Ein Bild aus dem mitgelieferten Satz auf einer runden Kachel, sonst das Symbol der
+        Warengruppe in deren Farbe. Immer neben dem Namen, deshalb für Screenreader verborgen.
+      </p>
+      <div class="row">
+        <SbIngredientPicture picture="onion" size="s" />
+        <SbIngredientPicture picture="onion" />
+        <SbIngredientPicture picture="onion" size="l" />
+        <SbIngredientPicture :picture="null" :category="{ color: 'green', icon: 'carrot' }" />
+        <SbIngredientPicture :picture="null" :category="{ color: 'gray', icon: 'box' }" size="l" />
+      </div>
+      <div class="row">
+        <SbIngredientPicture
+          v-for="picture in INGREDIENT_PICTURES"
+          :key="picture"
+          :picture="picture"
           size="l"
         />
       </div>
@@ -300,7 +339,14 @@ const sampleImage = `data:image/svg+xml,${encodeURIComponent(
             :label="item.label"
             :quantity="item.quantity"
             :note="item.note"
-          />
+          >
+            <template #picture>
+              <SbIngredientPicture
+                :picture="item.picture"
+                :category="{ color: 'green', icon: 'carrot' }"
+              />
+            </template>
+          </SbCheckItem>
         </li>
       </ul>
     </section>

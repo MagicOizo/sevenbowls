@@ -274,6 +274,8 @@ describe('taking a recipe over in the form', () => {
       amount: 1,
       unit: 'piece',
       note: null,
+      picture: null,
+      category: { color: 'green', icon: 'carrot' },
     } as const;
     const { wrapper } = await openForm({ dish: { lines: [line] } });
     await pressImport(wrapper);

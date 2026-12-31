@@ -4,6 +4,7 @@ import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome';
 import {
   addDays,
   type Category,
+  type Ingredient,
   daysBetween,
   DISH_LIMITS,
   isoWeek,
@@ -22,8 +23,10 @@ import { useRoute, useRouter } from 'vue-router';
 import SbBadge from '../../design-system/components/SbBadge.vue';
 import SbButton from '../../design-system/components/SbButton.vue';
 import SbCategoryChip from '../../design-system/components/SbCategoryChip.vue';
+import SbIngredientPicture from '../../design-system/components/SbIngredientPicture.vue';
 import SbTextField from '../../design-system/components/SbTextField.vue';
-import { categoryLabel, fetchCategories } from '../../lib/catalog';
+import { categoryLabel, fetchCategories, fetchIngredients } from '../../lib/catalog';
+import { lookOf } from '../../lib/ingredient-pictures';
 import { errorText } from '../../lib/error-text';
 import { dayText, deviceToday } from '../../lib/plan';
 import { permissions } from '../../lib/session';
@@ -91,6 +94,8 @@ watch([from, to], () => {
 
 const dishes = ref<ShoppingPlanDish[] | null>(null);
 const categories = ref<Category[]>([]);
+/** The catalogue, for the ingredients' pictures only (Slice 44). */
+const ingredients = ref<Ingredient[]>([]);
 const lists = ref<ShoppingList[]>([]);
 const loadFailed = ref(false);
 
@@ -103,10 +108,11 @@ async function load(): Promise<void> {
   const days = range.value;
   if (!mayWrite.value || rangeProblem(days.from, days.to) !== undefined) return;
   try {
-    const [planned, groups, all] = await Promise.all([
+    const [planned, groups, all, catalogue] = await Promise.all([
       fetchPlanDishes(days.from, days.to),
       fetchCategories(),
       fetchShoppingLists(),
+      fetchIngredients(),
     ]);
     if (turn !== loads) return;
     choices.value = Object.fromEntries(
@@ -121,6 +127,7 @@ async function load(): Promise<void> {
     );
     dishes.value = planned;
     categories.value = groups;
+    ingredients.value = catalogue;
     lists.value = all;
     if (target.value === undefined) {
       target.value = (all.find(({ id }) => id === lastShoppingList()) ?? all[0])?.id ?? null;
@@ -410,7 +417,13 @@ async function submit(): Promise<void> {
               :note="noteOf(row.sum)"
               :quantity="quantityText(t, row.sum, locale)"
               @update:model-value="tick(row.key, $event)"
-            />
+            >
+              <template #picture>
+                <SbIngredientPicture
+                  v-bind="lookOf(row.sum.ingredientId, row.categoryId, ingredients, categories)"
+                />
+              </template>
+            </BuyRow>
           </li>
         </ul>
       </section>

@@ -9,6 +9,7 @@ import { useId } from 'vue';
  * checkbox, so the row is the touch target and screen readers announce
  * "checked". A ticked line is shown three ways, never by colour alone: the
  * filled box with its check mark, the struck-through name and the muted text.
+ * The `picture` slot puts the ingredient's picture before the name (Slice 44).
  */
 withDefaults(
   defineProps<{
@@ -38,6 +39,7 @@ const inputId = useId();
     <span class="sb-check-item__box" aria-hidden="true">
       <FontAwesomeIcon v-if="checked" :icon="faCheck" />
     </span>
+    <span v-if="$slots.picture" class="sb-check-item__picture"><slot name="picture" /></span>
     <span class="sb-check-item__text">
       <span class="sb-check-item__label">{{ label }}</span>
       <span v-if="note" class="sb-check-item__note">{{ note }}</span>
@@ -47,6 +49,16 @@ const inputId = useId();
 </template>
 
 <style scoped>
+/* A ticked line's picture fades with its text. */
+.sb-check-item__picture {
+  display: inline-flex;
+  flex: none;
+}
+
+.is-checked .sb-check-item__picture {
+  opacity: 0.55;
+}
+
 /* Positioned for the hidden input, as in SbToggle. */
 .sb-check-item {
   position: relative;

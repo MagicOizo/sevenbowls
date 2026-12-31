@@ -1,6 +1,8 @@
 import {
   type DefaultCategoryKey,
   type DefaultIngredient,
+  type IngredientPicture,
+  LOCALES,
   type Locale,
   OTHER_CATEGORY,
   STAPLE_CATEGORY,
@@ -131,6 +133,128 @@ export const DEFAULT_INGREDIENTS: readonly DefaultIngredientEntry[] = [
   entry('mustard', 'Senf', 'Mustard', 'spices', 'tsp'),
 ];
 
+/**
+ * The picture of each entry of the starter set (Slice 44); an entry left out
+ * has none and shows its category's icon. Only what the set shows fairly:
+ * no stand-in that would name the wrong thing (no chestnut for nutmeg).
+ */
+export const DEFAULT_PICTURES: Readonly<Record<string, IngredientPicture>> = {
+  onion: 'onion',
+  red_onion: 'onion',
+  garlic: 'garlic',
+  potato: 'potato',
+  sweet_potato: 'sweet_potato',
+  carrot: 'carrot',
+  bell_pepper: 'bell_pepper',
+  tomato: 'tomato',
+  cherry_tomato: 'tomato',
+  cucumber: 'cucumber',
+  zucchini: 'cucumber',
+  eggplant: 'eggplant',
+  broccoli: 'broccoli',
+  mushrooms: 'mushroom',
+  spinach: 'leafy_greens',
+  lettuce: 'leafy_greens',
+  ginger: 'ginger',
+  lemon: 'lemon',
+  lime: 'lime',
+  apple: 'apple',
+  banana: 'banana',
+  parsley: 'herbs',
+  basil: 'herbs',
+  chives: 'herbs',
+  cilantro: 'herbs',
+  bread: 'bread',
+  bread_rolls: 'baguette',
+  sandwich_bread: 'bread',
+  tortillas: 'flatbread',
+  milk: 'milk',
+  butter: 'butter',
+  eggs: 'egg',
+  cream: 'milk',
+  sour_cream: 'yogurt',
+  creme_fraiche: 'yogurt',
+  yogurt: 'yogurt',
+  quark: 'yogurt',
+  grated_cheese: 'cheese',
+  parmesan: 'cheese',
+  mozzarella: 'cheese',
+  feta: 'cheese',
+  ground_meat: 'meat',
+  chicken_breast: 'poultry',
+  bacon: 'bacon',
+  sausages: 'sausage',
+  ham: 'ham',
+  salmon: 'fish',
+  frozen_peas: 'peas',
+  frozen_berries: 'blueberries',
+  pasta: 'pasta',
+  spaghetti: 'pasta',
+  rice: 'rice',
+  red_lentils: 'beans',
+  rolled_oats: 'grain',
+  breadcrumbs: 'bread',
+  vegetable_stock: 'soup',
+  chopped_tomatoes: 'can',
+  passata: 'can',
+  tomato_paste: 'can',
+  chickpeas: 'beans',
+  kidney_beans: 'beans',
+  sweetcorn: 'corn',
+  coconut_milk: 'coconut',
+  flour: 'grain',
+  honey: 'honey',
+  salt: 'salt',
+  paprika: 'chili',
+  curry_powder: 'curry',
+  oregano: 'herbs',
+  chili_flakes: 'chili',
+  olive_oil: 'olive',
+  canola_oil: 'oil',
+  mustard: 'jar',
+};
+
+/** The picture of an entry of the starter set; null for none. */
+export function defaultPicture(key: string): IngredientPicture | null {
+  return Object.hasOwn(DEFAULT_PICTURES, key) ? (DEFAULT_PICTURES[key] ?? null) : null;
+}
+
+/** How a name is compared: trimmed and lower-cased in JavaScript, not by SQL (see below). */
+function nameKey(name: string): string {
+  return name.trim().toLowerCase();
+}
+
+const PICTURE_BY_NAME: Readonly<Record<Locale, ReadonlyMap<string, IngredientPicture>>> = {
+  de: picturesByName('de'),
+  en: picturesByName('en'),
+};
+
+function picturesByName(locale: Locale): ReadonlyMap<string, IngredientPicture> {
+  return new Map(
+    DEFAULT_INGREDIENTS.flatMap((item) => {
+      const picture = defaultPicture(item.key);
+      return picture === null ? [] : [[nameKey(item.names[locale]), picture] as const];
+    }),
+  );
+}
+
+/**
+ * The picture a name brings (Slice 44): that of the starter set's entry of
+ * this name, in any case — so "zwiebeln" a family typed itself shows the onion
+ * too. The family's language first, then the other: "Paprika" is the
+ * vegetable in German and the spice in English. Null for any other name.
+ */
+export function pictureForName(name: string, locale: Locale): IngredientPicture | null {
+  const key = nameKey(name);
+  const own = PICTURE_BY_NAME[locale].get(key);
+  if (own !== undefined) return own;
+  for (const other of LOCALES) {
+    const found = PICTURE_BY_NAME[other].get(key);
+    if (found !== undefined) return found;
+  }
+  return null;
+}
+
 /** Every key of the starter set, for the request schema. */
 export const DEFAULT_INGREDIENT_KEYS: readonly string[] = DEFAULT_INGREDIENTS.map(
   (item) => item.key,
@@ -171,6 +295,7 @@ export async function missingDefaultIngredients(
       categoryId: byKey.get(item.category) ?? other,
       defaultUnit: item.unit,
       staple: item.category === STAPLE_CATEGORY,
+      picture: defaultPicture(item.key),
     }),
   );
 }
@@ -191,8 +316,8 @@ export async function addDefaultIngredients(
   );
   for (const item of missing) {
     await client.query(
-      `INSERT INTO ingredients (id, family_id, name, category_id, default_unit, staple)
-       VALUES ($1, $2, $3, $4, $5, $6)`,
+      `INSERT INTO ingredients (id, family_id, name, category_id, default_unit, staple, picture)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
       [
         generateId('ingredient'),
         familyId,
@@ -200,6 +325,7 @@ export async function addDefaultIngredients(
         item.categoryId,
         item.defaultUnit,
         item.staple,
+        item.picture,
       ],
     );
   }

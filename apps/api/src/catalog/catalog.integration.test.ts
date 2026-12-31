@@ -27,7 +27,7 @@ import { readRlsInventory } from '../db/rls-inventory.js';
 import { withTransaction } from '../db/transaction.js';
 import { TEST_ORIGIN, insertUsers, testConfig, USERS } from '../test/fixtures.js';
 import { FAMILY_A, FAMILY_B, migratedWithAppRole, openTestDatabase } from '../test/harness.js';
-import { DEFAULT_INGREDIENTS } from './default-ingredients.js';
+import { DEFAULT_INGREDIENTS, defaultPicture } from './default-ingredients.js';
 import { seedFamilyCatalog, seedFamilyIngredients } from './defaults.js';
 
 const keys = createSigningKeys();
@@ -319,6 +319,8 @@ describe('catalogue', () => {
       categoryId: dairy.id,
       defaultUnit: null,
       staple: false,
+      // The name it had chose the picture; a new name leaves it be.
+      picture: 'onion',
     });
     const unitOnly = await member.patch(`/ingredients/${onion.id}`, { defaultUnit: 'kg' });
     assert.equal((unitOnly.body as Ingredient).name, 'Rote Zwiebeln');
@@ -353,6 +355,76 @@ describe('catalogue', () => {
     assert.equal((renamed.body as Ingredient).staple, false);
     const child = await as(USERS.child.id);
     assert.equal((await child.patch(`/ingredients/${salt.id}`, { staple: true })).status, 403);
+  });
+
+  test('pictures: the name brings one unless it is said, and it changes', async (t) => {
+    if (!pool) return t.skip('no test database');
+    const member = await as(USERS.member.id);
+    const produce = await category(USERS.member.id, 'produce');
+    const make = async (name: string, picture?: string | null) => {
+      const body = {
+        name,
+        categoryId: produce.id,
+        defaultUnit: null,
+        ...(picture === undefined ? {} : { picture }),
+      };
+      const response = await member.post('/ingredients', body);
+      assert.equal(response.status, 201, JSON.stringify(response.body));
+      return response.body as Ingredient;
+    };
+    const onions = await make('zwiebeln');
+    assert.equal(onions.picture, 'onion');
+    // The family speaks German: "Paprika" is the vegetable, "Garlic" still the garlic.
+    assert.equal((await make('Paprika')).picture, 'bell_pepper');
+    assert.equal((await make('Garlic')).picture, 'garlic');
+    assert.equal((await make('Kohlrabi')).picture, null);
+    assert.equal((await make('Knoblauch', null)).picture, null);
+    assert.equal((await make('Bergkäse', 'cheese')).picture, 'cheese');
+    assert.equal(
+      (
+        await member.post('/ingredients', {
+          name: 'Einhorn',
+          categoryId: produce.id,
+          defaultUnit: null,
+          picture: 'unicorn',
+        })
+      ).status,
+      400,
+    );
+
+    const chosen = await member.patch(`/ingredients/${onions.id}`, { picture: 'garlic' });
+    assert.deepEqual([chosen.status, (chosen.body as Ingredient).picture], [200, 'garlic']);
+    const renamed = await member.patch(`/ingredients/${onions.id}`, { name: 'Schalotten' });
+    assert.equal((renamed.body as Ingredient).picture, 'garlic');
+    const none = await member.patch(`/ingredients/${onions.id}`, { picture: null });
+    assert.deepEqual([none.status, (none.body as Ingredient).picture], [200, null]);
+    assert.equal(
+      (await member.patch(`/ingredients/${onions.id}`, { picture: 'Onion' })).status,
+      400,
+    );
+    const listed = (await member.get('/ingredients')).body as IngredientList;
+    assert.equal(listed.ingredients.find((entry) => entry.id === onions.id)?.picture, null);
+
+    // Another family cannot reach it, and a child may not change it.
+    const stranger = await as(STRANGER.id);
+    assert.equal(
+      (await stranger.patch(`/ingredients/${onions.id}`, { picture: 'onion' })).status,
+      404,
+    );
+    const child = await as(USERS.child.id);
+    assert.equal(
+      (await child.patch(`/ingredients/${onions.id}`, { picture: 'onion' })).status,
+      403,
+    );
+  });
+
+  test('a picture name the set no longer has reads as none', async (t) => {
+    if (!pool || !owner) return t.skip('no test database');
+    const produce = await category(USERS.member.id, 'produce');
+    const kept = await addIngredient(USERS.member.id, { name: 'Zwiebeln', categoryId: produce.id });
+    await owner.query(`UPDATE ingredients SET picture = 'dodo_egg' WHERE id = $1`, [kept.id]);
+    const listed = (await (await as(USERS.member.id)).get('/ingredients')).body as IngredientList;
+    assert.equal(listed.ingredients.find((entry) => entry.id === kept.id)?.picture, null);
   });
 
   test('a deleted ingredient is no longer listed, and its name is free again', async (t) => {
@@ -467,6 +539,7 @@ describe('catalogue', () => {
       assert.equal(keyOf(entry.categoryId), source.category, entry.name);
       assert.equal(entry.defaultUnit, source.unit, entry.name);
       assert.equal(entry.staple, source.category === STAPLE_CATEGORY, entry.name);
+      assert.equal(entry.picture, defaultPicture(source.key), entry.name);
     }
 
     // What the family has, active or in the trash and in any case, is not offered again.
@@ -518,6 +591,8 @@ describe('catalogue', () => {
     assert.equal(salt.categoryId, other.id);
     assert.equal(salt.staple, true, 'a spice stays a staple in "other"');
     assert.equal(salt.defaultUnit, 'pinch');
+    assert.equal(salt.picture, 'salt');
+    assert.equal(ingredients.find((entry) => entry.name === 'Zwiebeln')?.picture, 'onion');
 
     // Again: nothing more.
     assert.deepEqual((await member.post('/ingredients/defaults', { keys: ['onion'] })).body, {

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { faUtensils, faXmark } from '@fortawesome/free-solid-svg-icons';
 import {
+  type Category,
   type CookResult,
   type FridgeDish,
   type FridgeMatch,
@@ -16,7 +17,7 @@ import { useRoute, useRouter } from 'vue-router';
 import SbButton from '../../design-system/components/SbButton.vue';
 import SbDishCard from '../../design-system/components/SbDishCard.vue';
 import SbTypeahead, { type TypeaheadOption } from '../../design-system/components/SbTypeahead.vue';
-import { byName, changeIngredient, fetchIngredients } from '../../lib/catalog';
+import { byName, changeIngredient, fetchCategories, fetchIngredients } from '../../lib/catalog';
 import { errorText } from '../../lib/error-text';
 import { fetchFridgeDishes, haveFromQuery } from '../../lib/fridge';
 import { dayText } from '../../lib/plan';
@@ -37,6 +38,8 @@ const route = useRoute();
 const router = useRouter();
 
 const ingredients = ref<Ingredient[] | null>(null);
+/** For the ingredients' pictures only: the stand-in of one without (Slice 44). */
+const categories = ref<Category[]>([]);
 const dishes = ref<FridgeDish[]>([]);
 const loadFailed = ref(false);
 
@@ -46,8 +49,13 @@ const mayWrite = computed(() => may(PERMISSIONS.DISHES_WRITE));
 
 async function load(): Promise<void> {
   try {
-    const [catalogue, all] = await Promise.all([fetchIngredients(), fetchFridgeDishes()]);
+    const [catalogue, all, groups] = await Promise.all([
+      fetchIngredients(),
+      fetchFridgeDishes(),
+      fetchCategories(),
+    ]);
     ingredients.value = catalogue;
+    categories.value = groups;
     dishes.value = all;
     loadFailed.value = false;
   } catch {
@@ -198,6 +206,7 @@ function finished({ entry, shopping }: CookResult, dish: FridgeDish): void {
       <div v-if="have.length > 0" class="sb-fridge__have">
         <IngredientChips
           :ingredients="have"
+          :categories="categories"
           :label="t('fridge.chosen')"
           @remove="setHave([...haveIds].filter((id) => id !== $event.id))"
         />
@@ -214,6 +223,7 @@ function finished({ entry, shopping }: CookResult, dish: FridgeDish): void {
         <IngredientChips
           v-if="staples.length > 0"
           :ingredients="staples"
+          :categories="categories"
           :label="t('ingredients.staple')"
           :fixed="!mayWrite"
           @remove="setStaple($event.id, false)"
@@ -285,7 +295,13 @@ function finished({ entry, shopping }: CookResult, dish: FridgeDish): void {
       </template>
     </template>
 
-    <CookDialog :match="cooking" @close="cooking = null" @done="finished" />
+    <CookDialog
+      :match="cooking"
+      :ingredients="ingredients ?? []"
+      :categories="categories"
+      @close="cooking = null"
+      @done="finished"
+    />
   </section>
 </template>
 

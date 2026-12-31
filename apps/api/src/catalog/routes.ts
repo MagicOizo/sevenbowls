@@ -1,6 +1,7 @@
 import {
   CATEGORY_COLORS,
   CATEGORY_ICONS,
+  INGREDIENT_PICTURES,
   CATEGORY_NAME_MAX_LENGTH,
   type CategoryDeleted,
   type CategoryList,
@@ -27,6 +28,7 @@ import { parseBody } from '../passkeys/shared.js';
 import {
   DEFAULT_INGREDIENT_KEYS,
   addDefaultIngredients,
+  pictureForName,
   missingDefaultIngredients,
 } from './default-ingredients.js';
 import {
@@ -58,6 +60,7 @@ const categoryName = z.string().trim().min(1).max(CATEGORY_NAME_MAX_LENGTH);
 const ingredientName = z.string().trim().min(1).max(INGREDIENT_NAME_MAX_LENGTH);
 const color = z.enum(CATEGORY_COLORS);
 const icon = z.enum(CATEGORY_ICONS);
+const picture = z.enum(INGREDIENT_PICTURES).nullable();
 const unit = z.custom<Unit>(isUnit, { message: 'unknown unit' });
 const id = (entity: EntityName) => z.string().refine((value) => isEntityId(entity, value));
 
@@ -78,6 +81,7 @@ const newIngredientSchema = z.object({
   categoryId: id('category'),
   defaultUnit: unit.nullable(),
   staple: z.boolean().optional(),
+  picture: picture.optional(),
 });
 
 const ingredientChangeSchema = z
@@ -86,6 +90,7 @@ const ingredientChangeSchema = z
     categoryId: id('category').optional(),
     defaultUnit: unit.nullable().optional(),
     staple: z.boolean().optional(),
+    picture: picture.optional(),
   })
   .refine((body) => Object.values(body).some((value) => value !== undefined));
 
@@ -201,8 +206,13 @@ export function addCatalogRoutes(router: Router, deps: ApiDeps): void {
   });
 
   router.post('/ingredients', ...write, async (req, res) => {
-    const { staple, ...input } = parseBody(newIngredientSchema, req.body);
-    const body = { ...input, ...(staple !== undefined ? { staple } : {}) };
+    const { staple, picture: chosen, ...input } = parseBody(newIngredientSchema, req.body);
+    // Left out, the name decides the picture (Slice 44): "Zwiebeln" shows the onion.
+    const body = {
+      ...input,
+      ...(staple !== undefined ? { staple } : {}),
+      picture: chosen === undefined ? pictureForName(input.name, familyLocale(res)) : chosen,
+    };
     const created = await changing(res, async (client, familyId) =>
       getIngredient(client, await insertIngredient(client, familyId, body)),
     );
@@ -245,6 +255,7 @@ export function addCatalogRoutes(router: Router, deps: ApiDeps): void {
         ...(body.categoryId !== undefined ? { categoryId: body.categoryId } : {}),
         ...(body.defaultUnit !== undefined ? { defaultUnit: body.defaultUnit } : {}),
         ...(body.staple !== undefined ? { staple: body.staple } : {}),
+        ...(body.picture !== undefined ? { picture: body.picture } : {}),
       });
       return getIngredient(client, ingredientId);
     });
