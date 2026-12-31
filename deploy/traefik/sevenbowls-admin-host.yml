@@ -1,0 +1,82 @@
+# Sevenbowls behind Traefik with the file provider, with the admin area on a
+# host of its own (README, "On a host of its own"). Take this file instead of
+# sevenbowls.yml when ADMIN_URL is set; without ADMIN_URL, take that one. The
+# same rules as the labels of docker-compose.override.admin-host.example.yml.
+#
+# Put it into the directory of `providers.file.directory`, then replace:
+#   sevenbowls.example          the host of PUBLIC_URL
+#   admin.sevenbowls.example    the host of ADMIN_URL
+#   sevenbowls.example.org      a further domain, sent there with a 301
+#   10.8.0.0/24, fd00::/8       the networks of your VPN or LAN, for the admin host
+#   letsencrypt, websecure      your certificate resolver and HTTPS entrypoint
+#
+# The app still needs docker-compose.override.example.yml as its override, for
+# the network and the port: copied to docker-compose.override.yml, it takes the
+# app off the host port and puts it on Traefik's network (PROXY_NETWORK), where
+# Traefik finds it as `sevenbowls`. Its labels do nothing without the Docker
+# provider; leave them or delete them. Set ADMIN_ALLOWED_NETWORKS in .env to
+# the same networks as below: the app's own fence.
+#
+# Leave `forwardedHeaders.trustedIPs` unset on the entrypoint: then Traefik
+# replaces any X-Forwarded-For a client sends with the address it actually
+# sees, and the app believes only that (TRUST_PROXY, Traefik's fixed address
+# on its network).
+#
+# The rules are checked against a real Traefik by `npm run check:proxy`.
+
+http:
+  routers:
+    # Everything on the canonical host. /admin/ is not served there: the app
+    # answers it with 404 and does not say where the admin area went.
+    sevenbowls:
+      entryPoints: [websecure]
+      rule: Host(`sevenbowls.example`)
+      service: sevenbowls
+      tls: { certResolver: letsencrypt }
+
+    # The whole admin host, only from the admin networks (403 for anyone
+    # else). The app serves only /admin/ there: / leads to it, anything else
+    # is a 404.
+    #
+    # No certificate resolver: a name that points to an address in your VPN
+    # gets no certificate by HTTP-01. The certificate comes from your own CA
+    # (`tls.certificates` below), or set `certResolver` to a resolver with a
+    # DNS challenge (`tls: { certResolver: <dns-01 resolver> }`).
+    sevenbowls-admin:
+      entryPoints: [websecure]
+      rule: Host(`admin.sevenbowls.example`)
+      middlewares: [sevenbowls-admin-allow]
+      service: sevenbowls
+      tls: {}
+
+    # A further domain: a permanent redirect to the same path on the canonical
+    # host, and nothing served there (passkeys hang on one name).
+    sevenbowls-redirect:
+      entryPoints: [websecure]
+      rule: Host(`sevenbowls.example.org`)
+      middlewares: [sevenbowls-redirect]
+      service: noop@internal
+      tls: { certResolver: letsencrypt }
+
+  middlewares:
+    sevenbowls-admin-allow:
+      ipAllowList:
+        sourceRange: ['10.8.0.0/24', 'fd00::/8']
+    sevenbowls-redirect:
+      redirectRegex:
+        regex: '^https?://[^/]+/(.*)'
+        replacement: 'https://sevenbowls.example/${1}'
+        permanent: true
+
+  services:
+    sevenbowls:
+      loadBalancer:
+        servers:
+          - url: 'http://sevenbowls:3000'
+
+# The admin host's certificate from your own CA, as files Traefik can read.
+# Traefik picks it by the name it is made for.
+# tls:
+#   certificates:
+#     - certFile: /etc/traefik/certs/admin.sevenbowls.example.crt
+#       keyFile: /etc/traefik/certs/admin.sevenbowls.example.key

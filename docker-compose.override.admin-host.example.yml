@@ -1,0 +1,78 @@
+# Sevenbowls behind Traefik in a container, with the admin area on a host of
+# its own (README, "On a host of its own"). Take this file instead of
+# docker-compose.override.example.yml when ADMIN_URL is set; without
+# ADMIN_URL, take that one.
+#
+# Copy to docker-compose.override.yml next to docker-compose.yml; Compose reads
+# it by itself. Compose reads only one override file, so anything else you
+# need there (the CA certificate of "Sign-in through a provider") goes into
+# the same file. Needs Docker Compose 2.24 or later (`!reset`).
+#
+# The values come from .env, so this file stays as it is:
+#   SEVENBOWLS_HOST           the host of PUBLIC_URL, e.g. sevenbowls.example
+#   SEVENBOWLS_ADMIN_HOST     the host of ADMIN_URL, e.g. admin.sevenbowls.example
+#   SEVENBOWLS_REDIRECT_HOST  a further domain, sent there with a 301
+#   ADMIN_ALLOWED_NETWORKS    who may reach the admin host — at Traefik and in the app
+#   PROXY_NETWORK             Traefik's Docker network (default: proxy)
+#   TRAEFIK_ENTRYPOINT        Traefik's HTTPS entrypoint (default: websecure)
+#   TRAEFIK_CERTRESOLVER      Traefik's certificate resolver (default: letsencrypt)
+#   TRUST_PROXY               Traefik's address on PROXY_NETWORK, or that network
+#
+# The admin host has no certificate resolver here: a name that points to an
+# address in your VPN gets no certificate by HTTP-01. Give Traefik one from
+# your own CA (`tls.certificates` in a dynamic file, as in
+# deploy/traefik/sevenbowls-admin-host.yml), or add the line
+#   traefik.http.routers.sevenbowls-admin.tls.certresolver: <a DNS-01 resolver>
+#
+# Leave `forwardedHeaders.trustedIPs` unset on Traefik's entrypoints: then
+# Traefik replaces any X-Forwarded-For a client sends with the address it
+# actually sees, and the app believes only that (TRUST_PROXY).
+#
+# The rules are checked against a real Traefik by `npm run check:proxy`.
+
+services:
+  app:
+    # No port on the host: Traefik reaches the app over PROXY_NETWORK, and
+    # nothing else should reach it at all.
+    ports: !reset []
+    # The database stays on the default network only, out of Traefik's reach.
+    networks:
+      - default
+      - proxy
+    labels:
+      traefik.enable: 'true'
+      traefik.docker.network: ${PROXY_NETWORK:-proxy}
+      traefik.http.services.sevenbowls.loadbalancer.server.port: ${PORT:-3000}
+
+      # Everything on the canonical host. /admin/ is not served there: the app
+      # answers it with 404 and does not say where the admin area went.
+      traefik.http.routers.sevenbowls.rule: Host(`${SEVENBOWLS_HOST:?set SEVENBOWLS_HOST to the host of PUBLIC_URL}`)
+      traefik.http.routers.sevenbowls.entrypoints: ${TRAEFIK_ENTRYPOINT:-websecure}
+      traefik.http.routers.sevenbowls.tls.certresolver: ${TRAEFIK_CERTRESOLVER:-letsencrypt}
+      traefik.http.routers.sevenbowls.service: sevenbowls
+
+      # The whole admin host, only from ADMIN_ALLOWED_NETWORKS (403 for anyone
+      # else). The app serves only /admin/ there: / leads to it, anything else
+      # is a 404.
+      traefik.http.routers.sevenbowls-admin.rule: Host(`${SEVENBOWLS_ADMIN_HOST:?set SEVENBOWLS_ADMIN_HOST to the host of ADMIN_URL}`)
+      traefik.http.routers.sevenbowls-admin.entrypoints: ${TRAEFIK_ENTRYPOINT:-websecure}
+      traefik.http.routers.sevenbowls-admin.tls: 'true'
+      traefik.http.routers.sevenbowls-admin.middlewares: sevenbowls-admin-allow
+      traefik.http.routers.sevenbowls-admin.service: sevenbowls
+      traefik.http.middlewares.sevenbowls-admin-allow.ipallowlist.sourcerange: ${ADMIN_ALLOWED_NETWORKS:?set ADMIN_ALLOWED_NETWORKS to the networks of your VPN or LAN}
+
+      # A further domain: a permanent redirect to the same path on the
+      # canonical host, and nothing served there (passkeys hang on one name).
+      traefik.http.routers.sevenbowls-redirect.rule: Host(`${SEVENBOWLS_REDIRECT_HOST:?set SEVENBOWLS_REDIRECT_HOST, or remove the sevenbowls-redirect lines}`)
+      traefik.http.routers.sevenbowls-redirect.entrypoints: ${TRAEFIK_ENTRYPOINT:-websecure}
+      traefik.http.routers.sevenbowls-redirect.tls.certresolver: ${TRAEFIK_CERTRESOLVER:-letsencrypt}
+      traefik.http.routers.sevenbowls-redirect.middlewares: sevenbowls-redirect
+      traefik.http.routers.sevenbowls-redirect.service: noop@internal
+      traefik.http.middlewares.sevenbowls-redirect.redirectregex.regex: ^https?://[^/]+/(.*)
+      traefik.http.middlewares.sevenbowls-redirect.redirectregex.replacement: https://${SEVENBOWLS_HOST}/$${1}
+      traefik.http.middlewares.sevenbowls-redirect.redirectregex.permanent: 'true'
+
+networks:
+  proxy:
+    external: true
+    name: ${PROXY_NETWORK:-proxy}

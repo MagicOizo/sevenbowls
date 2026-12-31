@@ -586,7 +586,7 @@ Scheiben zugeordnet.
 
 | # | Hinweis | Entscheidung / Ort |
 |---|---|---|
-| 1 | `/admin/` per IP-Allowlist auf ein VPN: löst der Hostname öffentlich auf, kommt der Admin-PC mit seiner öffentlichen IP an und sperrt sich aus; Lösung Split-DNS | **Kein eigener Admin-Hostname** (RP-ID der Passkeys, Cookies und OIDC-Redirects hängen am Namen): fester Pfad `/admin/` auf derselben Origin bleibt (§2.5.1). README-Fallstrick → **erledigt in Slice 33** (0.8.0-slice.4). **Abgelöst am 2026-12-29:** optionaler eigener Admin-Host → Paket Admin-Host (→ 0.10.0, verschoben am 2026-12-30) |
+| 1 | `/admin/` per IP-Allowlist auf ein VPN: löst der Hostname öffentlich auf, kommt der Admin-PC mit seiner öffentlichen IP an und sperrt sich aus; Lösung Split-DNS | **Kein eigener Admin-Hostname** (RP-ID der Passkeys, Cookies und OIDC-Redirects hängen am Namen): fester Pfad `/admin/` auf derselben Origin bleibt (§2.5.1). README-Fallstrick → **erledigt in Slice 33** (0.8.0-slice.4). **Abgelöst am 2026-12-29:** optionaler eigener Admin-Host → Paket Admin-Host (→ 0.10.0, verschoben am 2026-12-30); App in Slice 40, Proxy-Beispiele und README-Abschnitt „On a host of its own“ in Slice 41 (0.10.0-slice.2) |
 | 2 | `TRUST_PROXY` heute nur Hop-Anzahl; ohne Proxy davor kann ein Client per `X-Forwarded-For` Allowlist und Rate-Limits umgehen | Nur Adressen/Netze (keine Hop-Anzahl: sie vertraut einer Position im Header, nicht dem Absender), App-Standard Loopback, im Compose zusätzlich das Gateway eines festen Subnetzes → **erledigt in Slice 4a** |
 | 3 | eine kanonische `PUBLIC_URL` für Passkeys, OIDC und Mail-Links, nie aus dem `Host`-Header | Pflicht seit Slice 7 (**erledigt**, 0.2.0-slice.5), Mail-Links seit Slice 5; Weiterleitung weiterer Domains → README, **erledigt in Slice 33** |
 | 4 | OIDC: Redirect-URIs dokumentieren, zwei getrennte Clients | Paket OIDC |
@@ -1741,6 +1741,45 @@ Offen bis zur Planung des Pakets (Anmerkungen zur Anforderung):
     `/api/v1/version` geben `404`.
   - Die Footer-Links zeigen auf `PUBLIC_URL`, das Favicon kommt, es gibt keine CSP-Fehler.
   - Die Prüfung fand, dass die Versionszeile `/api/v1/version` fragte. Behoben über den Block.
+
+### Slice 41 — Proxy-Beispiele und README für den Admin-Host (umgesetzt 2026-12-31, `0.10.0-slice.2`)
+
+**Umgesetzt (0.10.0-slice.2, 2026-12-31).** Entscheidungen des Autors:
+
+- Je Proxy gibt es eine eigene, vollständige Datei für den Admin-Host. Die bisherigen Dateien bleiben.
+- `check:proxy` prüft mit `ADMIN_URL` nur das Routing. Passkey-Origin, Cookie ohne `Domain` und
+  OIDC-Rücksprung decken die Integrationstests und die Image-Prüfung aus Slice 40 ab.
+
+Was gebaut ist:
+
+- **Beispiele:** `docker-compose.override.admin-host.example.yml` (neue Pflichtvariable
+  `SEVENBOWLS_ADMIN_HOST`), `deploy/traefik/sevenbowls-admin-host.yml`,
+  `deploy/nginx/sevenbowls-admin-host.conf`.
+  - Der Haupt-Host hat keine Admin-Regel mehr. `/admin…` beantwortet dort die App mit 404.
+  - Der Admin-Router nimmt den ganzen Admin-Host (`Host(admin)` bzw. ein eigener `server`-Block mit
+    `allow`/`deny`) hinter der Allowlist. Den Rest (`/` → 308, sonst 404) regelt die App.
+  - Der Admin-Host hat keinen Zertifikats-Resolver (`tls: {}` bzw. `tls=true`). Das Zertifikat kommt
+    von der eigenen CA (`tls.certificates`, auskommentiert) oder per DNS-01.
+- **`check:proxy`:** Nach A und B laufen zwei neue Phasen mit `ADMIN_URL=https://admin.sevenbowls.example`
+  und den Admin-Host-Dateien (`EXAMPLES`, `Run.variant`, `restartApp`).
+  - **C**, Zaun der App aus:
+    - Der Admin-Host ist von außen 403, auf jedem Pfad.
+    - Aus dem Admin-Netz gilt dort: `/` → 308 `/admin/`, Admin-Bereich und OIDC-Callback (302
+      `?oidc_error=flow_invalid`) von der App, `/plan` und `/api/v1/version` 404, HTTP → HTTPS.
+    - Auf dem Haupt-Host sind die Admin-Pfade für beide Clients die 404 der App.
+  - **D**, Zaun an: dieselben drei Fälle mit gefälschtem `X-Forwarded-For` wie in B, auf dem Admin-Host.
+  - Ergebnis: 69/69, 12/12, 96/96, 12/12.
+  - **Befund:** nginx wählt die `location` nach dem bereinigten Pfad, reicht ihn aber wie geschrieben
+    weiter. Ohne Admin-Location antwortet die App auf `//admin/`, `/x/../admin/` und `/%61dmin/` mit
+    der Seite der Familien-App (200). Das ist nie der Admin-Bereich, deshalb verlangt der Fall dort
+    nur `adminArea: false`.
+  - **Gegenproben:** Mit der alten Admin-Regel im File-Beispiel fallen nur dessen Fälle durch (C 81/96,
+    D 9/12). Mit dem Image von 0.9.0 bestehen A und B, C fällt mit 63/96 durch und D mit 9/12.
+- **README:** neuer Abschnitt „On a host of its own (`ADMIN_URL`)“ unter „Admin area“ mit Subdomain,
+  Passkeys, Host-Header, DNS auf die VPN-Adresse, Name nicht geheim, Zertifikat (HTTP-01 geht nicht,
+  DNS-01 oder eigene CA, HSTS-Preload) und Redirect-URI. „Locked out?“ nennt beide Wege, der Satz
+  „a second host name … does not work“ ist weg. Jeder Proxy-Abschnitt nennt seine Admin-Host-Datei.
+- **CHANGELOG:** die Schritte „Moving an existing instance to an admin host“.
 
 ## Weg zu 1.0.0
 

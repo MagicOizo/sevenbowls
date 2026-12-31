@@ -1,4 +1,6 @@
 # Sevenbowls behind Traefik in a container (README, "Traefik in Docker").
+# With ADMIN_URL (the admin area on a host of its own), take
+# docker-compose.override.admin-host.example.yml instead.
 #
 # Copy to docker-compose.override.yml next to docker-compose.yml; Compose reads
 # it by itself. Compose reads only one override file, so anything else you

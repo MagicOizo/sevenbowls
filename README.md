@@ -102,11 +102,19 @@ proxies:
 A number of proxy hops, as 0.1.0 took it, is refused at start: a count trusts a position in the
 header, not the sender actually connected.
 
-The examples below are checked against a real Traefik (with labels and with the file provider) and a
+Each example below comes twice: as it is, for the admin area at `PUBLIC_URL/admin/`, and as
+`…admin-host…`, for an admin area on a host of its own (`ADMIN_URL`, under "Admin area"). The
+admin-host files have no admin rule on `PUBLIC_URL`'s host (the app answers `/admin/` there with
+`404`) and keep the whole admin host to the admin networks instead; the admin host's certificate
+comes from your own CA or by DNS-01.
+
+The examples are checked against a real Traefik (with labels and with the file provider) and a
 real nginx in front of the built image before an image is published (`npm run check:proxy`): the
 instance answers, a page asked with `HEAD` is the page, `/admin/` is closed to
 everyone outside the admin network and open inside it, no other spelling of the path gets round
-that, a forged `X-Forwarded-For` changes nothing, and the further domain is redirected.
+that, a forged `X-Forwarded-For` changes nothing, and the further domain is redirected. With
+`ADMIN_URL` it checks the same on the admin host, which serves nothing but `/admin/`, and that
+`PUBLIC_URL`'s host has no admin area for anyone.
 
 #### Traefik in Docker
 
@@ -140,6 +148,11 @@ TRUST_PROXY=172.31.0.2                        # Traefik's address on it
 - The routers expect TLS on the entrypoint `TRAEFIK_ENTRYPOINT` with the certificate resolver
   `TRAEFIK_CERTRESOLVER`, and HTTP to be sent to HTTPS on Traefik's side (an entrypoint redirection),
   as most Traefik setups already do.
+- **With an admin host**, take
+  [`docker-compose.override.admin-host.example.yml`](docker-compose.override.admin-host.example.yml)
+  instead and set `SEVENBOWLS_ADMIN_HOST` to the host of `ADMIN_URL`: `sevenbowls-admin` then takes
+  the whole admin host with the same `ipAllowList`, and has no certificate resolver (add a DNS-01 one,
+  or give Traefik the certificate of your own CA in a dynamic file).
 - Compose reads **one** override file. Anything else you keep there — the CA certificate of a sign-in
   provider (below), say — goes into the same file.
 
@@ -152,7 +165,9 @@ the admin networks, the certificate resolver and the entrypoint. The app still t
 `docker-compose.override.example.yml` as its `docker-compose.override.yml`, for the network and
 the port (the labels in it then do nothing); Traefik reaches it as `sevenbowls` on
 `PROXY_NETWORK`. In `.env`, set `TRUST_PROXY` to Traefik's fixed address on that network and
-`ADMIN_ALLOWED_NETWORKS` to the networks of the file, for the app's own fence.
+`ADMIN_ALLOWED_NETWORKS` to the networks of the file, for the app's own fence. With an admin host,
+take [`deploy/traefik/sevenbowls-admin-host.yml`](deploy/traefik/sevenbowls-admin-host.yml); it also
+shows where the certificate of your own CA goes.
 
 #### nginx on the host
 
@@ -160,7 +175,10 @@ the port (the labels in it then do nothing); Traefik reaches it as `sevenbowls` 
 to HTTPS, the instance, `/admin/` (and `/admin` itself) with `allow`/`deny`, the live updates without
 buffering, the further domain redirected, and a default server that closes connections for any other
 name. Replace the host names, the admin networks and the certificate paths; `TRUST_PROXY` stays as it
-is. Its `location /admin/` is exact on purpose, as with Traefik.
+is. Its `location /admin/` is exact on purpose, as with Traefik. With an admin host, take
+[`deploy/nginx/sevenbowls-admin-host.conf`](deploy/nginx/sevenbowls-admin-host.conf): a `server`
+block of its own for the admin host, with `allow`/`deny` for all of it, and no admin location on the
+instance.
 
 #### Security headers
 
@@ -315,13 +333,38 @@ proxy rules match the path with case, and such a path must not get into the admi
 
 **Only over a VPN, and locked out?** A VPN client still asks the public DNS for the instance's name,
 gets the public address, and so comes to the proxy through the internet, with its public address —
-not the VPN's, and the allow list turns it away. The instance needs to be reached through the tunnel:
-give the name an internal answer on the VPN's DNS (split DNS) that points to the host's address in
-the VPN. Keep the same name; a second host name for the admin area does not work, because passkeys,
-cookies and sign-in redirects are bound to the one in `PUBLIC_URL`. Check what address arrives: the
-proxy's access log, or the audit line `ADMIN_ACCESS_BLOCKED` with the app's fence set. Docker can hide
-it too: where it forwards a published port with its userland proxy (often for IPv6), the proxy in a
-container sees the gateway of its network instead of the client.
+not the VPN's, and the allow list turns it away. There are two ways through the tunnel: an admin host
+of its own (below), whose name points to the VPN address in the public DNS, or, keeping `/admin/` on
+`PUBLIC_URL`, an internal answer for the instance's name on the VPN's DNS (split DNS) — with which
+that device then reaches the whole app, the families' part included, only through the tunnel. Check
+what address arrives: the proxy's access log, or the audit line `ADMIN_ACCESS_BLOCKED` with the app's
+fence set. Docker can hide it too: where it forwards a published port with its userland proxy (often
+for IPv6), the proxy in a container sees the gateway of its network instead of the client.
+
+#### On a host of its own (`ADMIN_URL`)
+
+Set `ADMIN_URL` in `.env` (`ADMIN_URL=https://admin.sevenbowls.example`), and the admin area moves
+to that host; the families stay at `PUBLIC_URL`. Its host must be a subdomain of `PUBLIC_URL`'s host,
+with the same scheme, or the app does not start: passkeys are bound to `PUBLIC_URL`'s host and work on
+its subdomains too, so the admins' passkeys keep working without being registered again.
+
+- The admin host serves only `/admin/` (`/` leads there, anything else is a `404`). On `PUBLIC_URL`,
+  and on any other name, `/admin/` is a `404` that does not say where the admin area went. The app
+  decides by the `Host` header the request came with, never by `X-Forwarded-Host`.
+- `ADMIN_ALLOWED_NETWORKS` and `ADMIN_ENABLED` apply on the admin host as before; the admin cookie is
+  bound to it alone.
+- Point its name in the public DNS to the host's address in your VPN: then only the tunnel reaches
+  it, with no split DNS, and the app stays reachable for everyone at `PUBLIC_URL`. The name is no
+  secret — it is in the public DNS, and in the certificate transparency logs if its certificate comes
+  from a public CA. What keeps the admin area closed is still the tunnel and the two fences.
+- **Certificate:** a name with a private address gets none by HTTP-01, since the CA cannot reach it.
+  Use DNS-01 with your DNS provider's API, or a certificate of your own CA whose root the admin
+  devices trust (passkeys work with it). Under a domain on the HSTS preload list (`.app`, `.dev`) a
+  certificate the browser does not trust cannot be clicked away.
+- The proxy needs the admin-host examples instead of the others (below, "Behind a reverse proxy"),
+  and the admin sign-in provider the new redirect URI (`<ADMIN_URL>/admin/api/v1/auth/oidc/callback`).
+  Setup links of `admin-create.sh` and `admin-recover.sh` and admin invitations start with
+  `ADMIN_URL`.
 
 Behind the proxy, the app has a fence of its own (in `.env`):
 
@@ -387,7 +430,8 @@ exactly the invited person when they accept an invitation through the provider. 
 places to set one up, each with a "Test connection" that checks discovery, an asymmetric signing
 algorithm and a published signing key:
 
-- **Server admins** — `/admin/settings#sign-in`, redirect URI `<PUBLIC_URL>/admin/api/v1/auth/oidc/callback`.
+- **Server admins** — `/admin/settings#sign-in`, redirect URI `<PUBLIC_URL>/admin/api/v1/auth/oidc/callback`
+  (with an admin host, `<ADMIN_URL>/admin/api/v1/auth/oidc/callback`; the page shows the one that applies).
   Give it a client of its own at the provider, for an admin group only.
 - **Families, central** — `/admin/settings#sign-in`, redirect URI `<PUBLIC_URL>/api/v1/auth/oidc/callback`,
   offered to every family whose family admin chose "As set up by the operator".

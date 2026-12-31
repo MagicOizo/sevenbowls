@@ -1,9 +1,14 @@
 /**
  * The proxy rules, checked against a real Traefik and a real nginx in front of
- * the built image (Notes/sevenbowls-plan.md, Slice 33). It answers one
- * question: do the examples the README hands out — docker-compose.override.
- * example.yml, deploy/traefik/sevenbowls.yml and deploy/nginx/sevenbowls.conf
- * — do what it says they do?
+ * the built image (Notes/sevenbowls-plan.md, Slices 33, 34 and 41). It answers
+ * one question: do the examples the README hands out do what it says they do?
+ * Two sets of them, each with one file per proxy:
+ *   - without ADMIN_URL: docker-compose.override.example.yml,
+ *     deploy/traefik/sevenbowls.yml and deploy/nginx/sevenbowls.conf;
+ *   - with ADMIN_URL, the admin area on a host of its own:
+ *     docker-compose.override.admin-host.example.yml,
+ *     deploy/traefik/sevenbowls-admin-host.yml and
+ *     deploy/nginx/sevenbowls-admin-host.conf.
  *
  *   node scripts/proxy-check.ts                       # builds the image first
  *   node scripts/proxy-check.ts --image sevenbowls:x  # an image there is (CI)
@@ -28,13 +33,20 @@
  * Every request is curl in a client container, with `--path-as-is`, so a
  * `/x/../admin/` reaches the proxy as written.
  *
- * Two phases, each through all three proxies:
+ * Four phases, each through all three proxies; A and B with the first set,
+ * C and D with the second and the app on ADMIN_URL:
  *   A. the app's own fence off (ADMIN_ALLOWED_NETWORKS empty in the app, the
  *      Traefik label keeps it): the proxy alone keeps /admin/ to the admin
  *      network, and no other spelling of the path gets round it;
  *   B. the app's fence on, the admin network only: the allowed client still
  *      gets in, so the app takes the address the proxy hands on (TRUST_PROXY),
- *      and a forged X-Forwarded-For changes nothing on either side.
+ *      and a forged X-Forwarded-For changes nothing on either side;
+ *   C. the app's fence off again: the proxy alone keeps the whole admin host to
+ *      the admin network; there the app serves only /admin/, and on the
+ *      canonical host /admin/ is the app's 404 in every spelling;
+ *   D. the app's fence on: as B, on the admin host.
+ * Passkeys and cookies on the admin host are the app's, not the proxy's: the
+ * integration tests check them (Slice 40).
  */
 
 import { spawnSync } from 'node:child_process';
@@ -52,6 +64,8 @@ import { ROOT } from './repo-files.ts';
 export const HOST = 'sevenbowls.example';
 /** The further domain, sent to HOST — the nginx example's placeholder too. */
 export const REDIRECT_HOST = 'sevenbowls.example.org';
+/** The host of ADMIN_URL in C and D — the placeholder of the admin-host examples. */
+export const ADMIN_HOST = 'admin.sevenbowls.example';
 /** A name neither proxy knows. */
 export const UNKNOWN_HOST = 'unknown.example';
 
@@ -74,6 +88,25 @@ export const ADDRESSES = {
 } as const;
 
 export const PROXIES = ['traefik', 'nginx', 'traefik-file'] as const;
+
+/** Which set of examples: without ADMIN_URL, or with the admin area on its own host. */
+export type Variant = 'plain' | 'admin-host';
+
+/** The example files of each set, relative to the repository. */
+export const EXAMPLES: Readonly<
+  Record<Variant, { override: string; traefikFile: string; nginx: string }>
+> = {
+  plain: {
+    override: 'docker-compose.override.example.yml',
+    traefikFile: 'deploy/traefik/sevenbowls.yml',
+    nginx: 'deploy/nginx/sevenbowls.conf',
+  },
+  'admin-host': {
+    override: 'docker-compose.override.admin-host.example.yml',
+    traefikFile: 'deploy/traefik/sevenbowls-admin-host.yml',
+    nginx: 'deploy/nginx/sevenbowls-admin-host.conf',
+  },
+};
 export type Proxy = (typeof PROXIES)[number];
 export type Client = 'allowed' | 'outside';
 
@@ -306,36 +339,201 @@ export function phaseB(): Case[] {
   ];
 }
 
+/** Phase C: the admin area on its own host, the proxy alone in front of it. */
+export function phaseC(): Case[] {
+  const cases: Case[] = [
+    {
+      name: 'the family app answers on the canonical host',
+      client: 'outside',
+      url: https(HOST, '/api/v1/version'),
+      expect: { status: 200, fromApp: true },
+    },
+    {
+      name: 'HEAD on a page answers like GET',
+      client: 'outside',
+      url: https(HOST, '/'),
+      method: 'HEAD',
+      expect: { status: 200, fromApp: true },
+    },
+    {
+      name: 'the further domain is still sent to the canonical host',
+      client: 'outside',
+      url: https(REDIRECT_HOST, '/x/y?q=1'),
+      expect: { status: 301, location: https(HOST, '/x/y?q=1'), fromApp: false },
+    },
+    {
+      name: 'an unknown name is not handed to the app',
+      client: 'outside',
+      url: https(UNKNOWN_HOST, '/api/v1/version'),
+      expect: { fromApp: false },
+    },
+    {
+      name: 'the admin host from outside is closed, whatever the path',
+      client: 'outside',
+      url: https(ADMIN_HOST, '/'),
+      expect: { status: 403, fromApp: false },
+    },
+    {
+      name: 'the admin host sends / to /admin/',
+      client: 'allowed',
+      url: https(ADMIN_HOST, '/'),
+      expect: { status: 308, location: '/admin/', fromApp: true },
+    },
+    {
+      name: 'HEAD on the admin page answers like GET',
+      client: 'allowed',
+      url: https(ADMIN_HOST, '/admin/'),
+      method: 'HEAD',
+      expect: { status: 200, adminArea: true },
+    },
+    {
+      // No provider set up, and no flow begun: the app sends the browser back
+      // to the admin page with the reason. It is the app's answer, not a 404.
+      name: "the admin sign-in provider's way back reaches the app",
+      client: 'allowed',
+      url: https(ADMIN_HOST, '/admin/api/v1/auth/oidc/callback?state=x&code=y'),
+      expect: { status: 302, location: '/admin/?oidc_error=flow_invalid', adminArea: true },
+    },
+    {
+      name: 'the admin host serves no page of the family app',
+      client: 'allowed',
+      url: https(ADMIN_HOST, '/plan'),
+      expect: { status: 404, fromApp: true, adminArea: false },
+    },
+    {
+      name: 'the admin host serves no family API',
+      client: 'allowed',
+      url: https(ADMIN_HOST, '/api/v1/version'),
+      expect: { status: 404, fromApp: true, adminArea: false },
+    },
+    {
+      name: 'nor the admin area in another spelling',
+      client: 'allowed',
+      url: https(ADMIN_HOST, '/ADMIN/'),
+      expect: { status: 404, adminArea: false },
+    },
+    {
+      // Traefik upgrades on its entrypoint, nginx on the admin host's own server.
+      name: 'plain HTTP on the admin host goes to HTTPS there',
+      client: 'allowed',
+      url: http(ADMIN_HOST, '/admin/'),
+      expect: { status: [301, 308], location: https(ADMIN_HOST, '/admin/'), fromApp: false },
+    },
+  ];
+  for (const path of ADMIN_PATHS) {
+    for (const client of ['outside', 'allowed'] as const) {
+      cases.push({
+        name: `${path} on the canonical host is the app's 404 (${client})`,
+        client,
+        url: https(HOST, path),
+        expect: { status: 404, fromApp: true, adminArea: false },
+      });
+    }
+    cases.push(
+      {
+        name: `${path} on the admin host is closed from outside`,
+        client: 'outside',
+        url: https(ADMIN_HOST, path),
+        expect: { status: 403, fromApp: false },
+      },
+      {
+        name: `${path} on the admin host is open from the admin network`,
+        client: 'allowed',
+        url: https(ADMIN_HOST, path),
+        expect: { fromApp: true, adminArea: true },
+      },
+    );
+  }
+  // No status: nginx matches its locations on the cleaned-up path but hands
+  // the path on as written, and the app answers `//admin/` or `/%61dmin/`
+  // with the family app's page (whose router shows its own not-found). What
+  // counts is that none of them reaches the admin area.
+  for (const path of LOOKALIKE_PATHS) {
+    cases.push({
+      name: `${path} on the canonical host does not reach the admin area`,
+      client: 'allowed',
+      url: https(HOST, path),
+      expect: { adminArea: false },
+    });
+  }
+  return cases;
+}
+
+/** Phase D: the app's own fence on, the admin area on its own host. */
+export function phaseD(): Case[] {
+  return [
+    {
+      name: 'the admin network gets past the app on the admin host',
+      client: 'allowed',
+      url: https(ADMIN_HOST, '/admin/'),
+      expect: { status: 200, adminArea: true },
+    },
+    {
+      name: 'a forged X-Forwarded-For does not lock the admin network out',
+      client: 'allowed',
+      url: https(ADMIN_HOST, '/admin/'),
+      headers: { 'X-Forwarded-For': '203.0.113.9' },
+      expect: { status: 200, adminArea: true },
+    },
+    {
+      name: 'a forged X-Forwarded-For does not let anyone in',
+      client: 'outside',
+      url: https(ADMIN_HOST, '/admin/'),
+      headers: { 'X-Forwarded-For': ADDRESSES.allowed },
+      expect: { status: 403, adminArea: false },
+    },
+    {
+      name: 'the canonical host still has no admin area, not even for the admin network',
+      client: 'allowed',
+      url: https(HOST, '/admin/'),
+      expect: { status: 404, fromApp: true, adminArea: false },
+    },
+  ];
+}
+
 /**
  * The nginx example as the check runs it: the app is a container here, not
  * 127.0.0.1, the admin network is the check's, and the certificates are its
  * own. Throws if the example no longer has what is replaced, so the check
  * cannot quietly run against something else.
  */
-export function nginxConfig(example: string, certDir: string): string {
+export function nginxConfig(example: string, certDir: string, variant: Variant = 'plain'): string {
   const replacements: Array<[RegExp, string]> = [
     [/server 127\.0\.0\.1:3000;/g, 'server app:3000;'],
     [/allow 10\.8\.0\.0\/24;/g, `allow ${ADDRESSES.allowed};`],
     [/\/etc\/letsencrypt\/live\/[^/]+\/fullchain\.pem/g, `${certDir}/cert.pem`],
     [/\/etc\/letsencrypt\/live\/[^/]+\/privkey\.pem/g, `${certDir}/key.pem`],
   ];
+  if (variant === 'admin-host') {
+    // The admin host's certificate from your own CA.
+    replacements.push(
+      [/\/etc\/ssl\/sevenbowls\/[^;\s]+\.crt/g, `${certDir}/cert.pem`],
+      [/\/etc\/ssl\/sevenbowls\/[^;\s]+\.key/g, `${certDir}/key.pem`],
+    );
+  }
   let config = example;
   for (const [pattern, replacement] of replacements) {
     if (!pattern.test(config)) {
-      throw new Error(`deploy/nginx/sevenbowls.conf no longer contains ${pattern}`);
+      throw new Error(`${EXAMPLES[variant].nginx} no longer contains ${pattern}`);
     }
     config = config.replace(pattern, replacement);
   }
   return config;
 }
 
-/** The .env of the instance; `appAdminNetworks` is the app's own fence. */
-export function envFile(key: string, appAdminNetworks: string): string {
+/**
+ * The .env of the instance; `appAdminNetworks` is the app's own fence. With
+ * `adminHost` the app runs on ADMIN_URL, and the admin-host labels get their host.
+ */
+export function envFile(key: string, appAdminNetworks: string, adminHost?: string): string {
   return [
     'DB_USER=sevenbowls',
     'DB_PASSWORD=proxy-check',
     'DB_NAME=sevenbowls',
     `PUBLIC_URL=https://${HOST}`,
+    ...(adminHost === undefined
+      ? []
+      : [`ADMIN_URL=https://${adminHost}`, `SEVENBOWLS_ADMIN_HOST=${adminHost}`]),
     `CONFIG_ENCRYPTION_KEY=${key}`,
     `NETWORK_SUBNET=${NETWORKS.app}`,
     `NETWORK_GATEWAY=${NETWORKS.appGateway}`,
@@ -358,7 +556,7 @@ export function envFile(key: string, appAdminNetworks: string): string {
  * network here, not the `sevenbowls` of the base file's container name, and
  * the admin network is the check's. Throws like nginxConfig.
  */
-export function traefikFileConfig(example: string): string {
+export function traefikFileConfig(example: string, variant: Variant = 'plain'): string {
   const replacements: Array<[RegExp, string]> = [
     [/url: 'http:\/\/sevenbowls:3000'/g, "url: 'http://app:3000'"],
     [
@@ -369,7 +567,7 @@ export function traefikFileConfig(example: string): string {
   let config = example;
   for (const [pattern, replacement] of replacements) {
     if (!pattern.test(config)) {
-      throw new Error(`deploy/traefik/sevenbowls.yml no longer contains ${pattern}`);
+      throw new Error(`${EXAMPLES[variant].traefikFile} no longer contains ${pattern}`);
     }
     config = config.replace(pattern, replacement);
   }
@@ -392,6 +590,8 @@ interface Options {
 interface Run {
   dir: string;
   key: string;
+  /** The set of examples the instance runs with now. */
+  variant: Variant;
 }
 
 function log(message: string): void {
@@ -495,7 +695,23 @@ function override(ctx: Run): string {
 
 function configure(ctx: Run, image: string, appAdminNetworks: string): void {
   writeFileSync(join(ctx.dir, 'override.yml'), override(ctx).replace('__IMAGE__', image));
-  writeFileSync(join(ctx.dir, 'check.env'), envFile(ctx.key, appAdminNetworks));
+  writeFileSync(
+    join(ctx.dir, 'check.env'),
+    envFile(ctx.key, appAdminNetworks, ctx.variant === 'admin-host' ? ADMIN_HOST : undefined),
+  );
+}
+
+/** Writes the file examples of the current set where nginx and the file Traefik read them. */
+function writeProxyFiles(ctx: Run): void {
+  const files = EXAMPLES[ctx.variant];
+  writeFileSync(
+    join(ctx.dir, 'nginx.conf'),
+    nginxConfig(readFileSync(join(ROOT, files.nginx), 'utf8'), '/certs', ctx.variant),
+  );
+  writeFileSync(
+    join(ctx.dir, 'traefik', 'sevenbowls.yml'),
+    traefikFileConfig(readFileSync(join(ROOT, files.traefikFile), 'utf8'), ctx.variant),
+  );
 }
 
 function compose(ctx: Run, args: string[], options: { allowFail?: boolean } = {}) {
@@ -510,7 +726,7 @@ function compose(ctx: Run, args: string[], options: { allowFail?: boolean } = {}
       '-f',
       join(ROOT, 'docker-compose.yml'),
       '-f',
-      join(ROOT, 'docker-compose.override.example.yml'),
+      join(ROOT, EXAMPLES[ctx.variant].override),
       '-f',
       join(ctx.dir, 'override.yml'),
       ...args,
@@ -535,7 +751,7 @@ function certificates(ctx: Run): void {
       '-subj',
       `/CN=${HOST}`,
       '-addext',
-      `subjectAltName=DNS:${HOST},DNS:${REDIRECT_HOST}`,
+      `subjectAltName=DNS:${HOST},DNS:${REDIRECT_HOST},DNS:${ADMIN_HOST}`,
       '-keyout',
       join(dir, 'key.pem'),
       '-out',
@@ -618,6 +834,18 @@ async function waitForProxies(ctx: Run): Promise<void> {
   }
 }
 
+/**
+ * Recreates the app with the current .env and override (the Docker Traefik
+ * reads its new labels by itself), then restarts the other two proxies: the
+ * app has a new address, which nginx resolved at its start, and both read
+ * their file anew.
+ */
+async function restartApp(ctx: Run): Promise<void> {
+  compose(ctx, ['up', '-d', '--wait', '--wait-timeout', '180', 'app']);
+  compose(ctx, ['restart', 'nginx', 'traefik-file']);
+  await waitForProxies(ctx);
+}
+
 function down(ctx: Run): void {
   compose(ctx, ['down', '-v', '--remove-orphans'], { allowFail: true });
   run('docker', ['network', 'rm', `${PROJECT}-proxy`], { allowFail: true });
@@ -654,21 +882,15 @@ async function check(options: Options): Promise<void> {
   const ctx: Run = {
     dir: mkdtempSync(join(tmpdir(), 'sevenbowls-proxy-check-')),
     key: randomBytes(32).toString('base64'),
+    variant: 'plain',
   };
   configure(ctx, image, '');
   down(ctx); // leftovers of an earlier run
   let failed = false;
   try {
     certificates(ctx);
-    writeFileSync(
-      join(ctx.dir, 'nginx.conf'),
-      nginxConfig(readFileSync(join(ROOT, 'deploy/nginx/sevenbowls.conf'), 'utf8'), '/certs'),
-    );
     mkdirSync(join(ctx.dir, 'traefik'));
-    writeFileSync(
-      join(ctx.dir, 'traefik', 'sevenbowls.yml'),
-      traefikFileConfig(readFileSync(join(ROOT, 'deploy/traefik/sevenbowls.yml'), 'utf8')),
-    );
+    writeProxyFiles(ctx);
     run('docker', [
       'network',
       'create',
@@ -688,12 +910,20 @@ async function check(options: Options): Promise<void> {
 
     log("B: the app's own fence on");
     configure(ctx, image, `${ADDRESSES.allowed}/32`);
-    compose(ctx, ['up', '-d', '--wait', '--wait-timeout', '180', 'app']);
-    // The app has a new address: nginx resolved the old one at its start,
-    // and the file Traefik may keep a connection to it.
-    compose(ctx, ['restart', 'nginx', 'traefik-file']);
-    await waitForProxies(ctx);
+    await restartApp(ctx);
     failures.push(...runCases(ctx, 'B (app fence on)', phaseB()));
+
+    log('C: the admin area on its own host, the admin-host examples');
+    ctx.variant = 'admin-host';
+    configure(ctx, image, '');
+    writeProxyFiles(ctx);
+    await restartApp(ctx);
+    failures.push(...runCases(ctx, 'C (admin host, proxy alone)', phaseC()));
+
+    log("D: the app's own fence on, on the admin host");
+    configure(ctx, image, `${ADDRESSES.allowed}/32`);
+    await restartApp(ctx);
+    failures.push(...runCases(ctx, 'D (admin host, app fence on)', phaseD()));
 
     if (failures.length > 0) throw new Error(`\n  ${failures.join('\n  ')}`);
     log('all fine');

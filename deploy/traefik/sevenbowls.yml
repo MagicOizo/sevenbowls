@@ -1,7 +1,8 @@
 # Sevenbowls behind Traefik with the file provider (README, "Traefik with the
 # file provider") — for a Traefik that has no Docker provider and so no access
 # to the Docker socket. The same rules as the labels of
-# docker-compose.override.example.yml.
+# docker-compose.override.example.yml. With ADMIN_URL (the admin area on a
+# host of its own), take sevenbowls-admin-host.yml instead.
 #
 # Put it into the directory of `providers.file.directory`, then replace:
 #   sevenbowls.example          the host of PUBLIC_URL

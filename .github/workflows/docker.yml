@@ -73,11 +73,12 @@ jobs:
       - name: Back up, restore and compare
         run: node scripts/backup-check.ts --image sevenbowls:backup-check
 
-  # The proxy examples (docker-compose.override.example.yml for Traefik,
-  # deploy/nginx/sevenbowls.conf) against a real Traefik and nginx in front of
-  # this commit's image (scripts/proxy-check.ts): /admin/ only from the admin
-  # network, in no other spelling, the further domain redirected. Before
-  # `image` like `backup`, from the same build cache.
+  # The proxy examples (Traefik labels and file provider, nginx; each also as
+  # the admin-host variant) against a real Traefik and nginx in front of this
+  # commit's image (scripts/proxy-check.ts): /admin/ only from the admin
+  # network, in no other spelling, the further domain redirected; with
+  # ADMIN_URL the whole admin host only from there, serving only /admin/.
+  # Before `image` like `backup`, from the same build cache.
   proxy:
     needs: version
     runs-on: ubuntu-latest

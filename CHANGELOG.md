@@ -6,6 +6,40 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.10.0-slice.2 — 2026-12-31
+
+- **Proxy examples for an admin host:** each example comes a second time for `ADMIN_URL`:
+  [`docker-compose.override.admin-host.example.yml`](docker-compose.override.admin-host.example.yml)
+  (Traefik labels, with the new `SEVENBOWLS_ADMIN_HOST`),
+  [`deploy/traefik/sevenbowls-admin-host.yml`](deploy/traefik/sevenbowls-admin-host.yml) (Traefik's
+  file provider) and [`deploy/nginx/sevenbowls-admin-host.conf`](deploy/nginx/sevenbowls-admin-host.conf).
+  They keep the whole admin host to the admin networks and have no admin rule on `PUBLIC_URL`'s host.
+  The admin host has no certificate resolver: its certificate comes from your own CA or by DNS-01.
+  The existing examples are unchanged.
+- **`npm run check:proxy`** runs them too, against all three proxies. From outside the admin networks
+  the admin host is a `403` at the proxy. From inside, it leads `/` to `/admin/`, serves the admin
+  area and the admin sign-in provider's way back, and answers the family app's pages and API with
+  `404`. On `PUBLIC_URL`'s host, `/admin/` is the app's `404` in every spelling, for everyone. A
+  forged `X-Forwarded-For` changes nothing.
+- **README:** a section "On a host of its own (`ADMIN_URL`)" under "Admin area", with the certificate
+  (HTTP-01 does not work for a name with a private address; HSTS preload), and the admin-host files
+  under "Behind a reverse proxy". Split DNS remains the way without an admin host.
+
+**Moving an existing instance to an admin host** (all optional; without `ADMIN_URL` nothing changes):
+
+1. Choose a subdomain of `PUBLIC_URL`'s host (`admin.sevenbowls.example`), point it in the DNS to the
+   host's address in your VPN, and get its certificate: from your own CA, trusted on the admin
+   devices, or by DNS-01.
+2. Change the proxy to the admin-host example of your setup: for the Traefik labels, copy
+   `docker-compose.override.admin-host.example.yml` over your `docker-compose.override.yml` (and carry
+   over anything else you keep there) and set `SEVENBOWLS_ADMIN_HOST` in `.env`; for Traefik's file
+   provider or nginx, replace the file and its placeholders.
+3. Set `ADMIN_URL` in `.env`, then `docker compose up -d`. The start line names the admin host.
+4. If the admins sign in through a provider: change the redirect URI there to
+   `<ADMIN_URL>/admin/api/v1/auth/oidc/callback` (shown at `/admin/settings#sign-in`).
+5. Remove a split-DNS answer or hosts entry you had for the admin area.
+6. Sign in at `<ADMIN_URL>/admin/` with the passkey you have; it keeps working.
+
 ## 0.10.0-slice.1 — 2026-12-30
 
 - **The admin area on a host of its own:** the new, optional `ADMIN_URL` (e.g.

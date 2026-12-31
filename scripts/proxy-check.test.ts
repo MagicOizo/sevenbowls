@@ -12,8 +12,10 @@ import { describe, test } from 'node:test';
 
 import {
   ADDRESSES,
+  ADMIN_HOST,
   ADMIN_PATHS,
   envFile,
+  EXAMPLES,
   HOST,
   judge,
   LOOKALIKE_PATHS,
@@ -21,6 +23,8 @@ import {
   parseAnswer,
   phaseA,
   phaseB,
+  phaseC,
+  phaseD,
   PROXIES,
   traefikFileConfig,
 } from './proxy-check.ts';
@@ -109,6 +113,45 @@ describe('the cases', () => {
     assert.ok(forged.some((c) => c.client === 'outside' && c.expect.status === 403));
     assert.ok(forged.some((c) => c.client === 'allowed' && c.expect.status === 200));
   });
+
+  test('with an admin host, the canonical host has no admin area for anyone (Slice 41)', () => {
+    for (const test of [...phaseC(), ...phaseD()]) {
+      if (new URL(test.url).hostname !== HOST) continue;
+      assert.notEqual(test.expect.adminArea, true, test.name);
+      assert.notEqual(test.expect.status, 403, test.name);
+    }
+    for (const path of ADMIN_PATHS) {
+      for (const client of ['outside', 'allowed']) {
+        const found = phaseC().find(
+          (c) => c.url === `https://${HOST}${path}` && c.client === client,
+        );
+        assert.equal(found?.expect.status, 404, `${path} ${client}`);
+        assert.equal(found?.expect.fromApp, true, `${path} ${client}`);
+      }
+    }
+  });
+
+  test('the admin host is closed from outside and serves only /admin/ inside', () => {
+    const onAdminHost = phaseC().filter((c) => new URL(c.url).hostname === ADMIN_HOST);
+    for (const test of onAdminHost.filter((c) => c.client === 'outside')) {
+      assert.equal(test.expect.status, 403, test.name);
+    }
+    const root = onAdminHost.find(
+      (c) => c.client === 'allowed' && c.url === `https://${ADMIN_HOST}/`,
+    );
+    assert.equal(root?.expect.location, '/admin/');
+    for (const path of ['/plan', '/api/v1/version']) {
+      const found = onAdminHost.find((c) => c.url === `https://${ADMIN_HOST}${path}`);
+      assert.equal(found?.expect.status, 404, path);
+    }
+  });
+
+  test('phase D forges X-Forwarded-For both ways on the admin host', () => {
+    const forged = phaseD().filter((c) => c.headers?.['X-Forwarded-For']);
+    assert.ok(forged.every((c) => new URL(c.url).hostname === ADMIN_HOST));
+    assert.ok(forged.some((c) => c.client === 'outside' && c.expect.status === 403));
+    assert.ok(forged.some((c) => c.client === 'allowed' && c.expect.status === 200));
+  });
 });
 
 describe('the examples', () => {
@@ -136,6 +179,26 @@ describe('the examples', () => {
     assert.ok(example.includes('(Path(`/admin`) || PathPrefix(`/admin/`))'));
   });
 
+  test('the nginx admin-host example still has what the check replaces', () => {
+    const example = readFileSync(join(ROOT, EXAMPLES['admin-host'].nginx), 'utf8');
+    const config = nginxConfig(example, '/certs', 'admin-host');
+    assert.match(config, /server app:3000;/);
+    assert.doesNotMatch(config, /letsencrypt|\/etc\/ssl/);
+    assert.match(example, new RegExp(`server_name ${ADMIN_HOST.replaceAll('.', '\\.')};`));
+    // The canonical host keeps no admin location: the app answers /admin/ there.
+    assert.doesNotMatch(example, /location =? ?\/admin/);
+  });
+
+  test('the Traefik admin-host examples route the whole admin host, and only it', () => {
+    const file = readFileSync(join(ROOT, EXAMPLES['admin-host'].traefikFile), 'utf8');
+    const config = traefikFileConfig(file, 'admin-host');
+    assert.ok(config.includes(`sourceRange: ['${ADDRESSES.allowed}/32']`));
+    assert.ok(file.includes(`rule: Host(\`${ADMIN_HOST}\`)`));
+    const labels = readFileSync(join(ROOT, EXAMPLES['admin-host'].override), 'utf8');
+    assert.ok(labels.includes('sevenbowls-admin.rule: Host(`${SEVENBOWLS_ADMIN_HOST:?'));
+    for (const example of [file, labels]) assert.ok(!example.includes('PathPrefix(`/admin/`)'));
+  });
+
   test('a changed Traefik file example is refused, not checked half', () => {
     assert.throws(() => traefikFileConfig('http: {}'), /no longer contains/);
   });
@@ -148,11 +211,23 @@ describe('the examples', () => {
     );
   });
 
-  test('the env file gives the Traefik example everything it requires', () => {
-    const example = readFileSync(join(ROOT, 'docker-compose.override.example.yml'), 'utf8');
-    const env = envFile('key', '');
-    const required = [...example.matchAll(/\$\{(\w+):\?/g)].map((m) => m[1]);
-    assert.ok(required.length >= 3);
-    for (const name of required) assert.match(env, new RegExp(`^${name}=.+$`, 'm'), name);
+  test('the env file gives each Traefik example everything it requires', () => {
+    for (const [variant, env] of [
+      ['plain', envFile('key', '')],
+      ['admin-host', envFile('key', '', ADMIN_HOST)],
+    ] as const) {
+      const example = readFileSync(join(ROOT, EXAMPLES[variant].override), 'utf8');
+      const required = [...example.matchAll(/\$\{(\w+):\?/g)].map((m) => m[1]);
+      assert.ok(required.length >= 3, variant);
+      for (const name of required) assert.match(env, new RegExp(`^${name}=.+$`, 'm'), name);
+    }
+  });
+
+  test('only the admin-host env file sets ADMIN_URL', () => {
+    assert.doesNotMatch(envFile('key', ''), /^ADMIN_URL=/m);
+    assert.match(
+      envFile('key', '', ADMIN_HOST),
+      new RegExp(`^ADMIN_URL=https://${ADMIN_HOST}$`, 'm'),
+    );
   });
 });
