@@ -146,7 +146,9 @@ Vorgang um), Datumsfelder als `DATE`, Zeitstempel als `timestamptz`.
 - `ingredients` (seit Slice 11) — Zutaten-Katalog: Name (je Familie eindeutig unter den aktiven),
   Warengruppe (Pflicht), Standardeinheit (optional), **weich gelöscht** (`status`, `deleted_at`):
   danach nicht mehr auswählbar, in Gerichten weiter angezeigt, der Name ist wieder frei. `staple`
-  (seit Slice 22) heißt „immer da“ (2.7); ohne Angabe beginnt eine Zutat der Warengruppe `spices` so
+  (seit Slice 22) heißt „immer da“ (2.7); ohne Angabe beginnt eine Zutat der Warengruppe `spices` so.
+  Seit Slice 42 beginnt eine neue Familie mit einem **Grundstock** von 86 Zutaten in ihrer Sprache;
+  bestehende ergänzen ihn auf der Zutaten-Seite.
 - `dishes` (seit Slice 12) — Name (je Familie eindeutig unter den aktiven), Beschreibung,
   Zubereitung (Rezepttext), Rezept-Link (nur http/https) oder Rezept-Datei und Bild (Slice 13),
   Bewertung (1–5), Kindertauglichkeit (1–3), Frequenz (`often`, `normal`, `rare`, `special`),
@@ -830,6 +832,7 @@ Veröffentlichung durch den Autor.
   Katalog nicht leer startet. Offen: Umfang der Liste; Namen in der Sprache der Familie
   (`families.locale`) oder Vorgabe-Schlüssel wie bei den Warengruppen; ob bestehende Familien den
   Grundstock nachträglich (z. B. per Knopf „Vorgaben ergänzen“, ohne Dubletten) übernehmen können.
+  **Umgesetzt mit 0.11.0-slice.1** (Slice 42, Paket Backlog).
 - **Backlog — Platzhalterbild für Gerichte ohne Bild** (2026-12-19): gezeichnet wie das Bild der
   „Linsensuppe mit Möhren“ im Styleguide, mit einer kleinen Varianz von bis zu fünf Bildern; in der
   Gerichteliste **und im Wochenplan**. Vorschlag: die Variante folgt fest aus der ID des Gerichts,
@@ -1789,6 +1792,47 @@ verschlüsselte Einstellung danach intakt, kaputte Sicherungen abgewiesen. Admin
 Passkey und Playwright (Slice 40), Proxy-Beispiele mit `check:proxy` (Slice 41). CHANGELOG mit
 Upgrade-Hinweis: ohne `ADMIN_URL` ändert sich nichts. Beispiel für `SEVENBOWLS_VERSION` in README und
 `.env.example` auf 0.10.0. Veröffentlichung durch den Autor.
+
+## Paket Backlog (→ 0.11.0)
+
+**Entscheidung des Autors (2026-12-31):** Nach 0.10.0 kommen die fünf Punkte des Backlogs in ein
+gemeinsames Paket. Jede Scheibe ist eine `0.11.0-slice.N`-Vorschau. Die Reihenfolge beginnt mit den
+Vorgabe-Zutaten, weil ein mitgelieferter Bildersatz für die Zutaten auf sie aufbauen kann:
+
+1. Vorgabe-Zutaten (Slice 42)
+2. Bilder für die Zutaten
+3. Platzhalterbild für Gerichte ohne Bild
+4. Profilbild und Profilfarbe
+5. Rezept teilen
+
+Seit 0.10.0 läuft die offizielle Instanz `sevenbowls.app` mit echten Familien (Nutzungsbedingungen,
+Impressum und Datenschutz in beiden Sprachen aktiv, 2026-12-31). Neues muss deshalb auch für
+bestehende Familien taugen, nicht nur für neue.
+
+### Slice 42 — Vorgabe-Zutaten (umgesetzt 2026-12-31, `0.11.0-slice.1`)
+
+**Entscheidungen des Autors (2026-12-31):**
+
+- **Namen in der Sprache der Familie**, keine Vorgabe-Schlüssel: Der Grundstock wird als gewöhnliche
+  Zutaten mit Namen angelegt. Es gibt keine Schema-Änderung, und Suche, Einkaufsliste, Kühlschrank
+  und Export bleiben, wie sie sind. Wechselt die Familie später die Sprache, bleiben die Namen.
+- **Umfang etwa 80:** gängige Grundzutaten ohne Haushalt und Hygiene. Es sind 86 geworden, in
+  `apps/api/src/catalog/default-ingredients.ts`, je mit Warengruppe und Standardeinheit.
+- **Nachtragen mit Auswahl:** Auf der Zutaten-Seite öffnet „Vorgaben ergänzen“ (mit `dishes.write`)
+  einen Dialog mit den fehlenden Vorgaben, nach Warengruppe und alle gewählt.
+
+**Umgesetzt (0.11.0-slice.1, 2026-12-31).** `insertFamily` legt nach den Warengruppen den Grundstock
+in der Familiensprache an (`seedFamilyIngredients`). Das gilt für Admin und Selbstregistrierung, nicht
+aber für das Test-Harness; die Dev-Seed-Familien bekommen ihn, solange sie keine Zutat haben.
+`GET /api/v1/ingredients/defaults` nennt, was fehlt. `POST` mit `{ keys }` legt die gewählten an und
+meldet `{ added }`. Ein Schlüssel nennt einen Eintrag nur zwischen App und API und wird nie
+gespeichert. Ein Name, den die Familie hat, gilt als vorhanden, gleich in welcher Schreibweise und
+auch im Papierkorb: Was jemand gelöscht hat, kommt nicht wieder. Verglichen wird in JavaScript, weil
+`lower()` der Datenbank je nach Sortierfolge nur ASCII kennt. Die Abfragen filtern selbst nach
+`family_id`, statt sich auf RLS zu verlassen. Die Sichtprüfung hat gezeigt, warum: Der Dev-Seed und
+Skripte laufen als Eigentümer, den RLS nicht bremst, und dort zählten die Namen fremder Familien mit. Fehlt die Warengruppe, kommt die Zutat
+nach „Sonstiges“. Gewürze sind ausdrücklich „immer da“, auch dort. Im Dialog dient `BuyRow` (wie beim
+Einkauf aus dem Plan) als Zeile, nicht `SbCheckItem`: Das streicht Gewähltes durch.
 
 ## Weg zu 1.0.0
 

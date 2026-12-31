@@ -19,7 +19,7 @@ import {
   isRole,
 } from '@sevenbowls/shared';
 
-import { seedFamilyCatalog } from '../catalog/defaults.js';
+import { seedFamilyCatalog, seedFamilyIngredients } from '../catalog/defaults.js';
 import type { Queryable } from '../db/pool.js';
 import { ApiError, notFound } from '../lib/api-error.js';
 import { generateId } from '../lib/ids.js';
@@ -182,8 +182,8 @@ export async function getFamily(
 }
 
 /**
- * Creates an active family with its default categories (Slice 11) and
- * meals (Slice 16); 409 when the slug is taken. Inside the caller's transaction.
+ * Creates an active family with its default categories (Slice 11), the
+ * starter set of ingredients in its language (Slice 42) and meals (Slice 16); 409 when the slug is taken. Inside the caller's transaction.
  */
 export async function insertFamily(
   db: Queryable,
@@ -200,6 +200,7 @@ export async function insertFamily(
     throw error;
   }
   await seedFamilyCatalog(db, id);
+  await seedFamilyIngredients(db, id, family.locale);
   await seedMealSlots(db, id);
   return getFamily(db, id);
 }

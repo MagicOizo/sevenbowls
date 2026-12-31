@@ -7,6 +7,7 @@ import {
   type Category,
   type CategoryList,
   DEFAULT_CATEGORIES,
+  type DefaultIngredientList,
   type Ingredient,
   type IngredientList,
   OTHER_CATEGORY,
@@ -26,7 +27,8 @@ import { readRlsInventory } from '../db/rls-inventory.js';
 import { withTransaction } from '../db/transaction.js';
 import { TEST_ORIGIN, insertUsers, testConfig, USERS } from '../test/fixtures.js';
 import { FAMILY_A, FAMILY_B, migratedWithAppRole, openTestDatabase } from '../test/harness.js';
-import { seedFamilyCatalog } from './defaults.js';
+import { DEFAULT_INGREDIENTS } from './default-ingredients.js';
+import { seedFamilyCatalog, seedFamilyIngredients } from './defaults.js';
 
 const keys = createSigningKeys();
 
@@ -443,6 +445,124 @@ describe('catalogue', () => {
       await named('categories', 'key'),
       DEFAULT_CATEGORIES.map((entry) => entry.key).sort(),
     );
+  });
+
+  async function defaultsOf(userId: string): Promise<DefaultIngredientList['defaults']> {
+    const response = await (await as(userId)).get('/ingredients/defaults');
+    assert.equal(response.status, 200, JSON.stringify(response.body));
+    return (response.body as DefaultIngredientList).defaults;
+  }
+
+  test('the starter set: what is missing, in the family’s language and categories', async (t) => {
+    if (!pool) return t.skip('no test database');
+    const defaults = await defaultsOf(USERS.member.id);
+    assert.deepEqual(
+      defaults.map((entry) => entry.name),
+      DEFAULT_INGREDIENTS.map((entry) => entry.names.de),
+    );
+    const categories = await categoriesOf(USERS.member.id);
+    const keyOf = (id: string) => categories.find((entry) => entry.id === id)?.key;
+    for (const [index, entry] of defaults.entries()) {
+      const source = DEFAULT_INGREDIENTS[index]!;
+      assert.equal(keyOf(entry.categoryId), source.category, entry.name);
+      assert.equal(entry.defaultUnit, source.unit, entry.name);
+      assert.equal(entry.staple, source.category === STAPLE_CATEGORY, entry.name);
+    }
+
+    // What the family has, active or in the trash and in any case, is not offered again.
+    const produce = await category(USERS.member.id, 'produce');
+    await addIngredient(USERS.member.id, { name: 'ZWIEBELN', categoryId: produce.id });
+    const apples = await addIngredient(USERS.member.id, { name: 'äpfel', categoryId: produce.id });
+    assert.equal(
+      (await (await as(USERS.member.id)).delete(`/ingredients/${apples.id}`)).status,
+      204,
+    );
+    const names = (await defaultsOf(USERS.member.id)).map((entry) => entry.name);
+    assert.ok(!names.includes('Zwiebeln'));
+    assert.ok(!names.includes('Äpfel'));
+    assert.equal(names.length, DEFAULT_INGREDIENTS.length - 2);
+
+    // In English for an English family; the other family stays as it was.
+    await owner!.query(`UPDATE families SET locale = 'en' WHERE id = $1`, [FAMILY_B.id]);
+    try {
+      const english = await defaultsOf(STRANGER.id);
+      assert.equal(english.length, DEFAULT_INGREDIENTS.length);
+      assert.ok(english.some((entry) => entry.name === 'Onions'));
+    } finally {
+      await owner!.query(`UPDATE families SET locale = 'de' WHERE id = $1`, [FAMILY_B.id]);
+    }
+  });
+
+  test('the starter set: adding a choice of it, without duplicates', async (t) => {
+    if (!pool) return t.skip('no test database');
+    const member = await as(USERS.member.id);
+    const produce = await category(USERS.member.id, 'produce');
+    await addIngredient(USERS.member.id, { name: 'Knoblauch', categoryId: produce.id });
+    // A deleted default category sends its entries to "other".
+    const spices = await category(USERS.member.id, 'spices');
+    assert.equal((await member.delete(`/categories/${spices.id}`)).status, 200);
+
+    const added = await member.post('/ingredients/defaults', {
+      keys: ['onion', 'garlic', 'salt'],
+    });
+    assert.equal(added.status, 200, JSON.stringify(added.body));
+    assert.deepEqual(added.body, { added: 2 }, 'garlic is there already');
+    const ingredients = ((await member.get('/ingredients')).body as IngredientList).ingredients;
+    assert.deepEqual(ingredients.map((entry) => entry.name).sort(), [
+      'Knoblauch',
+      'Salz',
+      'Zwiebeln',
+    ]);
+    const other = await category(USERS.member.id, OTHER_CATEGORY);
+    const salt = ingredients.find((entry) => entry.name === 'Salz')!;
+    assert.equal(salt.categoryId, other.id);
+    assert.equal(salt.staple, true, 'a spice stays a staple in "other"');
+    assert.equal(salt.defaultUnit, 'pinch');
+
+    // Again: nothing more.
+    assert.deepEqual((await member.post('/ingredients/defaults', { keys: ['onion'] })).body, {
+      added: 0,
+    });
+    // The other family has none of it.
+    assert.deepEqual(
+      ((await (await as(STRANGER.id)).get('/ingredients')).body as IngredientList).ingredients,
+      [],
+    );
+  });
+
+  test('the starter set as the owner, whom row-level security does not hold back', async (t) => {
+    if (!owner) return t.skip('no test database');
+    const theirs = await owner.query<{ id: string }>(
+      `SELECT id FROM categories WHERE family_id = $1 AND key = 'produce'`,
+      [FAMILY_B.id],
+    );
+    await owner.query(
+      `INSERT INTO ingredients (id, family_id, name, category_id)
+       VALUES ('zBBBBBBBBBBB', $1, 'Zwiebeln', $2)`,
+      [FAMILY_B.id, theirs.rows[0]!.id],
+    );
+    await withTransaction(owner, (client) => seedFamilyIngredients(client, FAMILY_A.id, 'de'));
+    const mine = await owner.query<{ name: string; family: string }>(
+      `SELECT i.name, c.family_id AS family FROM ingredients i
+         JOIN categories c ON c.id = i.category_id WHERE i.family_id = $1`,
+      [FAMILY_A.id],
+    );
+    assert.equal(mine.rowCount, DEFAULT_INGREDIENTS.length, 'another family’s names do not count');
+    assert.ok(
+      mine.rows.every((row) => row.family === FAMILY_A.id),
+      'only its own categories',
+    );
+  });
+
+  test('the starter set: only for writers, only known keys', async (t) => {
+    if (!pool) return t.skip('no test database');
+    const child = await as(USERS.child.id);
+    assert.equal((await child.get('/ingredients/defaults')).status, 403);
+    assert.equal((await child.post('/ingredients/defaults', { keys: ['onion'] })).status, 403);
+    const member = await as(USERS.member.id);
+    assert.equal((await member.post('/ingredients/defaults', { keys: [] })).status, 400);
+    assert.equal((await member.post('/ingredients/defaults', { keys: ['caviar'] })).status, 400);
+    assert.equal((await member.post('/ingredients/defaults', {})).status, 400);
   });
 
   test('removing a family for good takes its catalogue along', async (t) => {

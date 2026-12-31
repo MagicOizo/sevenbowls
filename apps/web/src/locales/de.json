@@ -983,7 +983,7 @@
     "loading": "Zutaten werden geladen …",
     "loadFailed": "Die Zutaten konnten nicht geladen werden.",
     "search": "Zutaten suchen",
-    "empty": "Noch keine Zutaten. Legt die erste an – oder später direkt beim Gericht.",
+    "empty": "Noch keine Zutaten. Legt die erste an, holt euch die Vorgaben – oder später direkt beim Gericht.",
     "noMatch": "Keine Zutat passt zu „{query}“.",
     "add": "Zutat anlegen",
     "createTitle": "Neue Zutat",
@@ -1008,7 +1008,18 @@
     "save": "Speichern",
     "create": "Anlegen",
     "cancel": "Abbrechen",
-    "close": "Schließen"
+    "close": "Schließen",
+    "defaults": {
+      "open": "Vorgaben ergänzen",
+      "title": "Vorgaben ergänzen",
+      "intro": "Gängige Zutaten, die euch noch fehlen. Was ihr nicht braucht, wählt ab; ihr könnt alles danach ändern oder löschen.",
+      "loading": "Vorgaben werden geladen …",
+      "none": "Alle Vorgaben stehen schon im Katalog. Was ihr gelöscht habt, bleibt draußen, solange es im Papierkorb liegt.",
+      "chooseAll": "Alle wählen",
+      "chooseNone": "Keine wählen",
+      "submit": "Nichts gewählt | Eine Zutat ergänzen | {n} Zutaten ergänzen",
+      "added": "Keine Zutat ergänzt. | Eine Zutat ergänzt. | {n} Zutaten ergänzt."
+    }
   },
   "dishesTabs": {
     "label": "Bereiche der Gerichte",

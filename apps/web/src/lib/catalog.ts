@@ -4,6 +4,9 @@ import {
   type CategoryDeleted,
   type CategoryInput,
   type CategoryList,
+  type DefaultIngredient,
+  type DefaultIngredientList,
+  type DefaultIngredientsAdded,
   type Ingredient,
   type IngredientInput,
   type IngredientList,
@@ -68,6 +71,21 @@ export async function reorderCategories(ids: readonly string[]): Promise<Categor
   return listOf<Category>(
     (await api<CategoryList>('/categories/order', { method: 'PUT', body: { ids } })).categories,
   );
+}
+
+/** The starter set's entries the family lacks (Slice 42), in its language. */
+export async function fetchDefaultIngredients(): Promise<DefaultIngredient[]> {
+  return listOf<DefaultIngredient>(
+    (await api<DefaultIngredientList>('/ingredients/defaults')).defaults,
+  );
+}
+
+/** Adds these entries of the starter set; how many were added. */
+export function addDefaultIngredients(keys: readonly string[]): Promise<DefaultIngredientsAdded> {
+  return api<DefaultIngredientsAdded>('/ingredients/defaults', {
+    method: 'POST',
+    body: { keys },
+  });
 }
 
 export function createIngredient(input: IngredientInput): Promise<Ingredient> {

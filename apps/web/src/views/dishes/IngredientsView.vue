@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { faPlus, faTrashCan } from '@fortawesome/free-solid-svg-icons';
+import { faBasketShopping, faPlus, faTrashCan } from '@fortawesome/free-solid-svg-icons';
 import {
   type Category,
   INGREDIENT_NAME_MAX_LENGTH,
@@ -32,6 +32,7 @@ import {
 } from '../../lib/catalog';
 import { errorText } from '../../lib/error-text';
 import { ApiError, permissions } from '../../lib/session';
+import DefaultIngredientsDialog from './DefaultIngredientsDialog.vue';
 
 /**
  * The family's ingredient catalogue (Notes/sevenbowls-plan.md §2.3, Slice 11):
@@ -237,6 +238,29 @@ function categoryNameOf(id: string): string {
   return categoryOptions.value.find((option) => option.value === id)?.label ?? '';
 }
 
+// --- the starter set (Slice 42) ---------------------------------------------
+
+const defaultsOpen = ref(false);
+let defaultsOpener: HTMLElement | null = null;
+
+function openDefaults(): void {
+  defaultsOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  defaultsOpen.value = true;
+}
+
+function closeDefaults(): void {
+  defaultsOpen.value = false;
+  void nextTick(() => {
+    if (defaultsOpener?.isConnected) defaultsOpener.focus();
+  });
+}
+
+async function defaultsAdded(count: number): Promise<void> {
+  notice.value = t('ingredients.defaults.added', { n: count }, count);
+  await load();
+  closeDefaults();
+}
+
 /** Read only: a child, or a member opening an ingredient without the right to change it. */
 const readOnly = computed(() => dialog.value?.kind === 'edit' && !mayWrite.value);
 </script>
@@ -260,6 +284,15 @@ const readOnly = computed(() => dialog.value?.kind === 'edit' && !mayWrite.value
           @click="open({ kind: 'create' })"
         >
           {{ t('ingredients.add') }}
+        </SbButton>
+        <SbButton
+          variant="secondary"
+          :icon="faBasketShopping"
+          :disabled="!mayWrite"
+          :title="mayWrite ? undefined : t('categories.readOnly')"
+          @click="openDefaults"
+        >
+          {{ t('ingredients.defaults.open') }}
         </SbButton>
       </div>
 
@@ -382,6 +415,14 @@ const readOnly = computed(() => dialog.value?.kind === 'edit' && !mayWrite.value
         </template>
       </template>
     </SbDialog>
+
+    <DefaultIngredientsDialog
+      v-if="categories !== null"
+      :open="defaultsOpen"
+      :categories="categories"
+      @close="closeDefaults"
+      @added="defaultsAdded"
+    />
   </section>
 </template>
 

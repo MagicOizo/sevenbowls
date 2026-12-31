@@ -983,7 +983,7 @@
     "loading": "Loading ingredients …",
     "loadFailed": "The ingredients could not be loaded.",
     "search": "Search ingredients",
-    "empty": "No ingredients yet. Add the first – or later, right from a dish.",
+    "empty": "No ingredients yet. Add the first, take the defaults – or later, right from a dish.",
     "noMatch": "No ingredient matches “{query}”.",
     "add": "Add ingredient",
     "createTitle": "New ingredient",
@@ -1008,7 +1008,18 @@
     "save": "Save",
     "create": "Add",
     "cancel": "Cancel",
-    "close": "Close"
+    "close": "Close",
+    "defaults": {
+      "open": "Add defaults",
+      "title": "Add defaults",
+      "intro": "Common ingredients you don't have yet. Untick what you don't need; you can change or delete everything afterwards.",
+      "loading": "Loading defaults …",
+      "none": "All defaults are in your catalogue already. What you deleted stays out while it is in the trash.",
+      "chooseAll": "Choose all",
+      "chooseNone": "Choose none",
+      "submit": "Nothing chosen | Add one ingredient | Add {n} ingredients",
+      "added": "No ingredient added. | One ingredient added. | {n} ingredients added."
+    }
   },
   "dishesTabs": {
     "label": "Parts of dishes",

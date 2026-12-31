@@ -6,6 +6,22 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.11.0-slice.1 — 2026-12-31
+
+- **Default ingredients:** a new family's catalogue no longer starts empty. Next to its default
+  categories it gets 86 common ingredients, from onions to soy sauce, each with its category and
+  default unit, named in the family's language (German or English). Spices, oil and vinegar are
+  "always at home". They are plain ingredients of the family from then on: renamed, moved or deleted
+  like any other, and they keep their names if the family's language changes later.
+- **Adding them later:** the ingredients page has a new button "Add defaults" (with `dishes.write`).
+  It lists the defaults the family does not have yet, grouped by category and all chosen; untick what
+  you don't need. A name the family already has, in any case and also in the trash, is never offered
+  or added again. A default whose category the family has deleted goes to "Other". API:
+  `GET /api/v1/ingredients/defaults` and `POST /api/v1/ingredients/defaults` with `{ keys }`.
+
+**Upgrading from 0.10.0:** no migration. Families that exist keep their catalogue as it is; they can
+take the defaults from the ingredients page.
+
 ## 0.10.0 — 2026-12-31
 
 The admin area on a host of its own: with the new, optional `ADMIN_URL` the admin area answers only

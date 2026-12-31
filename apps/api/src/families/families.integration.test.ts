@@ -16,6 +16,7 @@ import type { Express } from 'express';
 import request from 'supertest';
 
 import { createApp } from '../app.js';
+import { DEFAULT_INGREDIENTS } from '../catalog/default-ingredients.js';
 import { generateId } from '../lib/ids.js';
 import { findUserById } from '../auth/repository.js';
 import { issueSession } from '../auth/sessions.js';
@@ -280,6 +281,44 @@ describe('families', () => {
       (await asAdmin('patch', `/families/${answer.family.id}`, { locale: 'fr' })).status,
       400,
     );
+  });
+
+  test('a new family starts with the starter set of ingredients in its language', async (t) => {
+    if (!pool) return t.skip('no database');
+    const german = await createFamily();
+    const english = await asAdmin('post', '/families', {
+      ...NEW_FAMILY,
+      name: 'The Millers',
+      slug: 'millers',
+      locale: 'en',
+      admin: { email: 'chef@millers.example', displayName: 'Chris' },
+    });
+    assert.equal(english.status, 201, JSON.stringify(english.body));
+    const sorted = (names: string[]) => [...names].sort();
+    const namesOf = async (familyId: string) =>
+      sorted(
+        (
+          await owner!.query<{ name: string }>(
+            `SELECT name FROM ingredients WHERE family_id = $1 AND status = 'active'`,
+            [familyId],
+          )
+        ).rows.map((row) => row.name),
+      );
+    assert.deepEqual(
+      await namesOf(german.family.id),
+      sorted(DEFAULT_INGREDIENTS.map((item) => item.names.de)),
+    );
+    assert.deepEqual(
+      await namesOf((english.body as CreatedFamilyAnswer).family.id),
+      sorted(DEFAULT_INGREDIENTS.map((item) => item.names.en)),
+    );
+    const salt = await owner!.query<{ key: string; staple: boolean; default_unit: string }>(
+      `SELECT c.key, i.staple, i.default_unit FROM ingredients i
+         JOIN categories c ON c.id = i.category_id
+        WHERE i.family_id = $1 AND i.name = 'Salz'`,
+      [german.family.id],
+    );
+    assert.deepEqual(salt.rows[0], { key: 'spices', staple: true, default_unit: 'pinch' });
   });
 
   test('a slug must be well-formed, free and not reserved', async (t) => {

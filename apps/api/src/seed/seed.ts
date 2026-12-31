@@ -1,6 +1,6 @@
 import { ROLES } from '@sevenbowls/shared';
 
-import { seedFamilyCatalog } from '../catalog/defaults.js';
+import { seedFamilyCatalog, seedFamilyIngredients } from '../catalog/defaults.js';
 import { loadDatabaseConfig } from '../config/env.js';
 import { runMigrations } from '../db/migrate.js';
 import { createPool, ownerCredentials, waitForDatabase, type Pool } from '../db/pool.js';
@@ -117,6 +117,11 @@ export async function seed(
         family.id,
       ]);
       if (catalog.rowCount === 0) await seedFamilyCatalog(client, family.id);
+      // The starter set (Slice 42) only while a family has no ingredient at all.
+      const ingredients = await client.query('SELECT 1 FROM ingredients WHERE family_id = $1', [
+        family.id,
+      ]);
+      if (ingredients.rowCount === 0) await seedFamilyIngredients(client, family.id, 'de');
       const meals = await client.query('SELECT 1 FROM meal_slots WHERE family_id = $1', [
         family.id,
       ]);

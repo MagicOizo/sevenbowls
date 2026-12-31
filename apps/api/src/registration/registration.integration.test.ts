@@ -158,6 +158,11 @@ describe('registration', () => {
       `SELECT locale FROM families WHERE slug = 'neu-haus'`,
     );
     assert.equal(family.rows[0]?.locale, 'en');
+    const onions = await owner!.query(
+      `SELECT 1 FROM ingredients i JOIN families f ON f.id = i.family_id
+        WHERE f.slug = 'neu-haus' AND i.name = 'Onions'`,
+    );
+    assert.equal(onions.rowCount, 1, 'the starter set follows the language (Slice 42)');
   });
 
   test('is offered only when switched on, with mail and a privacy policy', async (t) => {
@@ -296,6 +301,11 @@ describe('registration', () => {
       `SELECT 1 FROM categories c JOIN families f ON f.id = c.family_id WHERE f.slug = 'neu-haus'`,
     );
     assert.equal(categories.rowCount, DEFAULT_CATEGORIES.length, 'with its default categories');
+    const ingredients = await owner!.query(
+      `SELECT 1 FROM ingredients i JOIN families f ON f.id = i.family_id
+        WHERE f.slug = 'neu-haus' AND i.name = 'Zwiebeln'`,
+    );
+    assert.equal(ingredients.rowCount, 1, 'and the starter set in its language (Slice 42)');
     const user = await owner!.query<{ status: string; locale: string }>(
       `SELECT status, locale FROM users WHERE email = 'nora@neu.example'`,
     );

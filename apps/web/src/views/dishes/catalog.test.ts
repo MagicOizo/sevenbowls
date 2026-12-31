@@ -1,5 +1,6 @@
 import {
   type Category,
+  type DefaultIngredient,
   type Ingredient,
   ROLE_PERMISSIONS,
   ROLES,
@@ -70,6 +71,30 @@ const INGREDIENTS: Ingredient[] = [
   },
 ];
 
+const DEFAULTS: DefaultIngredient[] = [
+  {
+    key: 'salt',
+    name: 'Salz',
+    categoryId: 'wAAAAAAAAAAC',
+    defaultUnit: 'pinch',
+    staple: true,
+  },
+  {
+    key: 'carrot',
+    name: 'Möhren',
+    categoryId: 'wAAAAAAAAAAA',
+    defaultUnit: 'g',
+    staple: false,
+  },
+  {
+    key: 'milk',
+    name: 'Milch',
+    categoryId: 'wAAAAAAAAAAB',
+    defaultUnit: 'ml',
+    staple: false,
+  },
+];
+
 const CHILD: SessionDescription = {
   ...TEST_SESSION,
   user: { ...TEST_SESSION.user, role: ROLES.CHILD },
@@ -82,10 +107,17 @@ const json = (body: unknown, status = 200): Response => Response.json(body, { st
 function stubCatalog(
   session: SessionDescription = TEST_SESSION,
   categories: Category[] = CATEGORIES,
+  defaults: DefaultIngredient[] = DEFAULTS,
 ): Call[] {
   return stubFamilyApi({
     session,
     handler: (call) => {
+      if (call.path === '/api/v1/ingredients/defaults' && call.method === 'GET') {
+        return json({ defaults });
+      }
+      if (call.path === '/api/v1/ingredients/defaults' && call.method === 'POST') {
+        return json({ added: (call.body as { keys: string[] }).keys.length });
+      }
       if (call.path === '/api/v1/categories' && call.method === 'GET') {
         return json({ categories });
       }
@@ -329,10 +361,71 @@ describe('the ingredients page', () => {
     wrapper.unmount();
   });
 
+  test('the defaults: all missing ones chosen, in shop order, and the chosen ones sent', async () => {
+    const calls = stubCatalog();
+    const wrapper = await mountAt('/dishes/ingredients');
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text() === 'Vorgaben ergänzen')!
+      .trigger('click');
+    await flushPromises();
+    const dialog = wrapper.findAll('dialog').at(-1)!;
+    expect(dialog.findAll('h3').map((heading) => heading.text())).toEqual([
+      'Obst & Gemüse',
+      'Kühlregal',
+      'Sonstiges',
+    ]);
+    const boxes = dialog.findAll<HTMLInputElement>('input[type="checkbox"]');
+    expect(boxes.map((box) => box.element.checked)).toEqual([true, true, true]);
+    expect(dialog.text()).toContain('Immer da');
+    const submit = () => dialog.get('button[type="submit"]');
+    expect(submit().text()).toBe('3 Zutaten ergänzen');
+    expect(await axeViolations(dialog.element)).toEqual([]);
+
+    await boxes[1]!.setValue(false);
+    expect(submit().text()).toBe('2 Zutaten ergänzen');
+    const named = (text: string) =>
+      dialog.findAll('button').find((button) => button.text() === text)!;
+    await named('Alle wählen').trigger('click');
+    expect(submit().text()).toBe('3 Zutaten ergänzen');
+    await named('Keine wählen').trigger('click');
+    expect(submit().text()).toBe('Nichts gewählt');
+    expect(submit().attributes('disabled')).toBeDefined();
+    await named('Alle wählen').trigger('click');
+    await boxes[0]!.setValue(false);
+
+    await dialog.get('form').trigger('submit');
+    await flushPromises();
+    const sent = calls.find(
+      (call) => call.path === '/api/v1/ingredients/defaults' && call.method === 'POST',
+    );
+    expect((sent?.body as { keys: string[] }).keys.sort()).toEqual(['milk', 'salt']);
+    expect(wrapper.text()).toContain('2 Zutaten ergänzt.');
+    wrapper.unmount();
+  });
+
+  test('the defaults: nothing left to add says so', async () => {
+    stubCatalog(TEST_SESSION, CATEGORIES, []);
+    const wrapper = await mountAt('/dishes/ingredients');
+    await wrapper
+      .findAll('button')
+      .find((button) => button.text() === 'Vorgaben ergänzen')!
+      .trigger('click');
+    await flushPromises();
+    const dialog = wrapper.findAll('dialog').at(-1)!;
+    expect(dialog.text()).toContain('Alle Vorgaben stehen schon im Katalog.');
+    expect(dialog.find('form').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
   test('a child opens an ingredient to read it', async () => {
     stubCatalog(CHILD);
     const wrapper = await mountAt('/dishes/ingredients');
     expect(wrapper.get<HTMLButtonElement>('button.sb-button--primary').element.disabled).toBe(true);
+    const defaults = wrapper
+      .findAll('button')
+      .find((button) => button.text() === 'Vorgaben ergänzen')!;
+    expect(defaults.attributes('disabled')).toBeDefined();
     await wrapper.get('button.sb-ingredients__item').trigger('click');
     const dialog = wrapper.get('dialog');
     expect(dialog.find('form').exists()).toBe(false);

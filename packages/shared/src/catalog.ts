@@ -229,3 +229,31 @@ export interface IngredientInput {
   /** Left out for a new one, its category decides ({@link STAPLE_CATEGORY}). */
   staple?: boolean;
 }
+
+/**
+ * An entry of the starter set (Slice 42) the family lacks, as it would be
+ * added: named in the family's language, in one of its categories.
+ */
+export interface DefaultIngredient {
+  /** Names the entry between web app and API; never stored. */
+  key: string;
+  name: string;
+  categoryId: string;
+  defaultUnit: Unit | null;
+  staple: boolean;
+}
+
+/** The answer of `GET /api/v1/ingredients/defaults`: what the family can still add. */
+export interface DefaultIngredientList {
+  defaults: DefaultIngredient[];
+}
+
+/** What `POST /api/v1/ingredients/defaults` takes: the entries to add. */
+export interface DefaultIngredientsInput {
+  keys: string[];
+}
+
+/** The answer of `POST /api/v1/ingredients/defaults`: how many were added. */
+export interface DefaultIngredientsAdded {
+  added: number;
+}

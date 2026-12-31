@@ -4,8 +4,11 @@ import {
   CATEGORY_NAME_MAX_LENGTH,
   type CategoryDeleted,
   type CategoryList,
+  type DefaultIngredientList,
+  type DefaultIngredientsAdded,
   INGREDIENT_NAME_MAX_LENGTH,
   type IngredientList,
+  type Locale,
   PERMISSIONS,
   type Unit,
   isUnit,
@@ -21,6 +24,11 @@ import { notFound } from '../lib/api-error.js';
 import { type EntityName, isEntityId } from '../lib/ids.js';
 import { liveOf } from '../live/hub.js';
 import { parseBody } from '../passkeys/shared.js';
+import {
+  DEFAULT_INGREDIENT_KEYS,
+  addDefaultIngredients,
+  missingDefaultIngredients,
+} from './default-ingredients.js';
 import {
   deleteCategory,
   getCategory,
@@ -81,6 +89,13 @@ const ingredientChangeSchema = z
   })
   .refine((body) => Object.values(body).some((value) => value !== undefined));
 
+const defaultIngredientsSchema = z.object({
+  keys: z
+    .array(z.string().refine((key) => DEFAULT_INGREDIENT_KEYS.includes(key)))
+    .min(1)
+    .max(200),
+});
+
 /** The `:id` of the path when it is an ID of this entity; anything else is a 404, not a query. */
 export function idOf(req: Request, entity: EntityName): string {
   const value = req.params.id;
@@ -102,6 +117,13 @@ export function addCatalogRoutes(router: Router, deps: ApiDeps): void {
     const family = getAuthUser(res).family;
     if (family === null) throw new Error('A family session without a family');
     return withFamily(pool, family.id, (client) => work(client, family.id));
+  }
+
+  /** The family's language, which names the starter set's ingredients. */
+  function familyLocale(res: Response): Locale {
+    const family = getAuthUser(res).family;
+    if (family === null) throw new Error('A family session without a family');
+    return family.locale;
   }
 
   /** The same for what changes something: the family's devices hear of it after the commit. */
@@ -186,6 +208,31 @@ export function addCatalogRoutes(router: Router, deps: ApiDeps): void {
     );
     res.set('Cache-Control', 'no-store');
     res.status(201).json(created);
+  });
+
+  // The starter set (Slice 42): what the family lacks, in its language, and
+  // adding a choice of it. Writers only, as only they can add.
+  router.get('/ingredients/defaults', ...write, async (_req, res) => {
+    const locale = familyLocale(res);
+    const body: DefaultIngredientList = {
+      defaults: await inFamily(res, (client, familyId) =>
+        missingDefaultIngredients(client, familyId, locale),
+      ),
+    };
+    res.set('Cache-Control', 'no-store');
+    res.json(body);
+  });
+
+  router.post('/ingredients/defaults', ...write, async (req, res) => {
+    const { keys } = parseBody(defaultIngredientsSchema, req.body);
+    const locale = familyLocale(res);
+    const body: DefaultIngredientsAdded = {
+      added: await changing(res, (client, familyId) =>
+        addDefaultIngredients(client, familyId, locale, keys),
+      ),
+    };
+    res.set('Cache-Control', 'no-store');
+    res.json(body);
   });
 
   router.patch('/ingredients/:id', ...write, async (req, res) => {
