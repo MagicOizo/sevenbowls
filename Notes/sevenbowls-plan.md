@@ -1800,10 +1800,23 @@ gemeinsames Paket. Jede Scheibe ist eine `0.11.0-slice.N`-Vorschau. Die Reihenfo
 Vorgabe-Zutaten, weil ein mitgelieferter Bildersatz für die Zutaten auf sie aufbauen kann:
 
 1. Vorgabe-Zutaten (Slice 42)
-2. Bilder für die Zutaten
-3. Platzhalterbild für Gerichte ohne Bild
-4. Profilbild und Profilfarbe
-5. Rezept teilen
+2. Seite „nicht gefunden“ für Browser (eingeschoben 2026-12-31, siehe unten)
+3. Bilder für die Zutaten
+4. Platzhalterbild für Gerichte ohne Bild
+5. Profilbild und Profilfarbe
+6. Rezept teilen
+
+**Seite „nicht gefunden“ für Browser** (Hinweis des Autors vom Betrieb auf `sevenbowls.app`,
+2026-12-31): Wer außerhalb des Tunnels `https://sevenbowls.app/admin/` oder einen anderen Pfad mit
+`/admin` aufruft, bekommt das rohe JSON `{"error":{"code":"not_found",…}}`. Der 404 selbst ist richtig
+(Slice 40: kein Hinweis auf den Admin-Host). Nur die Darstellung passt nicht für Menschen. Andere
+unbekannte Pfade bekommen die App, die zur Anmeldung oder nach `/welcome` weiterleitet.
+- Vorschlag: Ein Aufruf, der HTML will (`Accept: text/html`, kein `/api/…`), bekommt eine schlichte,
+  serverseitig gerenderte Seite „Seite nicht gefunden“ mit Status `404`, in der Sprache des Browsers
+  und mit einem Link zur Startseite. API-Aufrufe behalten das JSON.
+- Offen: ob die Seite auch für `/admin…` auf dem Admin-Host gilt und für `ADMIN_ENABLED=false` sowie
+  die Adress-Sperre (`ADMIN_ALLOWED_NETWORKS`), damit alle 404 gleich aussehen; dass sie nichts über
+  den Admin-Bereich verrät; CSP ohne Inline-Stil (wie die Rechtstexte aus Slice 36).
 
 Seit 0.10.0 läuft die offizielle Instanz `sevenbowls.app` mit echten Familien (Nutzungsbedingungen,
 Impressum und Datenschutz in beiden Sprachen aktiv, 2026-12-31). Neues muss deshalb auch für
