@@ -1781,6 +1781,15 @@ Was gebaut ist:
   „a second host name … does not work“ ist weg. Jeder Proxy-Abschnitt nennt seine Admin-Host-Datei.
 - **CHANGELOG:** die Schritte „Moving an existing instance to an admin host“.
 
+**Release 0.10.0** — die zwei Vorschauen als volles Release; Release-Commit 2026-12-31. Geprüft:
+`npm run check:backup` gegen das Produktions-Image (Stand 0.10.0-slice.2, Code wie 0.10.0): eine
+Instanz von 0.9.0 an Ort und Stelle aktualisiert (keine Migration), ihre Sicherung auf frischer
+0.10.0 gleich bis auf die Zeile, Sicherung und Rückspielen der neuen Version, Sitzung, Bild und
+verschlüsselte Einstellung danach intakt, kaputte Sicherungen abgewiesen. Admin-Host im Image mit
+Passkey und Playwright (Slice 40), Proxy-Beispiele mit `check:proxy` (Slice 41). CHANGELOG mit
+Upgrade-Hinweis: ohne `ADMIN_URL` ändert sich nichts. Beispiel für `SEVENBOWLS_VERSION` in README und
+`.env.example` auf 0.10.0. Veröffentlichung durch den Autor.
+
 ## Weg zu 1.0.0
 
 Sicherheits-Review und Code-Review (eigene Akten wie in eunomia), Befunde in Scheiben abarbeiten,

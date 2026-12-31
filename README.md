@@ -48,7 +48,7 @@ The app is bound to `127.0.0.1` and expects a reverse proxy for TLS: nginx on th
 Traefik in a container, both with a checked example below ("Behind a reverse proxy"). It updates its
 database schema on start.
 
-**Pin a version.** Set `SEVENBOWLS_VERSION` in `.env` to a release (`SEVENBOWLS_VERSION=0.9.0`)
+**Pin a version.** Set `SEVENBOWLS_VERSION` in `.env` to a release (`SEVENBOWLS_VERSION=0.10.0`)
 instead of leaving it on `latest`, so the host updates when you decide and not whenever the image is
 pulled. `latest` only ever names a finished release, never a preview. To update: read the version's
 section in `CHANGELOG.md` (some ask for a step before the update), take a backup (below), change

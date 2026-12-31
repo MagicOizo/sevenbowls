@@ -6,6 +6,28 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.10.0 — 2026-12-31
+
+The admin area on a host of its own: with the new, optional `ADMIN_URL` the admin area answers only
+on a subdomain of `PUBLIC_URL`'s host, whose name can point to an address in a VPN, so split DNS is
+no longer needed. Released as the two previews below.
+
+- **`ADMIN_URL`:** `/admin/` answers only on the admin host, and that host answers only `/admin/`
+  (`/` leads there). Everywhere else `/admin/` is a `404`. The app decides by the `Host` header the
+  request came with, never by `X-Forwarded-Host`. `ADMIN_ENABLED` and `ADMIN_ALLOWED_NETWORKS` apply
+  as before.
+- **Passkeys stay:** their RP ID remains `PUBLIC_URL`'s host, so admins keep the passkeys they have.
+- **Links:** admin invitations, the setup links of `admin-create.sh` and `admin-recover.sh`, the
+  admins' notices and the admin sign-in provider's redirect URI start with `ADMIN_URL`. Links from the
+  admin area into the family app point to `PUBLIC_URL`.
+- **Proxy examples** for an admin host for Traefik's labels, Traefik's file provider and nginx, checked
+  by `npm run check:proxy`. The README has a section "On a host of its own (`ADMIN_URL`)" with the
+  certificate (DNS-01 or your own CA, not HTTP-01).
+
+**Upgrading from 0.9.0:** no migration; `docker-compose.yml` and `.env` stay as they are. Without
+`ADMIN_URL` nothing changes. To move the admin area to a host of its own, follow the steps "Moving an
+existing instance to an admin host" under 0.10.0-slice.2 below.
+
 ## 0.10.0-slice.2 — 2026-12-31
 
 - **Proxy examples for an admin host:** each example comes a second time for `ADMIN_URL`:
