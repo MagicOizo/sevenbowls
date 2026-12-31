@@ -37,7 +37,7 @@ export const ADMIN_CSP = [
 export function createAdminGate(config: AdminConfig): RequestHandler {
   return (req, res, next) => {
     if (!config.enabled) {
-      sendNotFound(res);
+      sendNotFound(req, res);
       return;
     }
     if (config.allowedNetworks && !config.allowedNetworks.contains(req.ip)) {
@@ -46,7 +46,7 @@ export function createAdminGate(config: AdminConfig): RequestHandler {
         path: req.originalUrl.split('?')[0] ?? '',
         ip: req.ip,
       });
-      sendNotFound(res);
+      sendNotFound(req, res);
       return;
     }
     res.set('Content-Security-Policy', ADMIN_CSP);

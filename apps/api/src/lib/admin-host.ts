@@ -40,10 +40,10 @@ export function createAdminHostGate(adminHost: string): RequestHandler {
       if (isAdminPath(req.path)) next();
       else if (req.path === '/' && (req.method === 'GET' || req.method === 'HEAD'))
         res.redirect(308, '/admin/');
-      else sendNotFound(res);
+      else sendNotFound(req, res);
       return;
     }
-    if (isAdminPath(req.path)) sendNotFound(res);
+    if (isAdminPath(req.path)) sendNotFound(req, res);
     else next();
   };
 }

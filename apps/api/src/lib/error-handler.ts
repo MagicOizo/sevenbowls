@@ -3,18 +3,58 @@ import type { NextFunction, Request, Response } from 'express';
 
 import { ForbiddenError, UnauthenticatedError } from '../auth/errors.js';
 import { tryGetAuthUser } from '../auth/middleware.js';
+import { legalLocaleOf } from '../legal/page.js';
 import { ApiError } from './api-error.js';
 import { auditForbidden, auditUnauthenticated } from './audit.js';
+import { buildNotFoundPage, NOT_FOUND_CSP } from './not-found-page.js';
 
-/** The 404 of the API and the admin area, also used by the admin gate (admin/gate.ts). */
-export function sendNotFound(res: Response): void {
+/** Where the 404 page links to: `app.locals.publicUrl` (set by createApp), else `/`. */
+export const PUBLIC_URL_LOCAL = 'publicUrl';
+
+/** Whether a path belongs to one of the APIs, whose 404 is always the envelope. */
+function isApiPath(path: string): boolean {
+  return path.startsWith('/api/') || path.startsWith('/admin/api/');
+}
+
+/**
+ * Whether the asker wants a page: a browser's navigation says `text/html`
+ * before anything else; `fetch` (`*\/*`), curl and the app's own calls get JSON.
+ */
+function wantsPage(req: Request): boolean {
+  // The whole path: under a mount (`/api`, `/admin`) `req.path` is relative.
+  const path = req.originalUrl.split('?')[0] ?? '';
+  return !isApiPath(path) && req.accepts(['json', 'html']) === 'html';
+}
+
+/**
+ * Every 404 that is not a route's own: unknown paths, the admin gate, the
+ * admin host's gate (Slice 40). One answer for all of them, so a turned-away
+ * address sees exactly what an unknown path gets — a browser the page of
+ * Slice 43, everything else the envelope.
+ */
+export function sendNotFound(req: Request, res: Response): void {
+  res.vary('Accept');
+  if (wantsPage(req)) {
+    const local: unknown = req.app.locals[PUBLIC_URL_LOCAL];
+    const home = typeof local === 'string' ? local : '/';
+    res.vary('Accept-Language');
+    // Its own CSP, replacing helmet's (and never the admin area's: the gate
+    // sets that only for a request it lets through).
+    res.set('Content-Security-Policy', NOT_FOUND_CSP);
+    res.set('Cache-Control', 'no-store');
+    res
+      .status(404)
+      .type('html')
+      .send(buildNotFoundPage(legalLocaleOf(req), home));
+    return;
+  }
   const body: ErrorBody = { error: { code: ERROR_CODES.NOT_FOUND, message: 'Not found' } };
   res.status(404).json(body);
 }
 
-/** For unknown paths under /api and /admin: the envelope instead of Express's HTML page. */
-export function notFoundHandler(_req: Request, res: Response): void {
-  sendNotFound(res);
+/** For unknown paths under /api and /admin: the envelope or the page instead of Express's own. */
+export function notFoundHandler(req: Request, res: Response): void {
+  sendNotFound(req, res);
 }
 
 /**

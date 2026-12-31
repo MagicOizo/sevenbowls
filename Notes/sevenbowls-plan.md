@@ -1800,7 +1800,7 @@ gemeinsames Paket. Jede Scheibe ist eine `0.11.0-slice.N`-Vorschau. Die Reihenfo
 Vorgabe-Zutaten, weil ein mitgelieferter Bildersatz für die Zutaten auf sie aufbauen kann:
 
 1. Vorgabe-Zutaten (Slice 42)
-2. Seite „nicht gefunden“ für Browser (eingeschoben 2026-12-31, siehe unten)
+2. Seite „nicht gefunden“ für Browser (Slice 43, eingeschoben 2026-12-31)
 3. Bilder für die Zutaten
 4. Platzhalterbild für Gerichte ohne Bild
 5. Profilbild und Profilfarbe
@@ -1821,6 +1821,28 @@ unbekannte Pfade bekommen die App, die zur Anmeldung oder nach `/welcome` weiter
 Seit 0.10.0 läuft die offizielle Instanz `sevenbowls.app` mit echten Familien (Nutzungsbedingungen,
 Impressum und Datenschutz in beiden Sprachen aktiv, 2026-12-31). Neues muss deshalb auch für
 bestehende Familien taugen, nicht nur für neue.
+
+### Slice 43 — Seite „nicht gefunden“ für Browser (umgesetzt 2026-12-31, `0.11.0-slice.2`)
+
+**Entscheidungen des Autors (2026-12-31):**
+
+- **Alle 404 gleich:** Groß-/Kleinschreibung von `/admin`, Host-Tor (`ADMIN_URL`), Admin-Tor
+  (`ADMIN_ENABLED=false`, `ADMIN_ALLOWED_NETWORKS`), `/administrator` und eine fehlende Admin-Build
+  laufen alle über `sendNotFound`. Eine abgewiesene Adresse sieht Byte für Byte dasselbe wie ein
+  unbekannter Pfad.
+- **Eigenständige Seite mit eigener CSP:** Sie hat kein Skript und braucht keine Datei der
+  Web-Build. Es gibt einen `<style>`-Block, den nur sein `sha256` in einer eigenen CSP erlaubt
+  (`default-src 'none'`). So funktioniert sie auch auf dem Admin-Host, der keine Dateien der
+  Familien-App ausliefert.
+- **Link nach `PUBLIC_URL`**, auch vom Admin-Host aus.
+
+**Umgesetzt (0.11.0-slice.2, 2026-12-31).** `apps/api/src/lib/not-found-page.ts` baut die Seite auf
+Deutsch oder Englisch (`?lang=`, dann Accept-Language, wie die Rechtstexte). `sendNotFound(req, res)`
+liefert sie, wenn `req.accepts(['json','html'])` HTML ergibt und der volle Pfad (`originalUrl`, nicht
+das unter einem Mount relative `req.path`) nicht unter `/api/` oder `/admin/api/` liegt. Sonst kommt
+das JSON wie bisher. Die Antwort hat `Cache-Control: no-store` und `Vary: Accept, Accept-Language`.
+Das Admin-Tor setzt seine CSP und `X-Robots-Tag` erst nach dem Durchlass, deshalb trägt die
+404-Seite keine Spur des Admin-Bereichs. Unbekannte Pfade der Familien-App bekommen weiter die App.
 
 ### Slice 42 — Vorgabe-Zutaten (umgesetzt 2026-12-31, `0.11.0-slice.1`)
 

@@ -6,6 +6,19 @@ the repository. Version numbers follow the rules in `Notes/sevenbowls-plan.md` �
 finished feature, a patch for a hotfix, and `X.Y.Z-slice.N` for a preview while a feature is being
 built.
 
+## 0.11.0-slice.2 — 2026-12-31
+
+- **A page for "not found":** a browser that opens a path the instance does not serve, such as
+  `/admin/` outside the admin networks, `/administrator` or `/admin/` on `PUBLIC_URL` with
+  `ADMIN_URL` set, now sees a plain page "Page not found" in its language, with a link to the start
+  page at `PUBLIC_URL`. Before, it showed the raw JSON error. The status stays `404`, and every
+  such 404 looks exactly alike, so the page tells nothing about the admin area. It needs no file of
+  the web build and has a strict CSP of its own (no scripts, only its own style block). The APIs
+  (`/api/…`, `/admin/api/…`) and every request that does not ask for HTML first, such as `fetch`
+  or `curl`, keep the JSON error.
+
+**Upgrading from 0.11.0-slice.1:** no migration.
+
 ## 0.11.0-slice.1 — 2026-12-31
 
 - **Default ingredients:** a new family's catalogue no longer starts empty. Next to its default

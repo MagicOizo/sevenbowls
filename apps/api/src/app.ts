@@ -21,7 +21,12 @@ import type { ApiDeps } from './auth/deps.js';
 import { createFamilyRouter } from './auth/family-routes.js';
 import type { Audience } from './auth/tokens.js';
 import type { RateLimit } from './config/env.js';
-import { errorHandler, notFoundHandler, sendNotFound } from './lib/error-handler.js';
+import {
+  errorHandler,
+  notFoundHandler,
+  PUBLIC_URL_LOCAL,
+  sendNotFound,
+} from './lib/error-handler.js';
 import { legalPageOf, legalShellReader, sendLegalPage } from './legal/page.js';
 import { TERMS_ADMIN_PATH } from './terms/admin-routes.js';
 import { sendTermsPage } from './terms/page.js';
@@ -272,7 +277,7 @@ export function createApp(options: AppOptions = {}): Express {
   // Before anything else under /admin: the proxy's rule for /admin/ is the
   // first fence, and a spelling it does not match must not get round it.
   app.use((req, res, next) => {
-    if (isAdminCaseVariant(req.path)) sendNotFound(res);
+    if (isAdminCaseVariant(req.path)) sendNotFound(req, res);
     else next();
   });
   // Written out rather than left to the default, so a major upgrade cannot move
@@ -293,6 +298,8 @@ export function createApp(options: AppOptions = {}): Express {
     // right and stops at the first address that is not a trusted proxy, so
     // whatever a client wrote into it itself counts for nothing.
     const { trustProxy } = api.config;
+    // The 404 page links to the public start page, from the admin host too.
+    app.locals[PUBLIC_URL_LOCAL] = `${api.config.publicUrl}/`;
     app.set('trust proxy', (address: string) => trustProxy.contains(address));
     // With ADMIN_URL the admin area lives on its own host, and that host
     // serves nothing else (lib/admin-host.ts). Before the gate and before
@@ -362,7 +369,7 @@ export function createApp(options: AppOptions = {}): Express {
       if (answer === 'api') {
         next();
       } else if (answer === 'not-found' || (isAdminPage(answer) && !hasAdminPage)) {
-        sendNotFound(res);
+        sendNotFound(req, res);
       } else if ('redirect' in answer) {
         // The admin router's base is /admin/; without the slash it would not match.
         res.redirect(308, answer.redirect);
